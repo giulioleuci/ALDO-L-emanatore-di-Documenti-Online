@@ -13,6 +13,7 @@ import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngin
 import type { RisolutoreRuoliService } from '../services/RisolutoreRuoliService';
 import { GestioneSupplenti } from '../../domain/value-objects/enums';
 import { ConfigurationError } from '../../domain/errors/DomainError';
+import { MATERIA_SOSTEGNO } from '../../config/schema';
 import { SYNTHETIC_DOMAIN, isSyntheticPrincipal } from '../../config/syntheticPrincipals';
 
 export function protectionGestioneSupplenti(config: ConfigurazioneDocumento): GestioneSupplenti {
@@ -78,10 +79,10 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
     );
   }
 
-  protected override buildGroups(classe: ClasseFocusVM): MaterieGroups {
+  protected override buildGroups(classe: ClasseFocusVM, escludiSostegno: boolean): MaterieGroups {
     const consiglio = classe.consiglio?.elenco ?? [];
     if (consiglio.length === 0) {
-      const groups = super.buildGroups(classe);
+      const groups = super.buildGroups(classe, escludiSostegno);
       classe.sheet = {
         materieConPermessi: { elenco: [], hasElenco: false, numero: 0 },
         materieColonne: toPrintableGroups(groups)
@@ -91,7 +92,9 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
     const hasAlt = consiglio.some((docente) =>
       docente.materie.some((materia) => materia.sigla === 'ALT')
     );
-    const elenco = buildElencoMaterieConPermessi(consiglio, hasAlt);
+    const elenco = buildElencoMaterieConPermessi(consiglio, hasAlt).filter(
+      (item) => !(escludiSostegno && item.sigla === MATERIA_SOSTEGNO)
+    );
     const printable = elenco.map((item) => ({
       sigla: item.sigla,
       header: item.nome,
@@ -99,7 +102,7 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
       ruoli: item.roles
     }));
     const special = elenco.find((item) => item.isSpecial);
-    const groups = super.buildGroups(classe);
+    const groups = super.buildGroups(classe, escludiSostegno);
     const finalGroups: MaterieGroups =
       special === undefined
         ? groups

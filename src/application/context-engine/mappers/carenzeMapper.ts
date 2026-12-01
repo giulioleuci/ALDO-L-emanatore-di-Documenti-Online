@@ -42,7 +42,8 @@ export function buildElencoCarenzeVm(
     );
   return {
     ...elencoVm(elenco),
-    elencoDescrizione: elenco.map((item) => item.descrizione).join(', ')
+    elencoDescrizione: elenco.map((item) => item.descrizione).join(', '),
+    prossimoProgressivo: Math.max(0, ...carenze.map((carenza) => carenza.progressivo)) + 1
   };
 }
 

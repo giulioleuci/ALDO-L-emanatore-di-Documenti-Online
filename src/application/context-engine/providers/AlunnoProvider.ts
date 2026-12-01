@@ -89,7 +89,7 @@ export class AlunnoProvider implements ContextProvider {
             `${item.materiaNome}${item.hasSpecifiche ? ` (${item.specificheDescrizione})` : ''}`
         )
         .join(', '),
-      carenze: { ...elencoVm([]), elencoDescrizione: '' },
+      carenze: { ...elencoVm([]), elencoDescrizione: '', prossimoProgressivo: 1 },
       asl: {
         oreCumulate: this.oreAsl.getTotaleOre(alunno),
         oreAnnoCorrente: this.oreAnnoCorrente(cdu, alunno)

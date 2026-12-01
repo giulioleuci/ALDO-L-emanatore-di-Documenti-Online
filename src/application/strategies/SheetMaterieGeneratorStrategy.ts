@@ -7,6 +7,7 @@ import type { TeachingSlotKind } from '../../domain/repositories/IClasseReposito
 import { MateriaId } from '../../domain/value-objects/MateriaId';
 import { ConfigurationError } from '../../domain/errors/DomainError';
 import { getCduMateriaAssignmentIdentity } from '../context-engine/CduInternalMetadata';
+import { MATERIA_SOSTEGNO } from '../../config/schema';
 
 /** 0-based column index -> A1 letters ("A", "Z", "AA", ...). Still needed by the
  * `_E_PERMESSI` subclass to turn a `SheetColumnLayout.column` (1-based) into an
@@ -24,6 +25,8 @@ export function columnIndexToLetters(index: number): string {
 
 interface SheetMaterieParams {
   sheetName?: string | undefined;
+  /** `PARAMETRI.escludiSostegno`: default `true` (absent or anything but `false`). */
+  escludiSostegno: boolean;
 }
 
 /** One resolved subject column: `sigla` identifies the DB row, `header` is the
@@ -86,7 +89,10 @@ type MateriaColumnInput = Omit<MateriaColumn, 'header'>;
 
 function readParams(config: ConfigurazioneDocumento): SheetMaterieParams {
   const p = config.getParametri();
-  return { sheetName: typeof p['sheetName'] === 'string' ? p['sheetName'] : undefined };
+  return {
+    sheetName: typeof p['sheetName'] === 'string' ? p['sheetName'] : undefined,
+    escludiSostegno: p['escludiSostegno'] !== false
+  };
 }
 
 /**
@@ -165,7 +171,7 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
     }
     const resolvedSheetName = params.sheetName ?? sheetInfo[0]?.name ?? '';
 
-    const groups = this.buildGroups(classe);
+    const groups = this.buildGroups(classe, params.escludiSostegno);
     classe.sheet = {
       materieConPermessi: classe.sheet?.materieConPermessi ?? {
         elenco: [],
@@ -183,18 +189,21 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
   }
 
   /** Ordered groups for the class's subjects (articulated: shared -> per-partner; non-articulated: one dedup+sorted group). */
-  protected buildGroups(classe: ClasseFocusVM): MaterieGroups {
+  protected buildGroups(classe: ClasseFocusVM, escludiSostegno: boolean): MaterieGroups {
     if (classe.isArticolata && classe.articolazione !== undefined) {
       const a = classe.articolazione;
       const partners = a.sottoClassi.map((partner) => partner.nome);
       const group1 = this.resolveMateriaColumns(
-        a.materieComuni.map((m) => this.columnForId(m.sigla))
+        a.materieComuni.map((m) => this.columnForId(m.sigla)),
+        escludiSostegno
       );
       const group2 = this.resolveMateriaColumns(
-        a.materieSeparatePrimo.map((m) => this.columnForId(m.sigla, partners[0]))
+        a.materieSeparatePrimo.map((m) => this.columnForId(m.sigla, partners[0])),
+        escludiSostegno
       );
       const group3 = this.resolveMateriaColumns(
-        a.materieSeparateSecondo.map((m) => this.columnForId(m.sigla, partners[1]))
+        a.materieSeparateSecondo.map((m) => this.columnForId(m.sigla, partners[1])),
+        escludiSostegno
       );
       return {
         group1,
@@ -221,7 +230,8 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
     }
     return {
       group1: this.resolveMateriaColumns(
-        [...columns.values()].sort((a, b) => this.catalogId(a).localeCompare(this.catalogId(b)))
+        [...columns.values()].sort((a, b) => this.catalogId(a).localeCompare(this.catalogId(b))),
+        escludiSostegno
       ),
       group2: [],
       group3: []
@@ -244,9 +254,13 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
   }
 
   /** Resolves each column's display text from MATERIE.SINTESI before template rendering. */
-  private resolveMateriaColumns(columns: MateriaColumnInput[]): MateriaColumn[] {
+  private resolveMateriaColumns(
+    columns: MateriaColumnInput[],
+    escludiSostegno: boolean
+  ): MateriaColumn[] {
     return columns
       .filter((column) => column.sigla !== 'IRC' && column.sigla !== 'ALT')
+      .filter((column) => !(escludiSostegno && column.sigla === MATERIA_SOSTEGNO))
       .map((column) => {
         const catalogId = this.catalogId(column);
         const materia =

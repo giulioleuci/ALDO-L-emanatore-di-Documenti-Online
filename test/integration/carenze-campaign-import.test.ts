@@ -53,6 +53,7 @@ test.each([false, true])(
       return step.value;
     };
     expect(run().inseriti).toBe(2);
+    expect(rows[0]).toMatchObject({ MAT: '4' });
     rows[0]!['NOTIFICATO'] = '2026-11-20';
     source = source.map((row) => ({ ...row, ID_RILEVAZIONE: ' NOV ' }));
     source.push({ ...source[0]! });
@@ -63,3 +64,75 @@ test.each([false, true])(
     expect(rows[0]).toMatchObject({ PROGRESSIVO: 1, NOTIFICATO: '2026-11-20' });
   }
 );
+
+test('map with only ID_RILEVAZIONE passes subject columns through; rows without subjects/ASSENZE are ghosts', () => {
+  const rows: Record<string, unknown>[] = [];
+  const source: Record<string, unknown>[] = [
+    {
+      STUDENTE: 'a',
+      ID_RILEVAZIONE: 'NOV',
+      PROGRESSIVO: 1,
+      CLASSE: '1A',
+      DATA: '2026-11-16',
+      ASSENZE: false,
+      MAT: 4,
+      ITA: ''
+    },
+    {
+      STUDENTE: 'b',
+      ID_RILEVAZIONE: 'NOV',
+      PROGRESSIVO: 1,
+      CLASSE: '1A',
+      DATA: '2026-11-16',
+      ASSENZE: true,
+      MAT: '',
+      ITA: ''
+    },
+    {
+      STUDENTE: 'c',
+      ID_RILEVAZIONE: 'NOV',
+      PROGRESSIVO: 1,
+      CLASSE: '1A',
+      DATA: '2026-11-16',
+      ASSENZE: false,
+      MAT: '',
+      ITA: '',
+      _N: 2
+    }
+  ];
+  class Src extends SourceStrategy {
+    protected _extractData(): Record<string, unknown>[] {
+      return source;
+    }
+  }
+  const engine = new ImportEngine(new LoggerService(), {}, {}, {
+    tables: {
+      CARENZE: {
+        getAllRows: () => rows,
+        insertRows: (batch: Record<string, unknown>[]) => rows.push(...batch),
+        updateRowById: jest.fn(),
+        deleteRowById: jest.fn()
+      }
+    },
+    save: () => undefined
+  } as unknown as DatabaseService);
+  engine.registerCustomSource('SheetById', Src);
+  const conf = ConfigurazioneImport.fromData({
+    ID: 'c',
+    TARGET: 'CARENZE',
+    ATTIVO: true,
+    CONFIG: JSON.stringify({
+      searchStrategy: 'FILE_SINGOLO',
+      fileId: 'x',
+      key: ['STUDENTE', 'ID_RILEVAZIONE'],
+      conflictResolution: 'IGNORE',
+      map: { ID_RILEVAZIONE: 'ID_RILEVAZIONE' }
+    })
+  });
+  const result = new ImportService(engine, {
+    findById: () => conf
+  } as unknown as IConfigurazioneImportRepository).executeImport('c');
+  expect(result).toMatchObject({ inseriti: 2, ghost: 1 });
+  expect(rows.map((r) => r['STUDENTE'])).toEqual(['a', 'b']);
+  expect(rows[0]).toMatchObject({ MAT: 4 });
+});

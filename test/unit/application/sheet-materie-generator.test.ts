@@ -728,3 +728,68 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     expect(JSON.stringify(cdu.focus.classe!.sheet)).not.toContain('classeId');
   });
 });
+
+describe('PARAMETRI.escludiSostegno', () => {
+  const classe = {
+    isArticolata: false,
+    consiglio: {
+      elenco: [{ materie: [subjectVm('MATE'), subjectVm('SOS'), subjectVm('FISI')] }]
+    }
+  };
+  const articolata = {
+    isArticolata: true,
+    articolazione: {
+      sottoClassi: [{ nome: 'A' }, { nome: 'B' }],
+      materieComuni: [subjectVm('MATE'), subjectVm('SOS')],
+      materieSeparatePrimo: [subjectVm('SOS'), subjectVm('FISI')],
+      materieSeparateSecondo: [subjectVm('SOS')]
+    }
+  };
+  const siglie = (groups: MaterieGroups) =>
+    [...groups.group1, ...groups.group2, ...groups.group3].map((c) => c.sigla);
+  const base = () =>
+    new SheetMaterieGeneratorStrategy(
+      new FakeSpreadsheetService(sheetInfo()),
+      new MateriaRepository(new FakeDatabase(fixtureTables())),
+      new FakeTemplateEngine()
+    ) as unknown as {
+      buildGroups(c: unknown, escludiSostegno: boolean): MaterieGroups;
+    };
+
+  test('esclude SOS dai gruppi (non articolata e articolata) e lo mantiene con false', () => {
+    expect(siglie(base().buildGroups(classe, true))).toEqual(['FISI', 'MATE']);
+    expect(siglie(base().buildGroups(classe, false))).toEqual(['FISI', 'MATE', 'SOS']);
+    expect(siglie(base().buildGroups(articolata, true))).toEqual(['MATE', 'FISI']);
+    expect(siglie(base().buildGroups(articolata, false))).toEqual([
+      'MATE',
+      'SOS',
+      'SOS',
+      'FISI',
+      'SOS'
+    ]);
+  });
+
+  test('render: assente o true esclude SOS, false lo include', () => {
+    const db = new FakeDatabase(fixtureTables());
+    const run = (parametri: Record<string, unknown> | null) => {
+      const templates = new FakeTemplateEngine();
+      const strategy = new SheetMaterieGeneratorStrategy(
+        new FakeSpreadsheetService(sheetInfo()),
+        new MateriaRepository(db),
+        templates
+      );
+      const cdu = buildCdu(db, '5A');
+      const original = (strategy as unknown as { buildGroups: (...a: unknown[]) => MaterieGroups })
+        .buildGroups;
+      (strategy as unknown as { buildGroups: unknown }).buildGroups = (c: unknown, flag: boolean) =>
+        original.call(strategy, classe, flag);
+      strategy.render('f', cdu, confDoc('SHEET_CON_MATERIE', parametri));
+      return (
+        templates.sheetContextFor('f')?.['focus'] as Cdu['focus']
+      ).classe?.sheet?.materieColonne.gruppi[0]?.colonne.map((c) => c.sigla);
+    };
+    expect(run(null)).toEqual(['FISI', 'MATE']);
+    expect(run({ escludiSostegno: true })).toEqual(['FISI', 'MATE']);
+    expect(run({ escludiSostegno: false })).toEqual(['FISI', 'MATE', 'SOS']);
+  });
+});

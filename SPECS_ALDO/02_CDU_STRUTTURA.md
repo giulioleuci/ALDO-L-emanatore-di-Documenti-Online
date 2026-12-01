@@ -1377,6 +1377,7 @@ ElencoCarenzeVM:
   hasElenco: boolean # true se elenco non è vuoto
   numero: number # Cardinalità di elenco
   elencoDescrizione: string # Descrizioni separate da virgola; es. "Matematica: 5, Fisica: 4"
+  prossimoProgressivo: number # MAX(CARENZE.PROGRESSIVO)+1 delle righe dello studente considerate dalla proiezione; 1 se nessuna. Usarlo (non `numero`, che conta le celle materia valorizzate) per il PROGRESSIVO dei segnalatori. Con `carenzaProgressivo` selezionato riflette solo la riga filtrata
 ```
 
 ### 8.22 `PianoVM`

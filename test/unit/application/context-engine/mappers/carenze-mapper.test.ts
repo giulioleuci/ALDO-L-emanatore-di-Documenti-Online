@@ -32,8 +32,15 @@ test('buildElencoCarenzeVm emits a sorted canonical collection envelope', () => 
     ],
     hasElenco: true,
     numero: 1,
-    elencoDescrizione: 'Matematica: 5'
+    elencoDescrizione: 'Matematica: 5',
+    prossimoProgressivo: 2
   });
+});
+
+test('prossimoProgressivo is MAX(PROGRESSIVO)+1, robust to gaps, 1 when empty', () => {
+  const rows = [1, 3].map((n) => new Carenza({ STUDENTE: 'a@x.it', PROGRESSIVO: n, MATE: 5 }));
+  expect(buildElencoCarenzeVm(rows, ['MATE'], materie as never).prossimoProgressivo).toBe(4);
+  expect(buildElencoCarenzeVm([], ['MATE'], materie as never).prossimoProgressivo).toBe(1);
 });
 
 test('curriculumArray adds compact names, capitalization and collection metadata', () => {

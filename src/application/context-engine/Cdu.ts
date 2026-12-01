@@ -244,6 +244,8 @@ export interface CarenzaVM {
 
 export interface ElencoCarenzeVM extends ElencoVM<CarenzaVM> {
   elencoDescrizione: string;
+  /** MAX(PROGRESSIVO) + 1 delle righe CARENZE considerate (1 se nessuna). */
+  prossimoProgressivo: number;
 }
 
 export interface PianoVM {

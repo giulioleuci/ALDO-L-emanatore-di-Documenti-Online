@@ -563,6 +563,7 @@ export interface ConsiglioClasseVM {
 }
 
 export interface MaterieClasseVM extends ElencoVM<MateriaVM> {
+  elencoNoSos: MateriaVM[];
   elencoDescrizione: string;
   elencoDescrizioneSintesi: string;
   sigle: string;

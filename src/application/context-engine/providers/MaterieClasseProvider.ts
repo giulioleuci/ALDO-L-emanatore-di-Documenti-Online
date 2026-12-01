@@ -14,6 +14,7 @@ import type { StoricoDatabaseProvider } from '../../storico/StoricoDatabaseProvi
 import { StoricoClassiService, buildCattedreTimeline } from '../../storico/StoricoClassiService';
 import { getClasseEntity } from '../techEntities';
 import { DocenteRepository } from '../../../infrastructure/repositories/DocenteRepository';
+import { MATERIA_SOSTEGNO } from '../../../config/schema';
 
 interface RuoliCorrente {
   titolare: string | null;
@@ -37,6 +38,7 @@ export class MaterieClasseProvider implements ContextProvider {
     const { ruoli } = this.catalogo(focus.consiglio.titolari ?? focus.consiglio.elenco);
     focus.materie = {
       ...elencoVm(elenco),
+      elencoNoSos: elenco.filter(({ sigla }) => sigla !== MATERIA_SOSTEGNO),
       elencoDescrizione: elenco.map((materia) => materia.nome).join(', '),
       elencoDescrizioneSintesi: elenco.map((materia) => materia.nomeSintetico).join(', '),
       sigle: elenco.map((materia) => materia.sigla).join(', ')

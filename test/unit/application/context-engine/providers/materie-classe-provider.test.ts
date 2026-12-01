@@ -99,6 +99,20 @@ function cduConClasse(consiglio: DocenteCdcVM[]): Cdu {
 }
 
 describe('MaterieClasseProvider', () => {
+  it('excludes only SOS from elencoNoSos and preserves catalog order', () => {
+    const cdu = cduConClasse([
+      docenteCdc('Sostegno', 's@x.it', 'SOS'),
+      docenteCdc('Religione', 'r@x.it', 'IRC'),
+      docenteCdc('Alternativa', 'a@x.it', 'ALT')
+    ]);
+
+    new MaterieClasseProvider().provide(cdu, params, makeOptions());
+
+    const materie = cdu.focus.classe!.materie!;
+    expect(materie.elenco.map(({ sigla }) => sigla)).toEqual(['ALT', 'IRC', 'SOS']);
+    expect(materie).toHaveProperty('elencoNoSos', materie.elenco.slice(0, 2));
+  });
+
   it('groups the class council into a flat, deduped subject catalog with docentiDescrizione/hasCattedraItp', () => {
     const cdu = {
       focus: {

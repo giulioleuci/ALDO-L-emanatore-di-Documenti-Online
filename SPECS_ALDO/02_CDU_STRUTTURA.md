@@ -383,6 +383,7 @@ ConsiglioClasseVM:
 ```yaml
 MaterieClasseVM:
   elenco: MateriaVM[] # Materie della classe ordinate per nome
+  elencoNoSos: MateriaVM[] # Materie della classe nello stesso ordine, escluso l'ID SOS
   hasElenco: boolean # true se la classe possiede materie
   numero: number # Numero delle materie
   elencoDescrizione: string # Nomi estesi separati da virgola; es. "Matematica, Fisica"

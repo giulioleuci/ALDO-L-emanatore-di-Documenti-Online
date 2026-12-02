@@ -162,7 +162,7 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
           }))
         : [...groups.group1, ...groups.group2, ...groups.group3];
     let sourceIndex = 0;
-    return layout
+    const subjectRequests = layout
       .map((column) => {
         if (column.isLabel) return null;
         const item = sourceItems[sourceIndex++] ?? null;
@@ -187,6 +187,29 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
+    return [...this.coordinatorOnlyRequests(sheetName, layout, coordinatori), ...subjectRequests];
+  }
+
+  /** Every column left of or between the subject columns (fixed columns, group labels) is coordinator-only. */
+  private coordinatorOnlyRequests(
+    sheetName: string,
+    layout: SheetColumnLayout[],
+    coordinatori: string[]
+  ): SpreadsheetProtectRequest[] {
+    const subjectCols = new Set(layout.filter((c) => !c.isLabel).map((c) => c.column));
+    const last = Math.max(0, ...layout.map((c) => c.column));
+    const runs: Array<[number, number]> = [];
+    for (let col = 1; col <= last; col++) {
+      if (subjectCols.has(col)) continue;
+      const run = runs[runs.length - 1];
+      if (run !== undefined && run[1] === col - 1) run[1] = col;
+      else runs.push([col, col]);
+    }
+    return runs.map(([from, to]) => ({
+      range: `${sheetName}!${columnIndexToLetters(from - 1)}:${columnIndexToLetters(to - 1)}`,
+      description: 'Colonne non materia (solo coordinatore)',
+      editors: { users: coordinatori }
+    }));
   }
 
   private protectColumns(

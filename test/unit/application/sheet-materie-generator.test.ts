@@ -634,7 +634,7 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     expect(sheets.protectCalls).toEqual([]);
   });
 
-  test('articulated class: label columns get no ACL, partner-specific columns are protected by their own teacher', () => {
+  test('articulated class: label columns are coordinator-only, partner-specific columns are protected by their own teacher', () => {
     const db = new FakeDatabase(fixtureTables());
     const cdu = buildCdu(db, '1F');
     const sheets = new FakeSpreadsheetService(sheetInfo());
@@ -648,14 +648,19 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
 
     strategy.render('file_1', cdu, confDoc('SHEET_CON_MATERIE_E_PERMESSI'));
 
-    // column layout order: A=REL/ALT, B=MATE (group1), C=label(1F-LSO, no ACL),
-    // D=FISI (group2), E=label(1F-LSS, no ACL), F=FISI (group3)
+    // column layout order: A=REL/ALT, B=MATE (group1), C=label(1F-LSO, coordinator only),
+    // D=FISI (group2), E=label(1F-LSS, coordinator only), F=FISI (group3)
     expect(sheets.protectCalls.map((r) => r.range).sort()).toEqual([
       'Sheet1!A:A',
       'Sheet1!B:B',
+      'Sheet1!C:C',
       'Sheet1!D:D',
+      'Sheet1!E:E',
       'Sheet1!F:F'
     ]);
+    expect(
+      sheets.protectCalls.find((request) => request.range === 'Sheet1!C:C')?.editors?.users
+    ).toEqual(['rossi@school.it']);
     const groups = (templates.sheetContextFor('file_1')?.['focus'] as Cdu['focus']).classe?.sheet
       ?.materieColonne.gruppi!;
     expect(groups[1]!.colonne).toEqual([
@@ -670,6 +675,39 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     expect(
       sheets.protectCalls.find((request) => request.range === 'Sheet1!F:F')?.editors?.users?.sort()
     ).toEqual(['rossi@school.it', 'verdi@school.it']);
+  });
+
+  test('fixed columns left of the subject columns are protected for the coordinator only', () => {
+    const db = new FakeDatabase(fixtureTables());
+    const cdu = buildCdu(db, '3B');
+    const sheets = new FakeSpreadsheetService(sheetInfo());
+    const strategy = new SheetMaterieConPermessiGeneratorStrategy(
+      sheets,
+      new MateriaRepository(db),
+      new FakeTemplateEngine(),
+      composeRisolutoreRuoli(db)
+    );
+    strategy.render('file_1', cdu, confDoc('SHEET_CON_MATERIE_E_PERMESSI'));
+    const subjects = cdu.focus.classe!.sheet!.materieColonne.gruppi.flatMap((g) => g.colonne);
+    const layout = subjects.map((item, i) => ({
+      header: item.sigla,
+      column: 9 + i,
+      isLabel: false,
+      item
+    }));
+
+    const requests = strategy.resolveColumnRequests(
+      cdu,
+      'Sheet1',
+      layout,
+      GestioneSupplenti.ENTRAMBI
+    );
+
+    expect(requests[0]).toMatchObject({ range: 'Sheet1!A:H' });
+    expect(requests[0]!.editors?.users).toEqual(
+      strategy['roles'].risolvi('COORDINATORI', cdu).map((e) => e.value)
+    );
+    expect(requests).toHaveLength(1 + subjects.length);
   });
 
   test('a subject shared by both articulated partners is rendered once with its shared ACL', () => {

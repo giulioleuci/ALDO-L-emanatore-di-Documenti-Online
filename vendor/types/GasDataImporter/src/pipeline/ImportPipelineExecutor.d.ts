@@ -81,13 +81,17 @@ export declare class ImportPipelineExecutor {
      * @param {ImportCheckpoint} checkpoint Checkpoint to resume from.
      * @param {Object} [budget={}] Per-call work limits.
      * @param {number} [budget.maxRows=500] Maximum rows to extract in this call.
+     * @param {Object} [options={}] Optional behavior overrides.
+     * @param {Function} [options.postTransform] Same hook as `runImport`: `(transformedChunk, config) => filteredChunk`,
+     *   applied to each bounded chunk right after Transform and before it is buffered for Load.
+     *   The `transformed` counter reflects the post-hook row count.
      * @returns {{checkpoint: ImportCheckpoint, done: boolean}} Advanced checkpoint and completion flag.
      * @throws {ConfigurationError} If the recipe fails validation.
      * @throws {Error} If `checkpoint.recipeName` doesn't match the recipe being resumed.
      * @throws {ImportError} `UNRECOGNIZED_CHECKPOINT_STAGE` if `checkpoint.stage` isn't
      *   one of `EXTRACT`, `LOAD`, or `DONE` (a foreign/corrupt checkpoint).
      */
-    runImportChunk(recipe: unknown, checkpoint: ImportCheckpoint, budget?: ImportBudget): {
+    runImportChunk(recipe: unknown, checkpoint: ImportCheckpoint, budget?: ImportBudget, options?: Pick<ImportOptions, 'postTransform'>): {
         checkpoint: ImportCheckpoint<ImportRow>;
         done: boolean;
     };

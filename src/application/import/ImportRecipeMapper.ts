@@ -1,6 +1,7 @@
 import type { ConfigurazioneImport } from '../../domain/entities/ConfigurazioneImport';
 import { ConfigurationError } from '../../domain/errors/DomainError';
 import { COL_CARENZE } from '../../config/schema';
+import { ReligioneScelta } from '../../domain/value-objects/enums';
 
 /** ALDO's CONF_IMP.CONFIG vocabulary (01 §CONF_IMP, 12 §3). */
 export interface AldoImportConfig {
@@ -185,4 +186,33 @@ export function isGhostRecord(
   return Object.entries(row)
     .filter(([col]) => !excluded.has(col) && !col.startsWith('_'))
     .every(([, value]) => value === null || value === undefined || value === '');
+}
+
+/** Combined religion column written by the `_E_PERMESSI` sheet generator (`REL/ALT`, or `REL` when the class has no ALT). */
+const COL_RELIGIONE_COMBINATA = ['REL/ALT', 'REL'] as const;
+
+/**
+ * Routes the combined `REL/ALT` sheet column to the student's own `CARENZE`
+ * column: `IRC` -> `IRC`, `ALT` -> `ALT`; `NO` (or unknown student) discards the
+ * value. The combined column is always removed. Returns a new row.
+ */
+export function routeReligioneCarenza(
+  row: Record<string, unknown>,
+  religione: ReligioneScelta | undefined
+): { row: Record<string, unknown>; discarded: boolean } {
+  const out = { ...row };
+  let value: unknown;
+  for (const col of COL_RELIGIONE_COMBINATA) {
+    if (col in out) {
+      value = out[col];
+      delete out[col];
+    }
+  }
+  const hasValue = value !== undefined && value !== null && value !== '';
+  if (!hasValue) return { row: out, discarded: false };
+  if (religione === ReligioneScelta.IRC || religione === ReligioneScelta.ALT) {
+    out[religione] = value;
+    return { row: out, discarded: false };
+  }
+  return { row: out, discarded: true };
 }

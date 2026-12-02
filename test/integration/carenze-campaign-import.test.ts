@@ -136,3 +136,73 @@ test('map with only ID_RILEVAZIONE passes subject columns through; rows without 
   expect(rows.map((r) => r['STUDENTE'])).toEqual(['a', 'b']);
   expect(rows[0]).toMatchObject({ MAT: 4 });
 });
+
+test.each([false, true])(
+  'REL/ALT is routed to the student IRC/ALT column and ghost rows are dropped (chunked=%s)',
+  (chunked) => {
+    const rows: Record<string, unknown>[] = [];
+    const base = { ID_RILEVAZIONE: 'DIC', PROGRESSIVO: 1, CLASSE: '1A', ASSENZE: false, MAT: '' };
+    const source: Record<string, unknown>[] = [
+      { ...base, STUDENTE: 'irc', 'REL/ALT': 'Insufficiente' },
+      { ...base, STUDENTE: 'alt', 'REL/ALT': 'Scarso' },
+      { ...base, STUDENTE: 'no', 'REL/ALT': 'Orfano' },
+      { ...base, STUDENTE: 'vuoto', 'REL/ALT': '' },
+      { ...base, STUDENTE: 'mat', MAT: '4', 'REL/ALT': '' }
+    ];
+    class Src extends SourceStrategy {
+      protected _extractData(): Record<string, unknown>[] {
+        return source;
+      }
+    }
+    const engine = new ImportEngine(new LoggerService(), {}, {}, {
+      tables: {
+        CARENZE: {
+          getAllRows: () => rows,
+          insertRows: (batch: Record<string, unknown>[]) => rows.push(...batch),
+          updateRowById: jest.fn(),
+          deleteRowById: jest.fn()
+        }
+      },
+      save: () => undefined
+    } as unknown as DatabaseService);
+    engine.registerCustomSource('SheetById', Src);
+    const conf = ConfigurazioneImport.fromData({
+      ID: 'dic',
+      TARGET: 'CARENZE',
+      ATTIVO: true,
+      CONFIG: JSON.stringify({
+        searchStrategy: 'FILE_SINGOLO',
+        fileId: 'x',
+        key: ['STUDENTE', 'ID_RILEVAZIONE'],
+        conflictResolution: 'IGNORE',
+        map: { ID_RILEVAZIONE: 'ID_RILEVAZIONE' }
+      })
+    });
+    const religione: Record<string, string> = { irc: 'IRC', alt: 'ALT', no: 'NO', mat: 'IRC' };
+    const service = new ImportService(
+      engine,
+      { findById: () => conf } as unknown as IConfigurazioneImportRepository,
+      new LoggerService(),
+      undefined,
+      undefined,
+      { findById: (email: string) => ({ religione: religione[email] }) } as never
+    );
+    let result;
+    if (chunked) {
+      const generator = service.executeImportChunked('dic');
+      let step = generator.next();
+      while (!step.done) step = generator.next();
+      result = step.value;
+    } else {
+      result = service.executeImport('dic');
+    }
+
+    expect(result).toMatchObject({ inseriti: 3, ghost: 2 });
+    const by = (email: string) => rows.find((r) => r['STUDENTE'] === email)!;
+    expect(by('irc')).toMatchObject({ IRC: 'Insufficiente' });
+    expect(by('alt')).toMatchObject({ ALT: 'Scarso' });
+    expect(by('mat')).toMatchObject({ MAT: '4' });
+    expect(rows.map((r) => r['STUDENTE'])).toEqual(['irc', 'alt', 'mat']);
+    expect(rows.every((r) => !('REL/ALT' in r))).toBe(true);
+  }
+);

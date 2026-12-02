@@ -362,7 +362,8 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
           new ConfigurazioneImportRepository(deps.db),
           logger,
           container.get<LogJobRepository>('logJob'),
-          activeUser
+          activeUser,
+          container.get<IAlunnoRepository>('alunni')
         )
     );
   }

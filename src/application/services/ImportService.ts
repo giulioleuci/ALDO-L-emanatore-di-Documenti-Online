@@ -1,5 +1,11 @@
 import type { IConfigurazioneImportRepository } from '../../domain/repositories/IConfigurazioneImportRepository';
-import { toLibraryRecipe, isGhostRecord, isGhostCarenza } from '../import/ImportRecipeMapper';
+import {
+  toLibraryRecipe,
+  isGhostRecord,
+  isGhostCarenza,
+  routeReligioneCarenza
+} from '../import/ImportRecipeMapper';
+import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoRepository';
 import { PipelineError } from '../../domain/errors/DomainError';
 import type { ILogJobRepository } from '../../domain/repositories/ILogJobRepository';
 import type { IActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
@@ -57,14 +63,10 @@ export const JOB_LABEL_IMPORTAZIONE_DATI = 'IMPORTAZIONE DATI';
  * `executeImportChunked` (below) drives the library's alternative
  * checkpoint-based `startImport`/`runImportChunk` pair (GasDataImporter.md
  * "Resumable/chunked imports") for recipes whose source data can exceed a
- * single GAS execution window. **Known gap #1, flagged not fixed:**
- * `runImportChunk` has no `postTransform` hook parameter, so Ghost Record
- * Detection does NOT run in this path today (`executeImportChunked` always
- * reports `ghost: 0`). Before wiring `menu_avvioImportazioneChunked` to any
- * live CONF_IMP recipe that relies on ghost filtering, either extend
- * `runImportChunk` with the same hook `runImport` supports, or filter ghost
- * rows client-side between the checkpoint yields. `menu_avvioImportazioni`
- * (the synchronous path) remains the default/primary launcher.
+ * single GAS execution window. For `CARENZE` the same `postTransform` hook
+ * (`prepareCarenzeRows`: `REL/ALT` routing + ghost rows) is passed to
+ * `runImportChunk`; **known gap, flagged not fixed:** other targets get no ghost
+ * filtering in this path (their `ghost` is only `extracted - transformed`).
  */
 export class ImportService {
   constructor(
@@ -72,8 +74,31 @@ export class ImportService {
     private readonly configs: IConfigurazioneImportRepository,
     private readonly logger: LoggerService = new LoggerService(),
     private readonly logJob?: ILogJobRepository,
-    private readonly activeUser?: IActiveUserFacade
+    private readonly activeUser?: IActiveUserFacade,
+    private readonly alunni?: IAlunnoRepository
   ) {}
+
+  /**
+   * CARENZE rows, both import paths: route the combined `REL/ALT` column to the
+   * student's `IRC`/`ALT` column, then drop ghost rows (01 §CARENZE).
+   */
+  private prepareCarenzeRows(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+    const out: Record<string, unknown>[] = [];
+    for (const source of rows) {
+      const email = typeof source['STUDENTE'] === 'string' ? source['STUDENTE'] : '';
+      const { row, discarded } = routeReligioneCarenza(
+        source,
+        this.alunni?.findById(email)?.religione
+      );
+      if (discarded) {
+        this.logger.warn(
+          `CARENZE: valore REL/ALT scartato per ${PiiRedactor.redact(email)} (religione NO o studente sconosciuto)`
+        );
+      }
+      if (!isGhostCarenza(row)) out.push(row);
+    }
+    return out;
+  }
 
   /** Container-execution start time for the run currently in progress (see `importJobHandler` doc). */
   private containerStartedAt = Date.now();
@@ -108,7 +133,7 @@ export class ImportService {
       nomeConfig: '',
       stato: StatoJob.SOSPESO_TEMPO,
       // Chunked import has no upfront total row count (streamed source) — best-effort like
-      // the rest of this path's known gaps (class docstring "Known gap #1").
+      // the rest of this path's known gaps.
       totaleTask: c.inserted + c.updated + c.skipped,
       completatiOk: c.inserted + c.updated + c.skipped,
       falliti: 0,
@@ -183,12 +208,10 @@ export class ImportService {
           load.updateIfNewer?.timestampColumn !== undefined
             ? [...META_COLUMNS, load.updateIfNewer.timestampColumn]
             : META_COLUMNS;
-        const toLoad = mapped.filter(
-          (row) =>
-            !(conf.target === 'CARENZE'
-              ? isGhostCarenza(row)
-              : isGhostRecord(row, keyColumns, metaColumns))
-        );
+        const toLoad =
+          conf.target === 'CARENZE'
+            ? this.prepareCarenzeRows(mapped)
+            : mapped.filter((row) => !isGhostRecord(row, keyColumns, metaColumns));
         ghostCount = mapped.length - toLoad.length;
         return toLoad;
       }
@@ -220,9 +243,7 @@ export class ImportService {
    * blocked identically on both paths — including on resume, so a recipe
    * deactivated mid-run does not keep being driven to completion.
    *
-   * Ghost Record Detection is NOT applied in this path — see the class
-   * docstring's "Known gap #1" note. `ghost` is always `0` in the returned
-   * `ImportResult`.
+   * `ghost` is `extracted - transformed`: rows dropped by `postTransform` (CARENZE only).
    */
   *executeImportChunked(
     configId: string,
@@ -244,7 +265,12 @@ export class ImportService {
 
     let checkpoint = resumeState ?? this.engine.startImport(recipe);
     while (!checkpoint.done) {
-      const step = this.engine.runImportChunk(recipe, checkpoint);
+      const step = this.engine.runImportChunk(
+        recipe,
+        checkpoint,
+        {},
+        conf.target === 'CARENZE' ? { postTransform: (rows) => this.prepareCarenzeRows(rows) } : {}
+      );
       checkpoint = step.checkpoint;
       if (!step.done) yield checkpoint;
     }
@@ -253,9 +279,8 @@ export class ImportService {
       inseriti: checkpoint.counters.inserted,
       aggiornati: checkpoint.counters.updated,
       saltati: checkpoint.counters.skipped,
-      // Ghost-record detection (12 §3) is not yet applied in the chunked
-      // path — see the class docstring's "Known gap" note.
-      ghost: 0,
+      // Rows dropped between extract and load (ghost rows, via postTransform).
+      ghost: checkpoint.counters.extracted - checkpoint.counters.transformed,
       errori: []
     };
   }

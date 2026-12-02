@@ -53555,7 +53555,11 @@ class ImportPipelineExecutor {
 
 
 
-  runImportChunk(recipe, checkpoint, budget = {}) {
+
+
+
+
+  runImportChunk(recipe, checkpoint, budget = {}, options = {}) {
     const maxRows = budget.maxRows || 500;
     const config = new ImportConfiguration(recipe, this.facade.logger);
     ImportCheckpoint.assertMatches(checkpoint, config.getName());
@@ -53582,7 +53586,12 @@ class ImportPipelineExecutor {
 
 
       const transformConfig = config.getTransform();
-      const transformedChunk = this.facade._transformer.transform(rows, transformConfig);
+      let transformedChunk = this.facade._transformer.transform(rows, transformConfig);
+
+
+      if (typeof options.postTransform === 'function') {
+        transformedChunk = options.postTransform(transformedChunk, config);
+      }
       const counters = {
         ...checkpoint.counters,
         extracted: checkpoint.counters.extracted + rows.length,

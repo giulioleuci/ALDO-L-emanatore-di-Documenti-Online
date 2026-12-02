@@ -1697,7 +1697,14 @@ declare global {
     runImportChunk(
       recipe: ImportRecipe,
       checkpoint: ImportCheckpoint,
-      budget?: ImportChunkBudget
+      budget?: ImportChunkBudget,
+      options?: {
+        /** Same hook as `runImport`, applied to each bounded chunk after Transform and before it is buffered for Load. */
+        postTransform?: (
+          data: Record<string, unknown>[],
+          config: ImportConfiguration
+        ) => Record<string, unknown>[];
+      }
     ): ImportChunkResult;
     /** Registers a custom SourceStrategy subclass under `name` (source.type) and whitelists the type. */
     registerCustomSource(

@@ -1,4 +1,5 @@
-import type { Cdu, ContestoTecnico } from './Cdu';
+import type { Cdu } from './Cdu';
+import { emptyTech } from './techEntities';
 import type { ContextProvider } from './ContextProvider';
 import type { BuildParams, Recipe } from './Recipe';
 import { formatOggi } from './dates';
@@ -97,17 +98,7 @@ export class ContextBuilder {
       },
       focus: {}
     };
-    const tech: ContestoTecnico = {
-      entita: {
-        classe: null,
-        alunno: null,
-        docente: null,
-        patternEmail: null,
-        documentoMetadato: null
-      },
-      servizi: [],
-      pipeline: { statoCorrente: 'IN_CORSO', stepEseguiti: [], errori: [], logEsecuzione: [] }
-    };
+    const tech = emptyTech();
     // 02 §7 / 09 §2: `tech` MUST be non-enumerable so it never appears in
     // JSON.stringify() (prevents giant/circular logs). Values stay mutable so
     // providers can attach live entities during assembly.

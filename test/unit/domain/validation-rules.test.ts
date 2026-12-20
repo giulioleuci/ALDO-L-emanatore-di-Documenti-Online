@@ -2,8 +2,8 @@ import {
   regoleValidazione,
   messaggioErrore,
   VALIDATION_TABLES
-} from '../../../src/config/validationRules';
-import { TABLE, COL_CLASSI, COL_DOCENTI, COL_MATERIE } from '../../../src/config/schema';
+} from '../../../src/domain/validationRules';
+import { TABLE, COL_CLASSI, COL_DOCENTI, COL_MATERIE } from '../../../src/domain/schema';
 
 /** Minimal DatasetRuleContext: the 3 rowPredicate checks in this file only ever read ctx.datasets. */
 function makeCtx(datasets: Record<string, Array<Record<string, unknown>>>): DatasetRuleContext {

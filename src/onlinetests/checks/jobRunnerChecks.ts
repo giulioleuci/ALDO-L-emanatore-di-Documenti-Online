@@ -6,7 +6,7 @@ import {
   riprendiJobSospeso
 } from '../../config/Bootstrap';
 import type { ServiceContainer } from '../../config/ServiceContainer';
-import { COL_LOG_DOCS, COL_LOG_MAIL, TABLE } from '../../config/schema';
+import { COL_LOG_DOCS, COL_LOG_MAIL, TABLE } from '../../domain/schema';
 import { ValidationError } from '../../domain/errors/DomainError';
 import { StatoEmail } from '../../domain/value-objects/enums';
 import { ScriptPropertiesFacade } from '../../infrastructure/facades/PropertiesFacade';

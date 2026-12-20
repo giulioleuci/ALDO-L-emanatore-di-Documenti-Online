@@ -1,6 +1,6 @@
 import { Email } from '../value-objects/Email';
 import { AnnoScolastico } from '../value-objects/AnnoScolastico';
-import { COL_ASL } from '../../config/schema';
+import { COL_ASL } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type OreASLData = {

@@ -1,4 +1,4 @@
-import { AlberoCartelle } from '../../../src/infrastructure/services/AlberoCartelle';
+import { AlberoCartelle } from '../../../src/application/services/AlberoCartelle';
 import { FakeDriveFacade } from '../../../test/fakes/FakeDriveFacade';
 import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../test/fixtures/tables';

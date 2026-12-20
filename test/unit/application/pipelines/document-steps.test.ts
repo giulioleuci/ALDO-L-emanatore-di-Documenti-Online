@@ -26,7 +26,7 @@ import { FakeDriveFacade } from '../../../../test/fakes/FakeDriveFacade';
 import { FakeTemplateEngine } from '../../../../test/fakes/FakeTemplateEngine';
 import { FakeDatabase } from '../../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../../test/fixtures/tables';
-import { AlberoCartelle } from '../../../../src/infrastructure/services/AlberoCartelle';
+import { AlberoCartelle } from '../../../../src/application/services/AlberoCartelle';
 import { StoricoDocumentiService } from '../../../../src/application/storico/StoricoDocumentiService';
 import { Email } from '../../../../src/domain/value-objects/Email';
 import {
@@ -140,11 +140,7 @@ describe('document pipeline operational log details', () => {
     const db = new FakeDatabase(fixtureTables());
     const ctx = baseCtx(db);
 
-    const analyze = new AnalyzeContextStep(
-      logger,
-      new ConfigurazioneDocumentoRepository(db),
-      engine
-    ).execute(ctx);
+    const analyze = new AnalyzeContextStep(logger, engine).execute(ctx);
     const duplicateCheck = new CheckDuplicatesStep(logger, db, new FakeTemplateEngine()).execute(
       ctx
     );
@@ -189,11 +185,7 @@ describe('document pipeline operational log details', () => {
       new FakeTemplateEngine()
     ).execute(ctx);
     const generatedName = new GenerateNameStep(logger, new FakeTemplateEngine()).execute(ctx);
-    const selectedTemplate = new SelectTemplateStep(
-      logger,
-      new ConfigurazioneDocumentoRepository(db),
-      engine
-    ).execute(ctx);
+    const selectedTemplate = new SelectTemplateStep(logger, engine).execute(ctx);
     const clonedTemplate = new CloneTemplateStep(logger, drive).execute(ctx);
 
     expect(logDetails(infrastructure)).toEqual({
@@ -287,14 +279,14 @@ describe('document pipeline operational log details', () => {
 test('AnalyzeContextStep: empty CONDIZIONE => shouldGenerate true (via ExpressionEngine repo helper)', () => {
   const db = new FakeDatabase(fixtureTables());
   const ctx = baseCtx(db);
-  new AnalyzeContextStep(logger, new ConfigurazioneDocumentoRepository(db), engine).execute(ctx);
+  new AnalyzeContextStep(logger, engine).execute(ctx);
   expect(ctx.get('shouldGenerate')).toBe(true);
 });
 
 test('AnalyzeContextStep: CONDIZIONE evaluated by GasExpressionEngineLib over the CDU (10 §1)', () => {
   const db = new FakeDatabase(fixtureTables());
   const ctx = baseCtx(db, 1); // CD_ESAME: {{focus.classe.anno}} == 5
-  new AnalyzeContextStep(logger, new ConfigurazioneDocumentoRepository(db), engine).execute(ctx);
+  new AnalyzeContextStep(logger, engine).execute(ctx);
   expect(ctx.get('shouldGenerate')).toBe(true); // 5A is anno 5
 });
 
@@ -615,14 +607,14 @@ test('GenerateNameStep resolves FILE_NAME via WorkspaceTemplateEngine (10 §6)',
 test('SelectTemplateStep reads MODELLI simple form', () => {
   const db = new FakeDatabase(fixtureTables());
   const ctx = baseCtx(db);
-  new SelectTemplateStep(logger, new ConfigurazioneDocumentoRepository(db), engine).execute(ctx);
+  new SelectTemplateStep(logger, engine).execute(ctx);
   expect(ctx.get('templateId')).toBe('tmpl_verbale');
 });
 
 test('SelectTemplateStep evaluates conditional MODELLI entries via GasExpressionEngineLib (10 §7)', () => {
   const db = new FakeDatabase(fixtureTables());
   const ctx = baseCtx(db, 1); // CD_ESAME: first entry condition {{...anno}} == 5
-  new SelectTemplateStep(logger, new ConfigurazioneDocumentoRepository(db), engine).execute(ctx);
+  new SelectTemplateStep(logger, engine).execute(ctx);
   expect(ctx.get('templateId')).toBe('tmpl_esame'); // real evaluation, not the 'true' fallback
 });
 
@@ -641,7 +633,7 @@ test.each([
     ctx.set('confDoc', ConfigurazioneDocumento.fromData(config));
     ctx.set('cdu', buildPianoCdu(db, tipo));
 
-    new SelectTemplateStep(logger, new ConfigurazioneDocumentoRepository(db), engine).execute(ctx);
+    new SelectTemplateStep(logger, engine).execute(ctx);
     expect(ctx.get('templateId')).toBe(templateId);
   }
 );
@@ -656,9 +648,9 @@ test('SelectTemplateStep rejects a focused plan type without a matching MODELLI 
   ctx.set('confDoc', ConfigurazioneDocumento.fromData(config));
   ctx.set('cdu', buildPianoCdu(db, TipoPiano.PFP));
 
-  expect(() =>
-    new SelectTemplateStep(logger, new ConfigurazioneDocumentoRepository(db), engine).execute(ctx)
-  ).toThrow('nessun template applicabile');
+  expect(() => new SelectTemplateStep(logger, engine).execute(ctx)).toThrow(
+    'nessun template applicabile'
+  );
 });
 
 test('CloneTemplateStep copies via Drive facade and sets newFileId', () => {

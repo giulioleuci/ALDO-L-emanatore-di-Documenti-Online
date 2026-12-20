@@ -1,6 +1,6 @@
 import { LogEmail } from '../../../src/domain/entities/LogEmail';
 import { StatoEmail } from '../../../src/domain/value-objects/enums';
-import { COL_LOG_MAIL } from '../../../src/config/schema';
+import { COL_LOG_MAIL } from '../../../src/domain/schema';
 
 function log(overrides: Record<string, unknown> = {}): LogEmail {
   return new LogEmail({

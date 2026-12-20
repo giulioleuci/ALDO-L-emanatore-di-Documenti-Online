@@ -16,8 +16,8 @@ export class EsameConfig {
   ) {}
 
   static fromJson(json: string | null | undefined): EsameConfig | null {
-    if (json === null || json === undefined || json.trim() === '') return null;
-    const parsed = JSON.parse(json) as EsameConfigJson;
+    const parsed = CellValueCoercion.parseJson<EsameConfigJson | null>(json, null);
+    if (parsed === null) return null;
     return new EsameConfig(parsed.primaProva ?? [], parsed.secondaProva ?? []);
   }
 

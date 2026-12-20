@@ -1,6 +1,6 @@
 import { ConfigurazioneEmail } from '../../domain/entities/ConfigurazioneEmail';
 import type { IConfigurazioneEmailRepository } from '../../domain/repositories/IConfigurazioneEmailRepository';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * CONF_MAIL repository on the DomainRepositoryLib Repository base (PK = ID,

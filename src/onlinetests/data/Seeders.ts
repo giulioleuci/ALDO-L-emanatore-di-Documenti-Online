@@ -1,5 +1,5 @@
 import type { ISampleSpreadsheet, ISampleSpreadsheetFactory } from '../SampleDatabaseBuilder';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
 import type { E2eTemplateIds } from './SharedTestContracts';
 import { HEADERS } from './SharedTestHeaders';
 import type { IArtifactFactory, SheetValueUpdate } from '../E2eTemplateProvisioner';
@@ -28,7 +28,7 @@ import {
   EMAIL_TEST_SAFE
 } from './fixtures';
 import { e2eAlunnoEmail, e2eDocenteEmail } from './fixtures';
-import { buildMaterieRows } from './SharedTestDatabaseBuilder';
+import { buildMaterieRows } from './MaterieRows';
 import {
   COL_ALUNNI,
   COL_ASL,
@@ -46,7 +46,7 @@ import {
   COL_PIANI,
   COL_PROGETTI,
   TABLE
-} from '../../config/schema';
+} from '../../domain/schema';
 
 const HISTORICAL_TABLES = [
   TABLE.CLASSI,

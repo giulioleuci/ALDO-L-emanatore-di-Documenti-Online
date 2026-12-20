@@ -2,11 +2,11 @@ import type { DocumentGenerationService } from '../../application/services/Docum
 import type { EmailDb } from '../../application/services/EmailNotificationService';
 import { avviaGenerazioneDataDriven, creaJobRunner } from '../../config/Bootstrap';
 import type { ServiceContainer } from '../../config/ServiceContainer';
-import { COL_LOG_DOCS, TABLE } from '../../config/schema';
+import { COL_LOG_DOCS, TABLE } from '../../domain/schema';
 import { ValidationError } from '../../domain/errors/DomainError';
 import { ClasseId } from '../../domain/value-objects/ClasseId';
 import { TipoPiano } from '../../domain/value-objects/enums';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
 import {
   CONF_DOC_COMPLESSO,
   CONF_DOC_PIANI,

@@ -1,3 +1,4 @@
+import { aggregatoreFor } from '../../../fakes/aggregatoreFor';
 import {
   BuildCDUStep,
   ValutaCondizioniInvioStep,
@@ -33,7 +34,7 @@ import { fixtureTables } from '../../../../test/fixtures/tables';
 import { FakeTemplateEngine } from '../../../../test/fakes/FakeTemplateEngine';
 import { FakeGmailFacade } from '../../../../test/fakes/FakeGmailFacade';
 import { FakeDriveFacade } from '../../../../test/fakes/FakeDriveFacade';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 import { AggregatoreDati } from '../../../../src/application/services/AggregatoreDati';
 import type {
   ITeachingAssignmentResolver,
@@ -183,7 +184,7 @@ function runThroughRender(w: Wiring, aggregatoreDati?: AggregatoreDati): string[
 }
 
 function runThroughCompose(w: Wiring, drive = new FakeDriveFacade()): FakeDriveFacade {
-  const aggregatoreDati = new AggregatoreDati(w.db);
+  const aggregatoreDati = aggregatoreFor(w.db);
   runThroughRender(w, aggregatoreDati);
   new ComposeEmailStep(logger, w.templates, drive).execute(w.ctx);
   return drive;
@@ -196,7 +197,7 @@ function runFilteredSourcesThroughCompose(
 ): FakeDriveFacade {
   buildStep(w).execute(w.ctx);
   new ValutaCondizioniInvioStep(stepLogger, new ExpressionEngineFacade()).execute(w.ctx);
-  const aggregatoreDati = new AggregatoreDati(w.db);
+  const aggregatoreDati = aggregatoreFor(w.db);
   new RenderBoxesStep(
     stepLogger,
     new MateriaRepository(w.db),
@@ -1129,7 +1130,7 @@ test('RenderBoxesStep: one visible non-empty document box keeps delivery eligibl
     logger,
     new MateriaRepository(w.db),
     w.templates,
-    new AggregatoreDati(w.db)
+    aggregatoreFor(w.db)
   ).execute(w.ctx);
   const ordered = w.ctx.get<string[]>('boxHtmlOrdered')!;
 
@@ -1192,7 +1193,7 @@ test('RenderBoxesStep resolves real LOG_FOLD folders and sets cartelleFolderIds 
     logger,
     new MateriaRepository(w.db),
     w.templates,
-    new AggregatoreDati(w.db)
+    aggregatoreFor(w.db)
   ).execute(w.ctx);
 
   expect(w.ctx.get<string[]>('cartelleFolderIds')).toEqual(['folder1']);
@@ -1236,7 +1237,7 @@ test('RenderBoxesStep includes cartellePerClasse folders for every competent tar
     logger,
     new MateriaRepository(w.db),
     w.templates,
-    new AggregatoreDati(w.db)
+    aggregatoreFor(w.db)
   ).execute(w.ctx);
 
   expect(w.ctx.get<string[]>('cartelleFolderIds')!.sort()).toEqual(['folder1', 'folder2']);
@@ -1271,7 +1272,7 @@ test('RenderBoxesStep resolves documentiPerUtente for a docente target via docen
     logger,
     new MateriaRepository(w.db),
     w.templates,
-    new AggregatoreDati(w.db)
+    aggregatoreFor(w.db)
   ).execute(w.ctx);
 
   // rossi@school.it (docenteTarget's docenteEmail) is nowhere in d1's UTENTI

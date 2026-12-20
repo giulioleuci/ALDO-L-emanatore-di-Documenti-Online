@@ -1,5 +1,5 @@
 import { Docente } from '../../../../src/domain/entities/Docente';
-import { COL_DOCENTI } from '../../../../src/config/schema';
+import { COL_DOCENTI } from '../../../../src/domain/schema';
 
 test('Docente.getOrePot defaults to 0 when ORE_POT is absent', () => {
   const docente = new Docente({ [COL_DOCENTI.EMAIL]: 'p@school.it' });

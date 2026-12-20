@@ -1,5 +1,5 @@
 import { ProcessoInvio, GestioneSupplenti, GestioneArticolazione } from '../value-objects/enums';
-import { COL_CONF_MAIL } from '../../config/schema';
+import { COL_CONF_MAIL } from '../schema';
 import { ConfigurationError } from '../errors/DomainError';
 import { AldoEntity } from './AldoEntity';
 
@@ -86,8 +86,7 @@ export class ConfigurazioneEmail extends AldoEntity {
 
   /** BoxConfig array parsed from BOX_CFG; empty when null (ref 06 §9). */
   getBoxes(): Record<string, unknown>[] {
-    if (this.boxCfgRaw === null) return [];
-    const parsed = JSON.parse(this.boxCfgRaw) as unknown;
+    const parsed = CellValueCoercion.parseJson<unknown>(this.boxCfgRaw, []);
     return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
   }
 

@@ -3,7 +3,7 @@ import type {
   EmailSendOptions,
   EmailSendResult,
   BounceMessage
-} from '../../src/infrastructure/facades/GmailServiceFacade';
+} from '../../src/application/ports/IGmailFacade';
 
 /** In-memory Gmail double: records sends; any `to` in `failFor` simulates a send failure. */
 export class FakeGmailFacade implements IGmailFacade {

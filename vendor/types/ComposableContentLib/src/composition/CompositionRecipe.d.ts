@@ -42,7 +42,7 @@ export declare class CompositionRecipe {
      * @param {BlockInstance[]} definition.blocks Collection of block instances.
      * @param {string} [definition.separator=''] String inserted between rendered blocks.
      * @param {Object} [definition.metadata={}] Arbitrary key-value store for orchestration.
-     * @throws {RecipeValidationError} If ID/Name is missing, format is invalid, or block IDs collide.
+     * @throws {CompositionRecipeValidationError} If ID/Name is missing, format is invalid, or block IDs collide.
      */
     constructor(definition: RecipeInput);
     /**

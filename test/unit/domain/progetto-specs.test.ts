@@ -2,7 +2,7 @@ import { ProgettiPerClasseSpec } from '../../../src/domain/specifications/Proget
 import { Progetto } from '../../../src/domain/entities/Progetto';
 import { ClasseId } from '../../../src/domain/value-objects/ClasseId';
 import { TipoProgetto } from '../../../src/domain/value-objects/enums';
-import { COL_PROGETTI } from '../../../src/config/schema';
+import { COL_PROGETTI } from '../../../src/domain/schema';
 
 function progetto(overrides: Record<string, unknown> = {}): Progetto {
   return new Progetto({

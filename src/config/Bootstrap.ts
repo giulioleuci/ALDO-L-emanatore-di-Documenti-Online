@@ -1,8 +1,8 @@
-import type { IDriveFacade } from '../infrastructure/facades/DriveServiceFacade';
-import type { IGmailFacade } from '../infrastructure/facades/GmailServiceFacade';
-import type { ITemplateEngine } from '../infrastructure/facades/TemplateEngineFacade';
-import type { IExpressionEngine } from '../infrastructure/facades/ExpressionEngineFacade';
-import type { IPropertiesFacade } from '../infrastructure/facades/PropertiesFacade';
+import type { IDriveFacade } from '../application/ports/IDriveFacade';
+import type { IGmailFacade } from '../application/ports/IGmailFacade';
+import type { ITemplateEngine } from '../application/ports/ITemplateEngine';
+import type { IExpressionEngine } from '../application/ports/IExpressionEngine';
+import type { IPropertiesFacade } from '../application/ports/IPropertiesFacade';
 import type { IMasterSheetRepository } from '../domain/repositories/IMasterSheetRepository';
 import type { EmailDb } from '../application/services/EmailNotificationService';
 import { ServiceContainer } from './ServiceContainer';
@@ -16,7 +16,8 @@ import { EmailRetryService } from '../application/services/EmailRetryService';
 import { ImportService, type ImportResult } from '../application/services/ImportService';
 import { RisolutoreRuoliService } from '../application/services/RisolutoreRuoliService';
 import { AggregatoreDati } from '../application/services/AggregatoreDati';
-import { AlberoCartelle } from '../infrastructure/services/AlberoCartelle';
+import { MasterStoricoDatabaseProvider } from '../infrastructure/storico/MasterStoricoDatabaseProvider';
+import { AlberoCartelle } from '../application/services/AlberoCartelle';
 import { DocumentoGenericoGeneratorStrategy } from '../application/strategies/DocumentoGenericoGeneratorStrategy';
 import { FoglioGenericoGeneratorStrategy } from '../application/strategies/FoglioGenericoGeneratorStrategy';
 import { DocPersonalizzatoGeneratorStrategy } from '../application/strategies/DocPersonalizzatoGeneratorStrategy';
@@ -48,12 +49,10 @@ import { LogEmailRepository } from '../infrastructure/repositories/LogEmailRepos
 import { LogJobRepository } from '../infrastructure/repositories/LogJobRepository';
 import { SupplenzaRepository } from '../infrastructure/repositories/SupplenzaRepository';
 import { VariazioneCattedraRepository } from '../infrastructure/repositories/VariazioneCattedraRepository';
-import {
-  SessionActiveUserFacade,
-  type IActiveUserFacade
-} from '../infrastructure/facades/ActiveUserFacade';
+import { type IActiveUserFacade } from '../application/ports/IActiveUserFacade';
+import { SessionActiveUserFacade } from '../infrastructure/facades/ActiveUserFacade';
 import { MasterSheetRepository } from '../infrastructure/repositories/MasterSheetRepository';
-import { TABLE } from './schema';
+import { TABLE } from '../domain/schema';
 import {
   createCercaCartelleClasseStrategy,
   createCercaDocumentiStrategy
@@ -71,18 +70,13 @@ import {
   DatabaseValidationService,
   type ValidationReport
 } from '../application/services/DatabaseValidationService';
-import {
-  SpreadsheetReportFacade,
-  type ISpreadsheetReportFacade
-} from '../infrastructure/facades/SpreadsheetReportFacade';
+import { type ISpreadsheetReportFacade } from '../application/ports/ISpreadsheetReportFacade';
+import { SpreadsheetReportFacade } from '../infrastructure/facades/SpreadsheetReportFacade';
 import {
   LockDocumentsService,
   type LockOutcome
 } from '../application/services/LockDocumentsService';
-import {
-  MasterStoricoDatabaseProvider,
-  type StoricoDatabaseProvider
-} from '../application/storico/StoricoDatabaseProvider';
+import { type StoricoDatabaseProvider } from '../application/storico/StoricoDatabaseProvider';
 import { StoricoDocumentiService } from '../application/storico/StoricoDocumentiService';
 import { ActionBatchService } from '../application/services/ActionBatchService';
 
@@ -153,6 +147,15 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
     'storicoDocumenti',
     (container) => new StoricoDocumentiService(container.get<StoricoDatabaseProvider>('storicoDb'))
   );
+  registerRepositories(c, deps);
+  registerContextEngine(c, deps, logger);
+  registerServices(c, deps, logger, activeUser);
+  registerBatchServices(c, deps, logger, activeUser);
+  return c;
+}
+
+/** Domain repositories, one shared instance per table. */
+function registerRepositories(c: ServiceContainer, deps: BootstrapDeps): void {
   c.register('classi', () => new ClasseRepository(deps.db));
   c.register('docenti', () => new DocenteRepository(deps.db));
   c.register('alunni', () => new AlunnoRepository(deps.db));
@@ -178,6 +181,14 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
   c.register('logJob', () => new LogJobRepository(deps.db));
   c.register('configurazioniEmail', () => new ConfigurazioneEmailRepository(deps.db));
   c.register('teachingAssignmentResolver', () => new AldoTeachingAssignmentResolver(deps.db));
+}
+
+/** Context builder, role resolver and document-generation strategies. */
+function registerContextEngine(
+  c: ServiceContainer,
+  deps: BootstrapDeps,
+  logger: LoggerService
+): void {
   c.register(
     'risolutoreRuoli',
     (container) =>
@@ -255,6 +266,15 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
       sheetPermessi
     );
   });
+}
+
+/** Document, email, import, validation and lookup services. */
+function registerServices(
+  c: ServiceContainer,
+  deps: BootstrapDeps,
+  logger: LoggerService,
+  activeUser: IActiveUserFacade
+): void {
   c.register(
     'documentGenerationService',
     (container) =>
@@ -265,7 +285,6 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
         strategyFactory: container.get<DocumentStrategyFactory>('strategyFactory'),
         templates: deps.templates,
         expressionEngine: deps.expressionEngine,
-        configs: new ConfigurazioneDocumentoRepository(deps.db),
         roleResolver: container.get<RisolutoreRuoliService>('risolutoreRuoli'),
         classi: container.get<ClasseRepository>('classi'),
         storicoDocumenti: container.get<StoricoDocumentiService>('storicoDocumenti'),
@@ -374,8 +393,28 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
       () => new DatabaseValidationService({ db: deps.db, master: deps.master, report, logger })
     );
   }
-  c.register('aggregatoreDati', () => new AggregatoreDati(deps.db));
+  c.register(
+    'aggregatoreDati',
+    (container) =>
+      new AggregatoreDati({
+        classi: container.get<ClasseRepository>('classi'),
+        carenze: container.get<CarenzaRepository>('carenze'),
+        logDocs: container.get<LogDocumentoRepository>('logDocumenti'),
+        logFold: new LogCartellaRepository(deps.db),
+        dipartimenti: container.get<DipartimentoRepository>('dipartimenti'),
+        materie: container.get<MateriaRepository>('materie')
+      })
+  );
   c.register('alberoCartelle', () => new AlberoCartelle(deps.drive, deps.db));
+}
+
+/** Lock and action batch services. */
+function registerBatchServices(
+  c: ServiceContainer,
+  deps: BootstrapDeps,
+  logger: LoggerService,
+  activeUser: IActiveUserFacade
+): void {
   c.register(
     'lockDocumentsService',
     (container) =>
@@ -414,7 +453,6 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
         activeUser
       })
   );
-  return c;
 }
 
 /** Data-driven launcher (15 §4): batch document generation for a CONF_DOC id. */

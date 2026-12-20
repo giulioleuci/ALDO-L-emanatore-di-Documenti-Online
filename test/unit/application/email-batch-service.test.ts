@@ -9,7 +9,7 @@ import { FakeTemplateEngine } from '../../../test/fakes/FakeTemplateEngine';
 import { FakeGmailFacade } from '../../../test/fakes/FakeGmailFacade';
 import { FakeDriveFacade } from '../../../test/fakes/FakeDriveFacade';
 import { FakePropertiesFacade } from '../../../test/fakes/FakePropertiesFacade';
-import type { IPropertiesFacade } from '../../../src/infrastructure/facades/PropertiesFacade';
+import type { IPropertiesFacade } from '../../../src/application/ports/IPropertiesFacade';
 import { AldoTeachingAssignmentResolver } from '../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import type { EmailNotificationService } from '../../../src/application/services/EmailNotificationService';
 import type {

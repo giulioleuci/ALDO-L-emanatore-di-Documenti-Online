@@ -70,7 +70,9 @@ The domain is Clean Architecture: Presentation → Application Services → Doma
 - `src/application/` — use-case services (`services/`), document-generation strategies (`strategies/`, one class per `CONF_DOC` generator type), the CDU assembler (`context-engine/`, with `providers/`, `mappers/`, `interceptors/` subfolders), and data-import orchestration (`import/`).
 - `src/infrastructure/` — `facades/` wrap `GasLibraryFactory` library calls and native GAS services behind ALDO-owned interfaces (e.g. `IDriveFacade`, `IGmailFacade`, `ITemplateEngine`); `repositories/` implement the domain repository interfaces over `SheetDbAdapter`; `steps/` and `services/` hold infra-level helpers (e.g. `AlberoCartelle`).
 - `src/presentation/Menu.ts` — builds the Sheets UI menu; takes a UI facade, contains no business logic.
-- `src/config/` — the composition root: `ServiceContainer.ts` (thin typed wrapper over `CoreUtilsLib.LazyServiceContainer`), `Bootstrap.ts` (`initAldo()` wires every real facade/service/repository), `schema.ts`.
+- `src/config/` — the composition root: `ServiceContainer.ts` (thin typed wrapper over `CoreUtilsLib.LazyServiceContainer`), `Bootstrap.ts` (`initAldo()` wires every real facade/service/repository, grouped in `registerRepositories`/`registerContextEngine`/`registerServices`/`registerBatchServices`). The physical schema (`schema.ts`), `validationRules.ts` and `syntheticPrincipals.ts` live in `src/domain/`.
+- `src/application/ports/` — interfaces the application consumes (`IDriveFacade`, `IDatabase`, `IGmailFacade`, …); `infrastructure/facades/` implements them. `IUiFacade` lives in `src/presentation/ports.ts`.
+- `src/infrastructure/storico/` — per-year database provider and `buildStoricoRepos(db)`; application reads prior years only through `AnnoStorico.repos`.
 - `src/entrypoints/EntryPoints.ts` — a deliberately separate, human-readable GAS script file. It calls functions like `initAldo`, `avviaGenerazioneDataDriven` as ambient globals (not imports) because GAS shares one global namespace across script files in a project.
 - `src/index.ts` — the other half of the entrypoint split: declares/imports the real functions and assigns them onto `globalThis` so GAS can call them by name (`onOpen`, `menu_avvioImportazioni`, `resumeJob`, plus everything `EntryPoints.ts` needs exposed). `onOpen` only builds the menu — it never triggers `initAldo()` eagerly.
 - `src/onlinetests/` — a separate webpack entry (`checks/`) of live-GAS smoke tests, built only in `--mode=online`; see Build modes below.
@@ -84,6 +86,13 @@ Test tree mirrors `src/` under `test/unit/`; `test/integration/` and `test/build
 - **Never edit `dist/*`** — it is generated. Fix source modules only.
 - The library dependency graph is strictly layered (L0→L4) with **no circular dependencies**; keep new code within its layer's allowed dependencies.
 - New services/repositories/facades are wired in `src/config/Bootstrap.ts` and resolved through `ServiceContainer`, never constructed ad hoc inside application code.
+
+## GLF coupling policy (enforced by ESLint + `npm run quality:*`)
+
+- `domain/` may use CoreUtilsLib globals and DomainRepositoryLib base classes only.
+- `application/` may use any GLF framework/pure utility, but no GLF I/O wrapper (`ServiceFactory`, `SpreadsheetService`, `DriveService`, `DocumentService`, `MailService`, `PermissionService`, `UserService`, `DatabaseService`): `no-restricted-globals` fails the lint. Reach them through `application/ports/`.
+- `infrastructure/` and `config/` may use all of GLF.
+- Layering and cycles: `npm run quality:deps` (dependency-cruiser); dead code: `quality:dead` (knip); duplication: `quality:dup` (jscpd, threshold 3%). `npm run lint` runs lint + dead + deps.
 
 ## Commands
 

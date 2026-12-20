@@ -1,4 +1,4 @@
-import type { IDriveFacade } from '../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../application/ports/IDriveFacade';
 import { TIPI_PIANO, type E2eTemplateIds, e2eAlunnoEmail } from './data/SharedTestDatabaseBuilder';
 
 /** A single Sheets range write, relative to the artifact's own default tab (sheet-name-agnostic — the

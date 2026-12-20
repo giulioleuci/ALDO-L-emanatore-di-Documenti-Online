@@ -5,13 +5,8 @@ import { DocenteRepository } from '../repositories/DocenteRepository';
 import { MateriaRepository } from '../repositories/MateriaRepository';
 import { SupplenzaRepository } from '../repositories/SupplenzaRepository';
 import { VariazioneCattedraRepository } from '../repositories/VariazioneCattedraRepository';
-import { ANY, expandRowScope } from './RowScopeExpansion';
-import {
-  COL_CLASSI,
-  COL_DOCENTI,
-  COL_SUPPLENZE,
-  COL_VARIAZIONI_CATTEDRA
-} from '../../config/schema';
+import { ANY, expandRowScope } from '../../domain/RowScopeExpansion';
+import { COL_CLASSI, COL_DOCENTI, COL_SUPPLENZE, COL_VARIAZIONI } from '../../domain/schema';
 
 const ADAPTER_ID = '__ALDO_ASSIGNMENT_ID';
 const ADAPTER_COLUMN = '__ALDO_SLOT';
@@ -153,9 +148,9 @@ export class AldoTeachingResolutionConfig {
       expandRows(
         this.classi,
         variazioni.findAll().map((v) => v.toData()),
-        COL_VARIAZIONI_CATTEDRA.TITOLARE,
-        COL_VARIAZIONI_CATTEDRA.CLASSI,
-        COL_VARIAZIONI_CATTEDRA.MATERIE
+        COL_VARIAZIONI.TITOLARE,
+        COL_VARIAZIONI.CLASSI,
+        COL_VARIAZIONI.MATERIE
       ),
       'VAR'
     );
@@ -187,12 +182,12 @@ export class AldoTeachingResolutionConfig {
       rows: this.overrideRows,
       mapping: {
         id: { from: ADAPTER_ID },
-        previousActorId: { from: COL_VARIAZIONI_CATTEDRA.TITOLARE },
-        nextActorId: { from: COL_VARIAZIONI_CATTEDRA.NUOVO_TITOLARE },
-        effectiveFrom: { from: COL_VARIAZIONI_CATTEDRA.DAL },
+        previousActorId: { from: COL_VARIAZIONI.TITOLARE },
+        nextActorId: { from: COL_VARIAZIONI.NUOVO_TITOLARE },
+        effectiveFrom: { from: COL_VARIAZIONI.DAL },
         scope: {
-          classe: { from: COL_VARIAZIONI_CATTEDRA.CLASSI, parse: 'csv' },
-          materia: { from: COL_VARIAZIONI_CATTEDRA.MATERIE, parse: 'csv' },
+          classe: { from: COL_VARIAZIONI.CLASSI, parse: 'csv' },
+          materia: { from: COL_VARIAZIONI.MATERIE, parse: 'csv' },
           kind: { from: SLOT_KIND_COLUMN },
           specifica: { from: SLOT_SPECIFICA_COLUMN }
         }

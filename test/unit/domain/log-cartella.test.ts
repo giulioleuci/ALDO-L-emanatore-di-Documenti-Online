@@ -1,5 +1,5 @@
 import { LogCartella } from '../../../src/domain/entities/LogCartella';
-import { COL_LOG_FOLD } from '../../../src/config/schema';
+import { COL_LOG_FOLD } from '../../../src/domain/schema';
 
 describe('LogCartella construction', () => {
   test('hydrates id/idGen/tipo/nome from known columns', () => {

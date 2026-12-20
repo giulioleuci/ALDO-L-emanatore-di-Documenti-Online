@@ -1,6 +1,6 @@
 import { registerArticolazioneChecks } from '../../../src/onlinetests/checks/articolazioneChecks';
 import type { ServiceContainer } from '../../../src/config/ServiceContainer';
-import { COL_CONF_DOC, COL_LOG_DOCS, TABLE } from '../../../src/config/schema';
+import { COL_CONF_DOC, COL_LOG_DOCS, TABLE } from '../../../src/domain/schema';
 import { ValidationError } from '../../../src/domain/errors/DomainError';
 import type { ContextBuilder } from '../../../src/application/context-engine/ContextBuilder';
 import type { SharedTestDatabase } from '../../../src/onlinetests/data/SharedTestDatabaseBuilder';

@@ -8,7 +8,6 @@ import type { IMateriaRepository } from '../../../domain/repositories/IMateriaRe
 import type { Alunno } from '../../../domain/entities/Alunno';
 import type { ITeachingAssignmentResolver } from '../../ports/ITeachingAssignmentResolver';
 import type { StoricoDatabaseProvider } from '../../storico/StoricoDatabaseProvider';
-import { AlunnoRepository } from '../../../infrastructure/repositories/AlunnoRepository';
 import { AnnoScolastico } from '../../../domain/value-objects/AnnoScolastico';
 import { setAlunnoEntity } from '../techEntities';
 import { curriculumArray } from '../mappers/carenzeMapper';
@@ -146,7 +145,7 @@ export class AlunnoProvider implements ContextProvider {
       ? { isCalcolato: false, isPresente: false }
       : {
           isCalcolato: true,
-          isPresente: new AlunnoRepository(anno.db).findById(alunno.email.value) !== null
+          isPresente: anno.repos.alunni.findById(alunno.email.value) !== null
         };
   }
 }

@@ -1,5 +1,5 @@
 import { Materia } from '../../../../src/domain/entities/Materia';
-import { COL_MATERIE } from '../../../../src/config/schema';
+import { COL_MATERIE } from '../../../../src/domain/schema';
 
 test('Materia.nome reconstructs "PRINCIPALE (SPECIFICITA)" when NOME is blank and both are present', () => {
   const materia = new Materia({

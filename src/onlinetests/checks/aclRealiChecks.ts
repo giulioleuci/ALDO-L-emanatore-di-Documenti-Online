@@ -100,19 +100,17 @@ export function assertProtectedRangePrincipals(
 }
 
 function currentCdu(container: ServiceContainer): Cdu {
-  return container
-    .get<ContextBuilder>('contextBuilder')
-    .build(
-      {
-        target: '4A',
-        tipoTarget: 'classe',
-        now: new Date(),
-        configurazioneId: 'ONLINE_CHECK',
-        esecuzioneId: 'ONLINE_CHECK',
-        tipoOperazione: 'GENERAZIONE_DOCUMENTO'
-      },
-      recipe('CLASSE_COMPLETA')
-    );
+  return container.get<ContextBuilder>('contextBuilder').build(
+    {
+      target: '4A',
+      tipoTarget: 'classe',
+      now: new Date(),
+      configurazioneId: 'ONLINE_CHECK',
+      esecuzioneId: 'ONLINE_CHECK',
+      tipoOperazione: 'GENERAZIONE_DOCUMENTO'
+    },
+    recipe('CLASSE_COMPLETA')
+  );
 }
 
 function generateAclArtifact(container: ServiceContainer): { fileId: string; folderId: string } {

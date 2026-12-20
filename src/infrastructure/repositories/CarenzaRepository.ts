@@ -10,7 +10,7 @@ import type { Alunno } from '../../domain/entities/Alunno';
 import type { Classe } from '../../domain/entities/Classe';
 import type { AnnoScolastico } from '../../domain/value-objects/AnnoScolastico';
 import { MateriaNotFoundError } from '../../domain/errors/DomainError';
-import { TABLE, COL_MATERIE, COL_CARENZE } from '../../config/schema';
+import { TABLE, COL_MATERIE, COL_CARENZE } from '../../domain/schema';
 import type { ICarenzaRepository } from '../../domain/repositories/ICarenzaRepository';
 
 /** Dynamic per-subject column names in the CARENZE matrix (ref 06 §Colonne dinamiche). */

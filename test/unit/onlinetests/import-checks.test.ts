@@ -12,7 +12,7 @@ import {
   COL_LOG_DOCS,
   COL_LOG_FOLD,
   TABLE
-} from '../../../src/config/schema';
+} from '../../../src/domain/schema';
 import { ConfigurationError } from '../../../src/domain/errors/DomainError';
 import {
   registerImportCartelleClasseChecks,

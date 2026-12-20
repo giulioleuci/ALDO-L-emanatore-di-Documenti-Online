@@ -1,6 +1,5 @@
-import { COL_LOG_FOLD } from '../../config/schema';
+import { COL_LOG_FOLD } from '../schema';
 import { AldoEntity } from './AldoEntity';
-import { splitCsvValues } from '../value-objects/CsvScope';
 
 export type LogCartellaData = {
   [COL_LOG_FOLD.ID]?: string;
@@ -15,7 +14,7 @@ export type LogCartellaData = {
 };
 
 function csv(cell: unknown): string[] {
-  return typeof cell === 'string' ? splitCsvValues(cell) : [];
+  return typeof cell === 'string' ? splitCsvList(cell) : [];
 }
 
 /**

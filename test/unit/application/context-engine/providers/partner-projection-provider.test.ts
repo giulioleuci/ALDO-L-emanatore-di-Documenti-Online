@@ -20,7 +20,7 @@ import { DocenteRepository } from '../../../../../src/infrastructure/repositorie
 import { AldoTeachingAssignmentResolver } from '../../../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import { FakeDatabase } from '../../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../../fixtures/tables';
-import type { Row } from '../../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../../src/application/ports/IDatabase';
 
 /** Real ALUNNI rows for both '1F' partner classes, so studenti.elenco is non-empty. */
 function tablesWithPartnerStudents(): Record<string, Row[]> {

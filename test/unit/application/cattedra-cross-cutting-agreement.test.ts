@@ -8,7 +8,7 @@ import { fixtureTables } from '../../fixtures/tables';
 import { GestioneSupplenti } from '../../../src/domain/value-objects/enums';
 import { AldoTeachingAssignmentResolver } from '../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import { teachingSlotFixtureTables } from '../../fixtures/tables';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import type { TeachingAssignment } from '../../../src/application/ports/ITeachingAssignmentResolver';
 import { ClasseRepository } from '../../../src/infrastructure/repositories/ClasseRepository';
 import { MateriaRepository } from '../../../src/infrastructure/repositories/MateriaRepository';

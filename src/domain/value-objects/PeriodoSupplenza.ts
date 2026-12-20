@@ -30,7 +30,7 @@ export class PeriodoSupplenza {
     try {
       return new PeriodoSupplenza(new DateRange(dal, al));
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = BaseError.messageOf(err);
       throw new ValidationError(`PeriodoSupplenza: costruzione DateRange fallita — ${message}`);
     }
   }

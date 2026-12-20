@@ -2,7 +2,7 @@ import { MovimentoAlunno } from '../../domain/entities/MovimentoAlunno';
 import { MovimentiPerAlunnoSpec } from '../../domain/specifications/MovimentoAlunnoSpecs';
 import type { IMovimentoAlunnoRepository } from '../../domain/repositories/IMovimentoAlunnoRepository';
 import type { Alunno } from '../../domain/entities/Alunno';
-import { TABLE, COL_MOV_ALUNNI } from '../../config/schema';
+import { TABLE, COL_MOV_ALUNNI } from '../../domain/schema';
 
 /**
  * MOV_ALUNNI repository on the DomainRepositoryLib Repository base. Composite PK

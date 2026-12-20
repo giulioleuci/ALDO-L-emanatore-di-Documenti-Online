@@ -1,4 +1,4 @@
-import type { ITemplateEngine } from '../../src/infrastructure/facades/TemplateEngineFacade';
+import type { ITemplateEngine } from '../../src/application/ports/ITemplateEngine';
 import { TemplateEngineFacade } from '../../src/infrastructure/facades/TemplateEngineFacade';
 
 /**

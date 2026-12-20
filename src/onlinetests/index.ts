@@ -1,17 +1,15 @@
 import type { ContextBuilder } from '../application/context-engine/ContextBuilder';
 import { initAldo, resetAldo } from '../config/Bootstrap';
 import type { ServiceContainer } from '../config/ServiceContainer';
-import { TABLE, COL_CONF_MAIL, COL_LOG_DOCS, COL_MATERIE } from '../config/schema';
+import { TABLE, COL_CONF_MAIL, COL_LOG_DOCS, COL_MATERIE } from '../domain/schema';
 import { ConfigurationError } from '../domain/errors/DomainError';
 import { MasterSheetRepository } from '../infrastructure/repositories/MasterSheetRepository';
 import { SheetDbAdapter } from '../infrastructure/db/SheetDbAdapter';
-import type { IDriveFacade } from '../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../application/ports/IDriveFacade';
 import { DriveServiceFacade } from '../infrastructure/facades/DriveServiceFacade';
-import {
-  SessionActiveUserFacade,
-  type IActiveUserFacade
-} from '../infrastructure/facades/ActiveUserFacade';
-import type { IPropertiesFacade } from '../infrastructure/facades/PropertiesFacade';
+import { type IActiveUserFacade } from '../application/ports/IActiveUserFacade';
+import { SessionActiveUserFacade } from '../infrastructure/facades/ActiveUserFacade';
+import type { IPropertiesFacade } from '../application/ports/IPropertiesFacade';
 import { ScriptPropertiesFacade } from '../infrastructure/facades/PropertiesFacade';
 import { e2eActiveRepresentativesInterceptor } from './E2eActiveRepresentativesInterceptor';
 import { GasArtifactFactory } from './GasArtifactFactory';
@@ -28,6 +26,7 @@ import {
 import { registerPermessiChecks } from './checks/permessiChecks';
 import { registerDocumentiChecks, type DocumentiCheckScope } from './checks/documentiChecks';
 import { registerEmailChecks } from './checks/emailChecks';
+import { registerE2eLegacyScenarioChecks } from './checks/e2eScenarioChecks';
 import {
   registerImportCartelleClasseChecks,
   registerImportCercaDocumentiChecks,
@@ -121,7 +120,7 @@ function staticAttachmentConfigurationError(reason: string): ConfigurationError 
 }
 
 /** Validates the exact strict Drive metadata contract required by CERCA_DOCUMENTI. */
-export function validateStaticAttachmentFileId(
+function validateStaticAttachmentFileId(
   candidate: string,
   driveService: Pick<DriveService, 'getFiles'> = ServiceFactory.getDriveService()
 ): string {
@@ -199,6 +198,7 @@ const registerLegacyDocumentiChecks: RegisterSharedChecks = (runner, container, 
 
 /** Composes the four independent CONF_IMP scenario groups into the aggregate 'import' bucket. */
 const registerLegacyImportChecks: RegisterSharedChecks = (runner, container, sample) => {
+  registerE2eLegacyScenarioChecks(runner, container, sample, 'import');
   registerImportChecks(runner, container, sample);
   registerImportCartelleClasseChecks(runner, container, sample);
   registerImportCercaDocumentiChecks(runner, container, sample);
@@ -227,9 +227,15 @@ const registerSupplenzeRuoliScenarioChecks: RegisterSharedChecks = (runner, cont
   registerSupplenzeRuoliChecks(runner, container, sample);
 };
 
+/** Aggregate 'email' bucket: dedicated email checks + the legacy E2E mail scenarios. */
+const registerLegacyEmailChecks: RegisterEmailChecks = (runner, container, sample, safeEmail) => {
+  registerEmailChecks(runner, container, sample, safeEmail);
+  registerE2eLegacyScenarioChecks(runner, container, sample, 'email');
+};
+
 const futureScenarioRegistrations: FullOnlineTestRegistrations = {
   documenti: registerLegacyDocumentiChecks,
-  email: registerEmailChecks,
+  email: registerLegacyEmailChecks,
   jobRunner: registerJobRunnerChecks,
   import: registerLegacyImportChecks,
   storico: registerStoricoChecks,
@@ -869,23 +875,19 @@ function executePersistedDocumentiChecks(
   return runner.report();
 }
 
-export function executeDocumentiStandard(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeDocumentiStandard(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedDocumentiChecks('standard', overrides);
 }
 
-export function executeDocumentiArticolati(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeDocumentiArticolati(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedDocumentiChecks('articolati', overrides);
 }
 
-export function executeDocumentiTabelleImportate(
-  overrides: Partial<E2eTestDeps> = {}
-): OnlineTestReport {
+function executeDocumentiTabelleImportate(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedDocumentiChecks('tabelle-importate', overrides);
 }
 
-export function executeDuplicazioneDocumenti(
-  overrides: Partial<E2eTestDeps> = {}
-): OnlineTestReport {
+function executeDuplicazioneDocumenti(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedDocumentiChecks('duplicazione', overrides);
 }
 
@@ -951,25 +953,23 @@ export function executePersistedImportChecks(
   return runner.report();
 }
 
-export function executeImportFileSingolo(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeImportFileSingolo(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedImportChecks(registerImportFileSingoloChecks, overrides);
 }
 
-export function executeImportCartelleClasse(
-  overrides: Partial<E2eTestDeps> = {}
-): OnlineTestReport {
+function executeImportCartelleClasse(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedImportChecks(registerImportCartelleClasseChecks, overrides);
 }
 
-export function executeImportChunked(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeImportChunked(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedImportChecks(registerImportChunkedChecks, overrides);
 }
 
-export function executeSupplenzeERuoli(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeSupplenzeERuoli(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedImportChecks(registerSupplenzeRuoliChecks, overrides);
 }
 
-export function executeACLReali(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeACLReali(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedImportChecks(registerAclRealiChecks, overrides);
 }
 
@@ -995,7 +995,7 @@ function cacheIsolationDeps(
 }
 
 /** Runs two persisted masters through one Script Cache and rejects cross-fixture row reuse. */
-export function executeCacheIsolamento(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeCacheIsolamento(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   const properties = overrides.properties ?? new ScriptPropertiesFacade();
   const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
   if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
@@ -1031,7 +1031,7 @@ export function executeCacheIsolamento(overrides: Partial<E2eTestDeps> = {}): On
 }
 
 /** Active-user ACL evidence. Unavailable Workspace identity/read-back is reported as SKIPPED. */
-export function executePermessiAttivi(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executePermessiAttivi(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedImportChecks(registerPermessiChecks, overrides);
 }
 
@@ -1124,25 +1124,19 @@ function executePersistedArticolazioneChecks(
 }
 
 /** Runs the dotted-materia/ITP scenario against the persisted shared fixture. */
-export function executeITPeMateriePuntate(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeITPeMateriePuntate(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedHistoricalChecks(registerItpDottedChecks, overrides);
 }
 
-export function executeRecuperoStoricoAlunno(
-  overrides: Partial<E2eTestDeps> = {}
-): OnlineTestReport {
+function executeRecuperoStoricoAlunno(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedStoricoChecks('alunno', overrides);
 }
 
-export function executeRecuperoStoricoClasse(
-  overrides: Partial<E2eTestDeps> = {}
-): OnlineTestReport {
+function executeRecuperoStoricoClasse(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedStoricoChecks('classe', overrides);
 }
 
-export function executeRecuperoStoricoDocumenti(
-  overrides: Partial<E2eTestDeps> = {}
-): OnlineTestReport {
+function executeRecuperoStoricoDocumenti(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedStoricoChecks('documenti', overrides);
 }
 
@@ -1190,18 +1184,16 @@ function executePersistedJobRunnerChecks(
   return runner.report();
 }
 
-export function executeJobRunnerDocGen(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeJobRunnerDocGen(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedJobRunnerChecks('documenti', overrides);
 }
 
-export function executeJobRunnerEmail(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
+function executeJobRunnerEmail(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedJobRunnerChecks('email', overrides);
 }
 
 /** Optional live-GAS launcher. It is intentionally excluded from executeFullOnlineTests. */
-export function executeJobRunnerTriggerReale(
-  overrides: Partial<E2eTestDeps> = {}
-): OnlineTestReport {
+function executeJobRunnerTriggerReale(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
   return executePersistedJobRunnerChecks('trigger-reale', overrides);
 }
 

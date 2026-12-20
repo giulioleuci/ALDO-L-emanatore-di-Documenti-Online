@@ -1,4 +1,4 @@
-import type { IPropertiesFacade } from '../../src/infrastructure/facades/PropertiesFacade';
+import type { IPropertiesFacade } from '../../src/application/ports/IPropertiesFacade';
 
 export class FakePropertiesFacade implements IPropertiesFacade {
   private readonly store = new Map<string, string>();

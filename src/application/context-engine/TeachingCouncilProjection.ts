@@ -274,7 +274,7 @@ export function materieDocenteInClasse(
   return { assignmentsDelDocente, materieVm };
 }
 
-export function materiaVmFromSlot(
+function materiaVmFromSlot(
   materie: IMateriaRepository,
   classe: Classe,
   slot: { materia: string; kind: string; specifica: string | null }

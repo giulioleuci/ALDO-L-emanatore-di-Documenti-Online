@@ -1,7 +1,4 @@
-/** Running-user identity port (11 §15, `src/onlinetests/checks/pipelineChecks.ts` doc comment). */
-export interface IActiveUserFacade {
-  getEmail(): string;
-}
+import type { IActiveUserFacade } from '../../application/ports/IActiveUserFacade';
 
 export class SessionActiveUserFacade implements IActiveUserFacade {
   getEmail(): string {

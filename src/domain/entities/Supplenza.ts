@@ -1,6 +1,6 @@
 import { PeriodoSupplenza } from '../value-objects/PeriodoSupplenza';
 import { CsvScope } from '../value-objects/CsvScope';
-import { COL_SUPPLENZE } from '../../config/schema';
+import { COL_SUPPLENZE } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 const utils = new UtilsService();

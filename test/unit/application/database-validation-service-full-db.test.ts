@@ -7,7 +7,7 @@ import { FakeDriveFacade } from '../../fakes/FakeDriveFacade';
 import { FakeDatabase } from '../../fakes/FakeDatabase';
 import { FakeSpreadsheetReportFacade } from '../../fakes/FakeSpreadsheetReportFacade';
 import { DatabaseValidationService } from '../../../src/application/services/DatabaseValidationService';
-import { VALIDATION_TABLES } from '../../../src/config/validationRules';
+import { VALIDATION_TABLES } from '../../../src/domain/validationRules';
 import { MasterConfig } from '../../../src/domain/entities/MasterConfig';
 import type { IMasterSheetRepository } from '../../../src/domain/repositories/IMasterSheetRepository';
 import { RecordingSpreadsheet } from '../onlinetests/recordingSpreadsheet';

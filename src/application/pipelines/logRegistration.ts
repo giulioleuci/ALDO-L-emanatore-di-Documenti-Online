@@ -1,5 +1,6 @@
 import { PipelineError } from '../../domain/errors/DomainError';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
+import { hasJsonValue } from './standaloneActions';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
 
 const KEYS = ['classi', 'utenti', 'materie'] as const;
 
@@ -16,7 +17,7 @@ export function resolveLogRegistration(
   column: 'REGISTRA_DOC' | 'REGISTRA_FOLD'
 ): LogRegistrationMetadata {
   const empty: LogRegistrationMetadata = { classi: '', utenti: '', materie: '' };
-  if (raw === null || raw === undefined || (typeof raw === 'string' && raw.trim() === '')) {
+  if (!hasJsonValue(raw)) {
     return empty;
   }
   if (typeof raw !== 'string') {

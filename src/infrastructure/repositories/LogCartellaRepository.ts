@@ -1,7 +1,7 @@
 import { LogCartella } from '../../domain/entities/LogCartella';
 import type { ILogCartellaRepository } from '../../domain/repositories/ILogCartellaRepository';
 import type { Classe } from '../../domain/entities/Classe';
-import { TABLE, COL_LOG_FOLD } from '../../config/schema';
+import { TABLE, COL_LOG_FOLD } from '../../domain/schema';
 
 /**
  * LOG_FOLD repository on the DomainRepositoryLib Repository base (PK = Drive

@@ -1,4 +1,4 @@
-import { TABLE, COL_CLASSI, COL_LOG_DOCS } from '../../../src/config/schema';
+import { TABLE, COL_CLASSI, COL_LOG_DOCS } from '../../../src/domain/schema';
 
 test('table names match 01_SCHEMA_DATABASE.md (UPPERCASE)', () => {
   expect(TABLE.CLASSI).toBe('CLASSI');

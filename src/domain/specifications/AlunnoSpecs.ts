@@ -1,6 +1,6 @@
 import type { Alunno } from '../entities/Alunno';
 import type { ClasseId } from '../value-objects/ClasseId';
-import { COL_ALUNNI } from '../../config/schema';
+import { COL_ALUNNI } from '../schema';
 
 /** ALUNNI in a class (ref 07 §1). */
 export class AlunniInClasseSpec extends EqualityFieldSpec<Alunno> {

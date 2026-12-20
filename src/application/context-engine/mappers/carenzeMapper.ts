@@ -5,9 +5,7 @@ import { MateriaId } from '../../../domain/value-objects/MateriaId';
 import type { CurriculumVM, ElencoCarenzeVM } from '../Cdu';
 import { elencoVm } from './elencoVm';
 
-function capitalizza(value: string): string {
-  return value === '' ? '' : value[0]!.toLocaleUpperCase('it-IT') + value.slice(1);
-}
+const utils = new UtilsService();
 
 export function buildElencoCarenzeVm(
   carenze: Carenza[],
@@ -58,7 +56,7 @@ export function curriculumArray(alunno: Alunno, materie: IMateriaRepository): Cu
         materiaNome,
         materiaNomeSintetico: materia?.sintesi ?? materiaNome,
         specifiche: specifiche
-          .map((nome) => ({ nome, nomeCapitalizzato: capitalizza(nome) }))
+          .map((nome) => ({ nome, nomeCapitalizzato: utils.capitalize(nome) }))
           .sort((a, b) => a.nome.localeCompare(b.nome)),
         hasSpecifiche: specifiche.length > 0,
         specificheDescrizione: [...specifiche].sort((a, b) => a.localeCompare(b)).join(', ')

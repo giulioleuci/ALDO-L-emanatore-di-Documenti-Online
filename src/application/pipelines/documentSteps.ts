@@ -1,16 +1,12 @@
+import type { IRoleResolver } from '../ports/IRoleResolver';
 import type { Cdu } from '../context-engine/Cdu';
-import type {
-  IDriveFacade,
-  PermissionGrant
-} from '../../infrastructure/facades/DriveServiceFacade';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import type { IExpressionEngine } from '../../infrastructure/facades/ExpressionEngineFacade';
-import type { IDatabase, Row } from '../../infrastructure/db/Database';
+import type { IDriveFacade, PermissionGrant } from '../ports/IDriveFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
+import type { IExpressionEngine } from '../ports/IExpressionEngine';
+import type { IDatabase, Row } from '../ports/IDatabase';
 import type { DocumentStrategyFactory } from '../factories/DocumentStrategyFactory';
 import type { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
-import type { IConfigurazioneDocumentoRepository } from '../../domain/repositories/IConfigurazioneDocumentoRepository';
-import type { Email } from '../../domain/value-objects/Email';
-import { TABLE, COL_CONF_DOC, COL_LOG_DOCS } from '../../config/schema';
+import { TABLE, COL_CONF_DOC, COL_LOG_DOCS } from '../../domain/schema';
 import {
   StatoDocumento,
   DuplicazioneDocumento,
@@ -23,19 +19,10 @@ import { ConfigurationError, PipelineError } from '../../domain/errors/DomainErr
 import { eseguiAzioni, hasJsonValue, type PostProcessDb } from './standaloneActions';
 import type { Azione } from './standaloneActions';
 import { parseRegola, risolviAcl, type AclEntry, type PermessiConfig } from './permessiAcl';
-import { AlberoCartelle } from '../../infrastructure/services/AlberoCartelle';
+import { AlberoCartelle } from '../services/AlberoCartelle';
 import { resolveLogRegistration } from './logRegistration';
 import type { IPianoRepository } from '../../domain/repositories/IPianoRepository';
 import type { StoricoDocumentiService } from '../storico/StoricoDocumentiService';
-
-/**
- * Role-resolution port consumed by ApplyPermissionsStep (10 §10). Satisfied
- * structurally by the application-layer RisolutoreRuoliService (14 §1), injected
- * from the composition root so this infrastructure step stays decoupled from it.
- */
-export interface IRoleResolver {
-  risolvi(ruolo: string, cdu: Cdu, options?: { regolaSupplente?: GestioneSupplenti }): Email[];
-}
 
 /**
  * Pipeline steps of the document-generation process (ref 10), built on the
@@ -102,9 +89,6 @@ function nomeCartella(path: string): string {
   const segments = path.split('/').filter((segment) => segment !== '');
   return segments[segments.length - 1] ?? '';
 }
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 const PROGRESSIVO_MARKER_MAX_ATTEMPTS = 16;
 const PROGRESSIVO_PROBE = '1';
@@ -132,17 +116,12 @@ function buildFileLink(fileId: string, formato: FormatoOutput): string {
 export class AnalyzeContextStep extends Step {
   constructor(
     logger: LoggerService,
-    private readonly configs: IConfigurazioneDocumentoRepository,
     private readonly engine: IExpressionEngine
   ) {
     super('AnalyzeContext', logger, { requiredKeys: ['config', 'confDoc', 'cdu'] });
   }
   protected _executeLogic(ctx: PipelineContext): void {
-    this.setResult(
-      ctx,
-      'shouldGenerate',
-      this.configs.shouldGenerate(confDoc(ctx), cduRecord(ctx), this.engine)
-    );
+    this.setResult(ctx, 'shouldGenerate', confDoc(ctx).shouldGenerate(cduRecord(ctx), this.engine));
   }
 
   protected override _getLogDetails(ctx: PipelineContext): { Generate: boolean } {
@@ -214,11 +193,11 @@ export class CheckDuplicatesStep extends Step {
         renderContext
       );
       namePattern = new RegExp(
-        `^${escapeRegExp(renderedName).split(escapeRegExp(progressivoMarker)).join('\\d+')}$`
+        `^${RegexUtils.escape(renderedName).split(RegexUtils.escape(progressivoMarker)).join('\\d+')}$`
       );
     } else {
       namePattern = new RegExp(
-        `^${escapeRegExp(this.templates.processString(fileNameTemplate, templateContext))}$`
+        `^${RegexUtils.escape(this.templates.processString(fileNameTemplate, templateContext))}$`
       );
     }
     const existing = this.db
@@ -334,17 +313,12 @@ export class GenerateNameStep extends Step {
 export class SelectTemplateStep extends Step {
   constructor(
     logger: LoggerService,
-    private readonly configs: IConfigurazioneDocumentoRepository,
     private readonly engine: IExpressionEngine
   ) {
     super('SelectTemplate', logger, { shouldExecuteCondition: generateGate });
   }
   protected _executeLogic(ctx: PipelineContext): void {
-    this.setResult(
-      ctx,
-      'templateId',
-      this.configs.resolveTemplateId(confDoc(ctx), cduRecord(ctx), this.engine)
-    );
+    this.setResult(ctx, 'templateId', confDoc(ctx).resolveTemplateId(cduRecord(ctx), this.engine));
   }
 
   protected override _getLogDetails(ctx: PipelineContext): string {

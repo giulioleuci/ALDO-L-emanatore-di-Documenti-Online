@@ -15,7 +15,7 @@ import { FakeGmailFacade } from '../../fakes/FakeGmailFacade';
 import { FakeTemplateEngine } from '../../fakes/FakeTemplateEngine';
 import { ExpressionEngineFacade } from '../../../src/infrastructure/facades/ExpressionEngineFacade';
 import { fixtureTables } from '../../fixtures/tables';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 
 const NOW = new Date('2026-07-12T09:00:00Z');
 

@@ -1,7 +1,7 @@
 import { ClasseId } from '../value-objects/ClasseId';
 import { AnnoCorso } from '../value-objects/AnnoCorso';
 import { ValidationError } from '../errors/DomainError';
-import { COL_CLASSI } from '../../config/schema';
+import { COL_CLASSI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 /**

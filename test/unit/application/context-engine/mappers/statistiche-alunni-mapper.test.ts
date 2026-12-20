@@ -1,6 +1,6 @@
 import { computeStatisticheAlunni } from '../../../../../src/application/context-engine/mappers/statisticheAlunniMapper';
 import { Alunno } from '../../../../../src/domain/entities/Alunno';
-import { COL_ALUNNI } from '../../../../../src/config/schema';
+import { COL_ALUNNI } from '../../../../../src/domain/schema';
 import { TipoPiano } from '../../../../../src/domain/value-objects/enums';
 
 describe('computeStatisticheAlunni', () => {

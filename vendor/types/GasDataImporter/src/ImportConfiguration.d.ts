@@ -42,35 +42,35 @@ declare class ImportConfiguration {
      * @param {Object} [recipe.transform] Optional data transformation rules.
      * @param {Object} recipe.load persistence and conflict resolution strategy.
      * @param {Object} [logger=console] Diagnostic output interface.
-     * @throws {ConfigurationError} If recipe structure is invalid or required fields are missing.
+     * @throws {ImportConfigurationError} If recipe structure is invalid or required fields are missing.
      */
     constructor(recipe: unknown, logger?: ImporterLogger);
     /**
      * Orchestrates full recipe validation across root, source, transform, and load segments.
      * @private
      * @param {Object} recipe target configuration to validate.
-     * @throws {ConfigurationError} On first detected structural violation.
+     * @throws {ImportConfigurationError} On first detected structural violation.
      */
     _validate(recipe: unknown): asserts recipe is ImportRecipe;
     /**
      * Enforces extraction source requirements based on strategy type (e.g., SheetById, Folder).
      * @private
      * @param {Object} source Source configuration segment.
-     * @throws {ConfigurationError} If type is unknown or type-specific identifiers are missing.
+     * @throws {ImportConfigurationError} If type is unknown or type-specific identifiers are missing.
      */
     _validateSource(source: unknown): void;
     /**
      * Validates optional transformation blocks including field mappings, calculations, and normalization rules.
      * @private
      * @param {Object} transform Transform configuration segment.
-     * @throws {ConfigurationError} If sub-blocks are not objects or validation rules are malformed.
+     * @throws {ImportConfigurationError} If sub-blocks are not objects or validation rules are malformed.
      */
     _validateTransform(transform: unknown): void;
     /**
      * Validates persistence parameters, conflict resolution strategies, and conditional update rules.
      * @private
      * @param {Object} load Load configuration segment.
-     * @throws {ConfigurationError} If target table is missing or conflict resolution logic is incomplete.
+     * @throws {ImportConfigurationError} If target table is missing or conflict resolution logic is incomplete.
      */
     _validateLoad(load: unknown): void;
     /**

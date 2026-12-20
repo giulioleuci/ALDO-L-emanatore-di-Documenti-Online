@@ -9,7 +9,7 @@ import { fixtureTables } from '../../../test/fixtures/tables';
 import { FakeTemplateEngine } from '../../../test/fakes/FakeTemplateEngine';
 import { FakeGmailFacade } from '../../../test/fakes/FakeGmailFacade';
 import { FakeDriveFacade } from '../../../test/fakes/FakeDriveFacade';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import { AldoTeachingAssignmentResolver } from '../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import { composeEmailNotificationService } from '../../../src/config/ApplicationComposition';
 import type {

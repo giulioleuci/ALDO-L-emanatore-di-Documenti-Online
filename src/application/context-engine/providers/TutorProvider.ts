@@ -2,7 +2,12 @@ import type { ContextProvider } from '../ContextProvider';
 import type { Cdu, PersonaVM } from '../Cdu';
 import type { IClasseRepository } from '../../../domain/repositories/IClasseRepository';
 import { getClasseEntity } from '../techEntities';
-import { buildCollettivoPersone, buildPersonaVm, descriviPersone } from '../mappers/personVmMapper';
+import {
+  buildCollettivoPersone,
+  buildPersonaVm,
+  descriviPersone,
+  personeDistinte
+} from '../mappers/personVmMapper';
 
 export class TutorProvider implements ContextProvider {
   constructor(private readonly classi: IClasseRepository) {}
@@ -13,11 +18,7 @@ export class TutorProvider implements ContextProvider {
     const classe = getClasseEntity(cdu);
     const asl = this.docenti(classe, 'TUTOR_ASL');
     const orientamento = this.docenti(classe, 'TUTOR_ORIENT');
-    const elenco = [...asl, ...orientamento]
-      .filter(
-        (persona, index, persone) => persone.findIndex((x) => x.email === persona.email) === index
-      )
-      .sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto));
+    const elenco = personeDistinte([...asl, ...orientamento]);
     const collettivo = buildCollettivoPersone(elenco);
     focus.tutor = {
       asl,

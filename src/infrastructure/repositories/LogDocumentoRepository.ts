@@ -3,7 +3,7 @@ import type { ILogDocumentoRepository } from '../../domain/repositories/ILogDocu
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
 import type { Classe } from '../../domain/entities/Classe';
 import type { Email } from '../../domain/value-objects/Email';
-import { TABLE, COL_LOG_DOCS } from '../../config/schema';
+import { TABLE, COL_LOG_DOCS } from '../../domain/schema';
 
 /**
  * LOG_DOCS repository on the DomainRepositoryLib Repository base (PK = Drive File

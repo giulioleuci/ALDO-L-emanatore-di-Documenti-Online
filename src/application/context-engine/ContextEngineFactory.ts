@@ -28,7 +28,6 @@ import { DocenteAggregatoFocusProvider } from './providers/DocenteAggregatoFocus
 import { MovimentiProvider } from './providers/MovimentiProvider';
 import type { ITeachingAssignmentResolver } from '../ports/ITeachingAssignmentResolver';
 import type { StoricoDatabaseProvider } from '../storico/StoricoDatabaseProvider';
-import { MasterStoricoDatabaseProvider } from '../storico/StoricoDatabaseProvider';
 import type { IMasterSheetRepository } from '../../domain/repositories/IMasterSheetRepository';
 import type { IRuoloSpecialeRepository } from '../../domain/repositories/IRuoloSpecialeRepository';
 import type { IDocenteRepository } from '../../domain/repositories/IDocenteRepository';
@@ -38,7 +37,7 @@ import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepos
 import type { IOreASLRepository } from '../../domain/repositories/IOreASLRepository';
 import type { IMovimentoAlunnoRepository } from '../../domain/repositories/IMovimentoAlunnoRepository';
 import type { ILogDocumentoRepository } from '../../domain/repositories/ILogDocumentoRepository';
-import type { ProgettoRepository } from '../../infrastructure/repositories/ProgettoRepository';
+import type { IProgettoRepository } from '../../domain/repositories/IProgettoRepository';
 import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
 import type { ISupplenzaRepository } from '../../domain/repositories/ISupplenzaRepository';
 import type { IVariazioneCattedraRepository } from '../../domain/repositories/IVariazioneCattedraRepository';
@@ -54,23 +53,12 @@ export interface ContextEngineDependencies {
   oreAsl: IOreASLRepository;
   movimenti: IMovimentoAlunnoRepository;
   logDocs: ILogDocumentoRepository;
-  progetti: ProgettoRepository;
+  progetti: IProgettoRepository;
   dipartimenti: IDipartimentoRepository;
   variazioni: IVariazioneCattedraRepository;
   supplenze: ISupplenzaRepository;
-  /**
-   * Override for the real `MasterStoricoDatabaseProvider` this factory builds
-   * from `master` by default. Production callers (Bootstrap.ts) must never
-   * pass this — it exists solely so offline tests that exercise
-   * `includiStorico: true` through the real composition root
-   * (`composeContextBuilder`/`ContextEngineFactory.create`, as opposed to a
-   * provider constructed directly with a hand-rolled fake) can inject a no-op
-   * `StoricoDatabaseProvider` instead of hitting the real
-   * `MasterStoricoDatabaseProvider` → `DatabaseService` → Advanced Sheets API
-   * chain, which this offline test harness has no ambient stand-in for (unlike
-   * `Logger`/`CacheService`, see test/setup/load-gaslibs.cjs).
-   */
-  storicoDb?: StoricoDatabaseProvider;
+  /** Prior-year databases (the real Master-backed provider, or a fake offline). */
+  storicoDb: StoricoDatabaseProvider;
 }
 
 /**
@@ -94,11 +82,8 @@ export class ContextEngineFactory {
     dipartimenti,
     variazioni,
     supplenze,
-    storicoDb: storicoDbOverride
+    storicoDb
   }: ContextEngineDependencies): ContextBuilder {
-    const storicoDb =
-      storicoDbOverride ?? new MasterStoricoDatabaseProvider(master, new LoggerService());
-
     // Constructed once and reused both under their own recipe tokens and
     // inside PartnerProjectionProvider ('partner'), which reruns the same
     // three provider instances against a scratch per-partner CDU (Task 21,

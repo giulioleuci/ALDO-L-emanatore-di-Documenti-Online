@@ -1,4 +1,4 @@
-import type { IUiFacade, MenuVoce } from '../../src/infrastructure/facades/UiFacade';
+import type { IUiFacade, MenuVoce } from '../../src/presentation/ports';
 
 /** Records UI interactions; `rispsoteInput` is consumed FIFO by chiediInput ('' = cancel). */
 export class FakeUiFacade implements IUiFacade {

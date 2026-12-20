@@ -1,6 +1,6 @@
 import { ClasseId } from '../../domain/value-objects/ClasseId';
 import type { ClasseRepository } from '../../infrastructure/repositories/ClasseRepository';
-import type { IPropertiesFacade } from '../../infrastructure/facades/PropertiesFacade';
+import type { IPropertiesFacade } from '../../application/ports/IPropertiesFacade';
 import type { ServiceContainer } from '../../config/ServiceContainer';
 import { ValidationError } from '../../domain/errors/DomainError';
 import type { SharedTestDatabase } from '../data/SharedTestDatabaseBuilder';

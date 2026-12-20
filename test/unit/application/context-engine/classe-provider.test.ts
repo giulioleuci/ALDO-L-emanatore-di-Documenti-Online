@@ -5,7 +5,7 @@ import { TutorProvider } from '../../../../src/application/context-engine/provid
 import { RappresentantiProvider } from '../../../../src/application/context-engine/providers/RappresentantiProvider';
 import { makeOptions } from '../../../../src/application/context-engine/Recipe';
 import type { BuildParams, Recipe } from '../../../../src/application/context-engine/Recipe';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 import { ClasseRepository } from '../../../../src/infrastructure/repositories/ClasseRepository';
 import { MasterSheetRepository } from '../../../../src/infrastructure/repositories/MasterSheetRepository';
 import { RuoloSpecialeRepository } from '../../../../src/infrastructure/repositories/RuoloSpecialeRepository';

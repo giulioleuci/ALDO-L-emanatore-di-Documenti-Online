@@ -1,3 +1,4 @@
+import { buildStoricoRepos } from '../../../../../src/infrastructure/storico/StoricoRepos';
 import { StoricoClasseProvider } from '../../../../../src/application/context-engine/providers/StoricoClasseProvider';
 import { ClasseRepository } from '../../../../../src/infrastructure/repositories/ClasseRepository';
 import { LogDocumentoRepository } from '../../../../../src/infrastructure/repositories/LogDocumentoRepository';
@@ -12,7 +13,7 @@ import type {
 import { AlunnoRepository } from '../../../../../src/infrastructure/repositories/AlunnoRepository';
 import { FakeDatabase } from '../../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../../fixtures/tables';
-import type { Row } from '../../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../../src/application/ports/IDatabase';
 
 function historicalTables(): Record<string, Row[]> {
   return {
@@ -97,6 +98,7 @@ test('includiStorico true: attaches an unresolved LazyRef (query not run yet)', 
   const anno: AnnoStorico = {
     anno: '2024-2025',
     db,
+    repos: buildStoricoRepos(db),
     logDocs: new LogDocumentoRepository(db, new LazyRef(() => new ClasseRepository(db)))
   };
   const databases = fakeStoricoProvider([anno]);
@@ -115,6 +117,7 @@ test("builds ClasseStoricoVM.statistiche/progetti per historical year, using CLA
   const anno: AnnoStorico = {
     anno: '2024-2025',
     db,
+    repos: buildStoricoRepos(db),
     logDocs: new LogDocumentoRepository(db, new LazyRef(() => new ClasseRepository(db)))
   };
   const databases = fakeStoricoProvider([anno]);

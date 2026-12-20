@@ -9,14 +9,6 @@
  * @version 1.0.0
  */
 /**
- * @function splitCsvList
- * @description Splits a comma-separated string into trimmed, non-empty entries.
- * @param {string} raw - Raw CSV string (entries may have surrounding whitespace;
- *   empty entries, e.g. from a trailing/doubled comma, are dropped).
- * @returns {string[]} Trimmed, non-empty entries in original order.
- */
-export declare function splitCsvList(raw: string): string[];
-/**
  * @function groupMateriaEntriesBySlot
  * @description Groups a materia CSV's entries by slot qualifier, per-entry (a
  * single CSV can legitimately mix a bare materia with a slot-qualified one from

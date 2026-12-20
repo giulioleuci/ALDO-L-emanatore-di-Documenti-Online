@@ -1,3 +1,4 @@
+import { buildStoricoRepos } from '../../../../src/infrastructure/storico/StoricoRepos';
 import { PianiPersClasseProvider } from '../../../../src/application/context-engine/providers/PianiPersClasseProvider';
 import { ClasseProvider } from '../../../../src/application/context-engine/providers/ClasseProvider';
 import { ContextBuilder } from '../../../../src/application/context-engine/ContextBuilder';
@@ -14,7 +15,7 @@ import { AlunnoRepository } from '../../../../src/infrastructure/repositories/Al
 import { LogDocumentoRepository } from '../../../../src/infrastructure/repositories/LogDocumentoRepository';
 import { FakeDatabase } from '../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../fixtures/tables';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 
 function build(
   tables: Record<string, Row[]> = fixtureTables(),
@@ -226,6 +227,7 @@ test('PianiPersClasseProvider: storico resolves prior-year docs for a student ev
   const anno: AnnoStorico = {
     anno: '2025-2026',
     db: oldDb,
+    repos: buildStoricoRepos(oldDb),
     logDocs: new LogDocumentoRepository(oldDb, new LazyRef(() => new ClasseRepository(oldDb)))
   };
   const databases: StoricoDatabaseProvider = { anniStorici: () => [anno] };

@@ -1,5 +1,5 @@
 import type { Alunno } from '../entities/Alunno';
-import { COL_ALUNNI } from '../../config/schema';
+import { COL_ALUNNI } from '../schema';
 
 /** Active students (ref 07 §1). */
 export class AlunniAttiviSpec extends EqualityFieldSpec<Alunno> {

@@ -1,9 +1,10 @@
+import { buildStoricoRepos } from '../../../src/infrastructure/storico/StoricoRepos';
 import { reconcileSigla } from '../../../src/application/storico/reconcileSigla';
 import { Alunno } from '../../../src/domain/entities/Alunno';
 import { StoricoAlunniService } from '../../../src/application/storico/StoricoAlunniService';
 import { StoricoDocumentiService } from '../../../src/application/storico/StoricoDocumentiService';
 import { StoricoClassiService } from '../../../src/application/storico/StoricoClassiService';
-import { MasterStoricoDatabaseProvider } from '../../../src/application/storico/StoricoDatabaseProvider';
+import { MasterStoricoDatabaseProvider } from '../../../src/infrastructure/storico/MasterStoricoDatabaseProvider';
 import type {
   StoricoDatabaseProvider,
   AnnoStorico
@@ -11,12 +12,12 @@ import type {
 import { MasterSheetRepository } from '../../../src/infrastructure/repositories/MasterSheetRepository';
 import { ClasseRepository } from '../../../src/infrastructure/repositories/ClasseRepository';
 import { LogDocumentoRepository } from '../../../src/infrastructure/repositories/LogDocumentoRepository';
-import { TABLE } from '../../../src/config/schema';
+import { TABLE } from '../../../src/domain/schema';
 import { Materia } from '../../../src/domain/entities/Materia';
 import { ClasseId } from '../../../src/domain/value-objects/ClasseId';
 import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../test/fixtures/tables';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import { ValidationError } from '../../../src/domain/errors/DomainError';
 
 // --- LazyRef ---
@@ -59,6 +60,7 @@ function annoStorico(anno: string, tables: Record<string, Row[]>): AnnoStorico {
   return {
     anno,
     db,
+    repos: buildStoricoRepos(db),
     logDocs: new LogDocumentoRepository(db, new LazyRef(() => new ClasseRepository(db)))
   };
 }

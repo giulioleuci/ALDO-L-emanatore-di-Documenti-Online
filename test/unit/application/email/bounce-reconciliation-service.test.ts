@@ -5,7 +5,7 @@ import { StatoEmail } from '../../../../src/domain/value-objects/enums';
 import { FakeGmailFacade } from '../../../fakes/FakeGmailFacade';
 import type { ILogEmailRepository } from '../../../../src/domain/repositories/ILogEmailRepository';
 import type { IMasterSheetRepository } from '../../../../src/domain/repositories/IMasterSheetRepository';
-import type { BounceMessage } from '../../../../src/infrastructure/facades/GmailServiceFacade';
+import type { BounceMessage } from '../../../../src/application/ports/IGmailFacade';
 
 const NOW = new Date('2026-10-05T09:00:00.000Z');
 const NDR_DATE = new Date('2026-10-05T08:00:00.000Z');

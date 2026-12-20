@@ -2,7 +2,7 @@ import { Email } from '../value-objects/Email';
 import { ClasseId } from '../value-objects/ClasseId';
 import { MateriaId } from '../value-objects/MateriaId';
 import { ReligioneScelta } from '../value-objects/enums';
-import { COL_ALUNNI } from '../../config/schema';
+import { COL_ALUNNI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type AlunnoData = {
@@ -94,8 +94,7 @@ export class Alunno extends AldoEntity {
   /** CURRICULUM JSON → map of MateriaId → chosen specificità (ref 01). */
   getCurriculum(): Map<MateriaId, string[]> {
     const map = new Map<MateriaId, string[]>();
-    if (this.curriculumRaw === null || this.curriculumRaw.trim() === '') return map;
-    const parsed = JSON.parse(this.curriculumRaw) as Record<string, unknown>;
+    const parsed = CellValueCoercion.parseJson<Record<string, unknown>>(this.curriculumRaw, {});
     for (const [materia, specifiche] of Object.entries(parsed)) {
       map.set(MateriaId.of(materia), Array.isArray(specifiche) ? (specifiche as string[]) : []);
     }

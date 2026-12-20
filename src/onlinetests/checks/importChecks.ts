@@ -12,7 +12,7 @@ import {
   COL_LOG_DOCS,
   COL_LOG_FOLD,
   TABLE
-} from '../../config/schema';
+} from '../../domain/schema';
 import { ConfigurationError, ValidationError } from '../../domain/errors/DomainError';
 import type { DocumentGenerationService } from '../../application/services/DocumentGenerationService';
 import type { EmailDb } from '../../application/services/EmailNotificationService';

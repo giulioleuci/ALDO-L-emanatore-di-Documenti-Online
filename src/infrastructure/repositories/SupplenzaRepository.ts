@@ -4,8 +4,8 @@ import { ClasseRepository } from './ClasseRepository';
 import { EntityNotFoundError, ValidationError } from '../../domain/errors/DomainError';
 import type { ISupplenzaRepository } from '../../domain/repositories/ISupplenzaRepository';
 import type { Docente } from '../../domain/entities/Docente';
-import { TABLE, COL_SUPPLENZE } from '../../config/schema';
-import { expandRowToPairs, pairsOverlap } from '../role-resolution/RowScopeExpansion';
+import { TABLE, COL_SUPPLENZE } from '../../domain/schema';
+import { expandRowToPairs } from '../../domain/RowScopeExpansion';
 
 const utils = new UtilsService();
 /** ISO day via CoreUtilsLib (UTC — deterministic across host timezones). */

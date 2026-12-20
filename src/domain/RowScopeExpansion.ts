@@ -1,7 +1,4 @@
-import type {
-  IClasseRepository,
-  TeachingSlotDescriptor
-} from '../../domain/repositories/IClasseRepository';
+import type { IClasseRepository, TeachingSlotDescriptor } from './repositories/IClasseRepository';
 
 /** Sentinel meaning "unrestricted"/"unqualified" for a scope dimension (ref RoleResolutionLib AssignmentSlot.matches/matchesContextDimensions). */
 export const ANY = '*';
@@ -30,17 +27,6 @@ export interface ConcretePair {
   specifica: string;
 }
 
-function callSplitCsvList(raw: string): string[] {
-  return globalThis.splitCsvList(raw);
-}
-function callGroupMateriaEntriesBySlot(materieRaw: string): MateriaSlotGroup[] {
-  return globalThis.groupMateriaEntriesBySlot(materieRaw);
-}
-export {
-  callSplitCsvList as splitCsvList,
-  callGroupMateriaEntriesBySlot as groupMateriaEntriesBySlot
-};
-
 /**
  * (classe, materia) pairs the anchor teacher nominally holds — via
  * `ClasseRepository.getTeachingSlots`, never the resolver's own effective
@@ -49,7 +35,7 @@ export {
  * (bare restriction — the resulting fragment stays slot-unqualified, matching
  * any kind of that materia in that classe).
  */
-export function nominalPairsForAnchor(
+function nominalPairsForAnchor(
   classi: IClasseRepository,
   anchorEmail: string,
   classiRaw: string,
@@ -58,7 +44,7 @@ export function nominalPairsForAnchor(
 ): Array<{ classeId: string; materia: string }> {
   const trimmed = classiRaw.trim();
   const anchorClasses = classi.findByDocenteAssegnato(anchorEmail);
-  const explicitCsv = trimmed !== '' && trimmed !== ANY ? callSplitCsvList(classiRaw) : null;
+  const explicitCsv = trimmed !== '' && trimmed !== ANY ? splitCsvList(classiRaw) : null;
   const candidateClasses =
     explicitCsv === null
       ? anchorClasses
@@ -110,7 +96,7 @@ export function expandRowScope(
     }));
   }
 
-  const groups = callGroupMateriaEntriesBySlot(materieRaw);
+  const groups = groupMateriaEntriesBySlot(materieRaw);
 
   if (!classiEmpty) {
     return groups.map((group) => ({
@@ -145,9 +131,9 @@ export function rowAppliesToTeachingSlot(
     typeof row.MATERIE === 'string' ? row.MATERIE : ''
   ).some(
     (scope) =>
-      callSplitCsvList(scope.classi).some((id) => id === ANY || id === classeId) &&
-      callSplitCsvList(scope.materie).some((id) => id === ANY || id === slot.materia.value) &&
-      callSlotCompatible(scope, { kind: slot.kind, specifica: slot.specifica ?? ANY })
+      splitCsvList(scope.classi).some((id) => id === ANY || id === classeId) &&
+      splitCsvList(scope.materie).some((id) => id === ANY || id === slot.materia.value) &&
+      slotCompatible(scope, { kind: slot.kind, specifica: slot.specifica ?? ANY })
   );
 }
 
@@ -170,7 +156,7 @@ export function expandRowToPairs(
   const groups: MateriaSlotGroup[] =
     materieTrimmed === '' || materieTrimmed === ANY
       ? [{ kind: ANY, specifica: ANY, materie: [] }]
-      : callGroupMateriaEntriesBySlot(materieRaw);
+      : groupMateriaEntriesBySlot(materieRaw);
 
   return groups.flatMap((group) =>
     nominalPairsForAnchor(
@@ -187,14 +173,3 @@ export function expandRowToPairs(
     }))
   );
 }
-
-function callSlotCompatible(
-  a: { kind: string; specifica: string },
-  b: { kind: string; specifica: string }
-): boolean {
-  return globalThis.slotCompatible(a, b);
-}
-function callPairsOverlap(a: readonly ConcretePair[], b: readonly ConcretePair[]): boolean {
-  return globalThis.pairsOverlap(a, b);
-}
-export { callSlotCompatible as slotCompatible, callPairsOverlap as pairsOverlap };

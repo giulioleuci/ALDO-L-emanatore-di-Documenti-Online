@@ -1,6 +1,6 @@
 import { MateriaId } from '../value-objects/MateriaId';
 import { EsameConfig } from '../value-objects/EsameConfig';
-import { COL_MATERIE } from '../../config/schema';
+import { COL_MATERIE } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 /**
@@ -78,8 +78,7 @@ export class Materia extends AldoEntity {
    * Empty when absent. Used to reconcile shortfall sigle across school years.
    */
   getEvoluzione(): Record<string, number[]> {
-    if (this.evoluzioneRaw === null || this.evoluzioneRaw.trim() === '') return {};
-    const parsed = JSON.parse(this.evoluzioneRaw) as Record<string, unknown>;
+    const parsed = CellValueCoercion.parseJson<Record<string, unknown>>(this.evoluzioneRaw, {});
     const out: Record<string, number[]> = {};
     for (const [sigla, anni] of Object.entries(parsed)) {
       if (Array.isArray(anni)) out[sigla] = anni.filter((n): n is number => typeof n === 'number');

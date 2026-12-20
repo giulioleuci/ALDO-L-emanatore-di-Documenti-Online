@@ -19,7 +19,7 @@ import { ArticolazioneConfig } from '../../domain/value-objects/ArticolazioneCon
 import { GestioneArticolazione } from '../../domain/value-objects/enums';
 import { AlunniAttiviSpec } from '../../domain/specifications/AlunniAttiviSpec';
 import { ClassiAttiveSpec } from '../../domain/specifications/ClasseSpecs';
-import { TABLE, COL_DOCENTI, COL_MATERIE, COL_CLASSI } from '../../config/schema';
+import { TABLE, COL_DOCENTI, COL_MATERIE, COL_CLASSI } from '../../domain/schema';
 import {
   EntityNotFoundError,
   MateriaNotFoundError,
@@ -171,7 +171,7 @@ export class ClasseRepository extends Repository<Classe> implements IClasseRepos
   getDocentiRuolo(classe: Classe, nomeRuolo: string): Docente[] {
     const raw = this.rowOf(classe)[COL_CLASSI.RUOLI];
     if (typeof raw !== 'string' || raw.trim() === '') return [];
-    const ruoli = JSON.parse(raw) as Record<string, unknown>;
+    const ruoli = CellValueCoercion.parseJson<Record<string, unknown>>(raw, {});
     const value = ruoli[nomeRuolo];
     return typeof value === 'string' ? this.loadDocenti(value) : [];
   }

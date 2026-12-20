@@ -7,6 +7,7 @@ import type { TutorProvider } from './TutorProvider';
 import type { MovimentiProvider } from './MovimentiProvider';
 import { buildConsiglioClasseVm, scopeByArticolazione } from '../TeachingCouncilProjection';
 import { elencoVm } from '../mappers/elencoVm';
+import { emptyTech } from '../techEntities';
 
 /**
  * Builds `focus.classe.partner.{primo,secondo}` (08 §8.16/§8.17) — a full
@@ -102,17 +103,7 @@ export class PartnerProjectionProvider implements ContextProvider {
       meta: outerCdu.meta,
       ...(outerCdu.istituto === undefined ? {} : { istituto: outerCdu.istituto }),
       focus: {},
-      tech: {
-        entita: {
-          classe: null,
-          alunno: null,
-          docente: null,
-          patternEmail: null,
-          documentoMetadato: null
-        },
-        servizi: [],
-        pipeline: { statoCorrente: 'IN_CORSO', stepEseguiti: [], errori: [], logEsecuzione: [] }
-      }
+      tech: emptyTech()
     };
     const scratchParams: BuildParams = { ...params, target: classeId, tipoTarget: 'classe' };
     this.classeProvider.provide(scratch, scratchParams);

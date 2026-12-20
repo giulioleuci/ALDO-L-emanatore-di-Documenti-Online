@@ -1,7 +1,7 @@
 import { buildStoricoAlunnoVm } from '../../../../../src/application/context-engine/mappers/storicoMapper';
 import type { AnnoAlunnoStorico } from '../../../../../src/application/storico/StoricoAlunniService';
 import { MovimentoAlunno } from '../../../../../src/domain/entities/MovimentoAlunno';
-import { COL_MOV_ALUNNI } from '../../../../../src/config/schema';
+import { COL_MOV_ALUNNI } from '../../../../../src/domain/schema';
 
 test('maps history to canonical year, presence, plan, shortfall and failure envelopes', () => {
   const anni: AnnoAlunnoStorico[] = [

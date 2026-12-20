@@ -6,7 +6,7 @@ import {
 import { Carenza } from '../../../src/domain/entities/Carenza';
 import { Email } from '../../../src/domain/value-objects/Email';
 import { ClasseId } from '../../../src/domain/value-objects/ClasseId';
-import { COL_CARENZE } from '../../../src/config/schema';
+import { COL_CARENZE } from '../../../src/domain/schema';
 
 function carenza(overrides: Record<string, unknown> = {}): Carenza {
   return new Carenza({

@@ -1,4 +1,4 @@
-import { COL_INDIRIZZI } from '../../config/schema';
+import { COL_INDIRIZZI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type IndirizzoData = {

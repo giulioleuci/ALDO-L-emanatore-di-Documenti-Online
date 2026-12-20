@@ -8,7 +8,7 @@ import { FakeDriveFacade } from '../fakes/FakeDriveFacade';
 import { FakeGmailFacade } from '../fakes/FakeGmailFacade';
 import { FakeTemplateEngine } from '../fakes/FakeTemplateEngine';
 import { fixtureTables } from '../fixtures/tables';
-import type { Row } from '../../src/infrastructure/db/Database';
+import type { Row } from '../../src/application/ports/IDatabase';
 
 const CURRENT_STUDENT = 'current@school.it';
 const OTHER_STUDENT = 'other@school.it';

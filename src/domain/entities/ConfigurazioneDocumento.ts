@@ -4,9 +4,9 @@ import {
   GestioneArticolazione,
   GeneratoreAxis
 } from '../value-objects/enums';
-import { COL_CONF_DOC } from '../../config/schema';
+import { COL_CONF_DOC } from '../schema';
 import { AldoEntity } from './AldoEntity';
-import { ConfigurationError } from '../errors/DomainError';
+import { ConfigurationError, PipelineError } from '../errors/DomainError';
 
 /** The subset of PARAMETRI this entity's own constructor validates (spec §5.2.2) — typed narrowly so a
  * typo'd flag name is a compile error here, not a silently-ignored key. PARAMETRI also carries other,
@@ -47,6 +47,16 @@ export type ConfigurazioneDocumentoData = {
  * MODELLI selection land with the ContextEngine/expression increment; here the
  * simple-form template id and the static config accessors are provided.
  */
+/** Evaluates a boolean CONDIZIONE against the CDU (GasExpressionEngineLib behind a port). */
+export interface IConditionEvaluator {
+  evaluateBoolean(expression: string, context: Record<string, unknown>): boolean;
+}
+
+interface ModelloCondizionale {
+  condizione?: string;
+  templateId?: string;
+}
+
 export class ConfigurazioneDocumento extends AldoEntity {
   public readonly tipo: string;
   public readonly generatore: GeneratoreAxis;
@@ -137,36 +147,61 @@ export class ConfigurazioneDocumento extends AldoEntity {
   }
 
   getParametri(): Record<string, unknown> {
-    // A live Sheets round-trip never preserves an unset cell as `null` — it
-    // comes back as `''` — so a bare `=== null` check lets that empty string
-    // through into `JSON.parse('')`, which throws (same class of bug fixed
-    // for CURRICULUM in `Alunno.getCurriculum` and for POST_PROCESSO/PERMESSI
-    // via `hasJsonValue` in `standaloneActions.ts`).
-    return this.parametriRaw === null || this.parametriRaw.trim() === ''
-      ? {}
-      : (JSON.parse(this.parametriRaw) as Record<string, unknown>);
+    // Blank cells ('' after a live Sheets round-trip, or null) are an empty configuration.
+    return CellValueCoercion.parseJson<Record<string, unknown>>(this.parametriRaw, {});
   }
 
   /** Parsed CONF_DOC.PERMESSI; an unset Sheets cell is an empty configuration. */
   getPermessi(): Record<string, unknown> {
-    return this.permessiRaw === null || this.permessiRaw.trim() === ''
-      ? {}
-      : (JSON.parse(this.permessiRaw) as Record<string, unknown>);
+    return CellValueCoercion.parseJson<Record<string, unknown>>(this.permessiRaw, {});
   }
 
   getModelli(): Record<string, unknown> {
-    return this.modelliRaw === null ? {} : (JSON.parse(this.modelliRaw) as Record<string, unknown>);
+    return CellValueCoercion.parseJson<Record<string, unknown>>(this.modelliRaw, {});
   }
 
   /** Raw parsed MODELLI: the simple object form `{templateId}` or the conditional array. */
   getModelliJson(): unknown {
-    return this.modelliRaw === null ? null : JSON.parse(this.modelliRaw);
+    return CellValueCoercion.parseJson<unknown>(this.modelliRaw, null);
   }
 
   /** Template id in the simple MODELLI form {"templateId": "..."}; null otherwise (ref 06 §8). */
   getTemplateIdSemplice(): string | null {
     const t = this.getModelli().templateId;
     return typeof t === 'string' && t.length > 0 ? t : null;
+  }
+
+  /** Whether the document must be generated for the CDU context: no CONDIZIONE → true (ref 06 §8, 10 Step 1). */
+  shouldGenerate(context: Record<string, unknown>, engine: IConditionEvaluator): boolean {
+    const condizione = this.getCondizione();
+    return condizione === null || engine.evaluateBoolean(condizione, context);
+  }
+
+  /**
+   * Resolves the Drive template id, supporting both MODELLI forms (ref 10 Step 6): the simple
+   * object `{templateId}`, or a conditional array whose first entry with a satisfied `condizione`
+   * wins. Throws when no template applies.
+   */
+  resolveTemplateId(context: Record<string, unknown>, engine: IConditionEvaluator): string {
+    const json = this.getModelliJson();
+    if (Array.isArray(json)) {
+      for (const modello of json as ModelloCondizionale[]) {
+        const cond = modello.condizione;
+        if (
+          typeof modello.templateId === 'string' &&
+          (cond === undefined || cond === 'true' || engine.evaluateBoolean(cond, context))
+        ) {
+          return modello.templateId;
+        }
+      }
+      throw new PipelineError(
+        `CONF_DOC ${this.id ?? '?'}: nessun template applicabile per il contesto`
+      );
+    }
+    const semplice = this.getTemplateIdSemplice();
+    if (semplice === null)
+      throw new PipelineError(`CONF_DOC ${this.id ?? '?'}: MODELLI privo di templateId`);
+    return semplice;
   }
 
   override toData(): EntityData {

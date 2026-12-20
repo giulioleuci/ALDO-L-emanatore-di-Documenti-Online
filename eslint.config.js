@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
+import sonarjs from 'eslint-plugin-sonarjs';
 
 const NATIVE_GAS_GLOBALS = [
   'DriveApp',
@@ -21,6 +22,21 @@ const NATIVE_GAS_GLOBALS = [
 ].map((name) => ({
   name,
   message: `Native GAS global "${name}" is only allowed in src/infrastructure/facades/**`
+}));
+
+// GLF I/O wrappers: reach application/ only through ports (application/ports/), never as ambient globals.
+const GLF_IO_WRAPPERS = [
+  'ServiceFactory',
+  'SpreadsheetService',
+  'DriveService',
+  'DocumentService',
+  'MailService',
+  'PermissionService',
+  'UserService',
+  'DatabaseService'
+].map((name) => ({
+  name,
+  message: `GLF I/O wrapper "${name}": inject a port instead (src/application/ports/)`
 }));
 
 export default tseslint.config(
@@ -98,6 +114,14 @@ export default tseslint.config(
       ]
     }
   },
+  // application/: no GLF I/O wrappers (P-70); only a port-backed infrastructure facade may call them
+  {
+    files: ['src/application/**/*.ts'],
+    ignores: ['src/application/ports/**'],
+    rules: {
+      'no-restricted-globals': ['error', ...NATIVE_GAS_GLOBALS, ...GLF_IO_WRAPPERS]
+    }
+  },
   // Facade layer: the ONLY place native globals are allowed
   {
     files: ['src/infrastructure/facades/**/*.ts'],
@@ -135,6 +159,21 @@ export default tseslint.config(
         }
       ]
     }
+  },
+  // sonarjs: only the rules that proved useful here (null-dereference/argument-type are false positives)
+  {
+    files: ['src/**/*.ts'],
+    plugins: { sonarjs },
+    rules: {
+      'sonarjs/cognitive-complexity': ['warn', 15],
+      'sonarjs/different-types-comparison': 'warn',
+      'sonarjs/no-identical-functions': 'warn',
+      'sonarjs/void-use': 'warn'
+    }
+  },
+  {
+    files: ['src/onlinetests/**/*.ts'],
+    rules: { 'sonarjs/no-identical-functions': 'off' }
   },
   {
     files: ['test/**/*.ts'],

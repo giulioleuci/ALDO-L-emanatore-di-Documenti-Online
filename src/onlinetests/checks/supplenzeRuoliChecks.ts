@@ -12,8 +12,8 @@ import {
   protectionGestioneSupplenti
 } from '../../application/strategies/SheetMaterieConPermessiGeneratorStrategy';
 import { MateriaRepository } from '../../infrastructure/repositories/MateriaRepository';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
+import type { ITemplateEngine } from '../../application/ports/ITemplateEngine';
 import type { RisolutoreRuoliService } from '../../application/services/RisolutoreRuoliService';
 import type { TestRunner } from '../report/OnlineTestReport';
 import {

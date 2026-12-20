@@ -9,12 +9,12 @@ import type { Cdu, ClasseFocusVM } from '../context-engine/Cdu';
 import { buildElencoMaterieConPermessi } from '../context-engine/ElencoMaterieConPermessi';
 import type { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
 import type { RisolutoreRuoliService } from '../services/RisolutoreRuoliService';
 import { GestioneSupplenti } from '../../domain/value-objects/enums';
 import { ConfigurationError } from '../../domain/errors/DomainError';
-import { MATERIA_SOSTEGNO } from '../../config/schema';
-import { SYNTHETIC_DOMAIN, isSyntheticPrincipal } from '../../config/syntheticPrincipals';
+import { MATERIA_SOSTEGNO } from '../../domain/schema';
+import { SYNTHETIC_DOMAIN, isSyntheticPrincipal } from '../../domain/syntheticPrincipals';
 
 export function protectionGestioneSupplenti(config: ConfigurazioneDocumento): GestioneSupplenti {
   const permissions = config.getPermessi();

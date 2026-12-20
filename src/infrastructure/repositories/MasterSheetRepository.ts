@@ -1,7 +1,7 @@
 import { MasterConfig } from '../../domain/entities/MasterConfig';
 import type { IMasterSheetRepository } from '../../domain/repositories/IMasterSheetRepository';
 import { EntityNotFoundError } from '../../domain/errors/DomainError';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * Master Sheet repository (PK = ANNO_SCOLASTICO, ref 06 §0). The only component
@@ -14,18 +14,14 @@ export class MasterSheetRepository
   extends Repository<MasterConfig>
   implements IMasterSheetRepository
 {
-  // Named listCache (not `cache`): DomainRepositoryLib's base Repository
-  // already owns a `this.cache` field (a CacheService slot used by findById);
-  // reusing that name silently breaks findById after this local cache populates.
-  private listCache: MasterConfig[] | null = null;
+  private readonly tutte = new LazyRef(() => this.findAll());
 
   constructor(database: RepositoryDatabase) {
     super(database, TABLE.MASTER, MasterConfig);
   }
 
   private all(): MasterConfig[] {
-    if (this.listCache === null) this.listCache = this.findAll();
-    return this.listCache;
+    return this.tutte.get();
   }
 
   /** Current-year config: the first (top) row of the descending-ordered sheet (ref 06 §0). */

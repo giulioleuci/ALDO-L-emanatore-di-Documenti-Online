@@ -1,5 +1,5 @@
 import { Piano } from '../../../../src/domain/entities/Piano';
-import { COL_PIANI } from '../../../../src/config/schema';
+import { COL_PIANI } from '../../../../src/domain/schema';
 import { TipoPiano } from '../../../../src/domain/value-objects/enums';
 
 describe('Piano.getParametri', () => {

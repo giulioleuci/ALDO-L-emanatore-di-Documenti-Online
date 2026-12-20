@@ -50,7 +50,7 @@ function resumeJob(): void {
   try {
     riprendiJobSospeso(initAldo(), creaJobRunner(), '', MAX_JOB_EXECUTION_TIME_MS);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = BaseError.messageOf(error);
     console.error(`resumeJob: ripresa job fallita — ${message}`);
   }
 }

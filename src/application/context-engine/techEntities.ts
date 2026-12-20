@@ -1,4 +1,4 @@
-import type { AlunnoFocusVM, Cdu } from './Cdu';
+import type { AlunnoFocusVM, Cdu, ContestoTecnico } from './Cdu';
 import type { Classe } from '../../domain/entities/Classe';
 import type { Alunno } from '../../domain/entities/Alunno';
 import { EntityNotFoundError } from '../../domain/errors/DomainError';
@@ -42,4 +42,19 @@ export function getAlunnoEntity(cdu: Cdu): Alunno {
 export function withFocusAlunno(cdu: Cdu, fn: (alunno: AlunnoFocusVM) => void): void {
   const alunno = cdu.focus.alunno;
   if (alunno !== undefined) fn(alunno);
+}
+
+/** Fresh, empty `tech` block (02 §7); each call returns new mutable state. */
+export function emptyTech(): ContestoTecnico {
+  return {
+    entita: {
+      classe: null,
+      alunno: null,
+      docente: null,
+      patternEmail: null,
+      documentoMetadato: null
+    },
+    servizi: [],
+    pipeline: { statoCorrente: 'IN_CORSO', stepEseguiti: [], errori: [], logEsecuzione: [] }
+  };
 }

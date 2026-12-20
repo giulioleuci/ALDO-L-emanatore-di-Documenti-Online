@@ -5,7 +5,7 @@ import {
 import { Carenza } from '../../../../../src/domain/entities/Carenza';
 import { Alunno } from '../../../../../src/domain/entities/Alunno';
 import { Materia } from '../../../../../src/domain/entities/Materia';
-import { COL_ALUNNI, COL_MATERIE } from '../../../../../src/config/schema';
+import { COL_ALUNNI, COL_MATERIE } from '../../../../../src/domain/schema';
 
 const materie = {
   findByIdCached: (id: { value: string }) =>

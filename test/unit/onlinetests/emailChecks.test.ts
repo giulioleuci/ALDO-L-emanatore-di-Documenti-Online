@@ -1,7 +1,7 @@
 import { avviaInvioNotificheDataDriven } from '../../../src/config/Bootstrap';
 import { registerEmailChecks } from '../../../src/onlinetests/checks/emailChecks';
 import type { ServiceContainer } from '../../../src/config/ServiceContainer';
-import { COL_LOG_DOCS, COL_LOG_FOLD, COL_LOG_MAIL, TABLE } from '../../../src/config/schema';
+import { COL_LOG_DOCS, COL_LOG_FOLD, COL_LOG_MAIL, TABLE } from '../../../src/domain/schema';
 import { EMAIL_TEST_SAFE } from '../../../src/onlinetests/data/fixtures';
 
 const AUTHENTICATED_OPERATOR = 'operator@example.test';

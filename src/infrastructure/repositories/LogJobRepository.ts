@@ -4,7 +4,7 @@ import type {
   ILogJobRepository,
   LogJobEntryInput
 } from '../../domain/repositories/ILogJobRepository';
-import { TABLE, COL_LOG_JOB } from '../../config/schema';
+import { TABLE, COL_LOG_JOB } from '../../domain/schema';
 
 /** Sheets single-cell cap is ~50KB (ref NEW_TABLE_LOG_JOB.md); truncate JSON with headroom for the marker entry. */
 const LISTA_FALLIMENTI_CAP = 45_000;

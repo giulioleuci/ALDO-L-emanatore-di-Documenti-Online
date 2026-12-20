@@ -1,3 +1,4 @@
+import { buildStoricoRepos } from '../../../../src/infrastructure/storico/StoricoRepos';
 import { ContextBuilder } from '../../../../src/application/context-engine/ContextBuilder';
 import { ClasseProvider } from '../../../../src/application/context-engine/providers/ClasseProvider';
 import { AlunnoProvider } from '../../../../src/application/context-engine/providers/AlunnoProvider';
@@ -19,7 +20,7 @@ import { LogDocumentoRepository } from '../../../../src/infrastructure/repositor
 import { AldoTeachingAssignmentResolver } from '../../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import { FakeDatabase } from '../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../fixtures/tables';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 
 function build(
   target: string,
@@ -150,6 +151,7 @@ test('DocumentiProvider: storico LazyRef resolves prior-year documents when incl
   const anno: AnnoStorico = {
     anno: '2025-2026',
     db,
+    repos: buildStoricoRepos(db),
     logDocs: new LogDocumentoRepository(db, new LazyRef(() => new ClasseRepository(db)))
   };
   const databases: StoricoDatabaseProvider = { anniStorici: () => [anno] };

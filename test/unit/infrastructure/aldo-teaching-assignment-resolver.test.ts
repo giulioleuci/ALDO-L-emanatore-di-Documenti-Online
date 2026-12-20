@@ -3,7 +3,7 @@ import { AldoTeachingResolutionConfig } from '../../../src/infrastructure/role-r
 import type { TeachingAssignment } from '../../../src/application/ports/ITeachingAssignmentResolver';
 import { ClasseId } from '../../../src/domain/value-objects/ClasseId';
 import { MateriaId } from '../../../src/domain/value-objects/MateriaId';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import { ClasseRepository } from '../../../src/infrastructure/repositories/ClasseRepository';
 import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { teachingSlotFixtureTables } from '../../../test/fixtures/tables';

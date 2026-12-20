@@ -1,5 +1,5 @@
 import { TipoMovimento } from '../value-objects/enums';
-import { COL_MOV_ALUNNI } from '../../config/schema';
+import { COL_MOV_ALUNNI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type MovimentoAlunnoData = {

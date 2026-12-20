@@ -1,6 +1,6 @@
 import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../test/fixtures/tables';
-import { TABLE, COL_CLASSI } from '../../../src/config/schema';
+import { TABLE, COL_CLASSI } from '../../../src/domain/schema';
 
 test('FakeDatabase reads seeded CLASSI rows', () => {
   const db = new FakeDatabase(fixtureTables());

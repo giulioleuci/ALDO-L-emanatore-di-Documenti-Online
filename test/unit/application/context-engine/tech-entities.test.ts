@@ -9,7 +9,7 @@ import type { Cdu } from '../../../../src/application/context-engine/Cdu';
 import { Classe } from '../../../../src/domain/entities/Classe';
 import { Alunno } from '../../../../src/domain/entities/Alunno';
 import { EntityNotFoundError } from '../../../../src/domain/errors/DomainError';
-import { COL_ALUNNI } from '../../../../src/config/schema';
+import { COL_ALUNNI } from '../../../../src/domain/schema';
 
 function emptyCdu(): Cdu {
   return {

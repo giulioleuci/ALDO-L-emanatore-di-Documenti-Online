@@ -1,5 +1,5 @@
 import { LogCartella } from '../../../../src/domain/entities/LogCartella';
-import { COL_LOG_FOLD } from '../../../../src/config/schema';
+import { COL_LOG_FOLD } from '../../../../src/domain/schema';
 
 test('getLink returns COL_LOG_FOLD.LINK', () => {
   const f = LogCartella.fromData({

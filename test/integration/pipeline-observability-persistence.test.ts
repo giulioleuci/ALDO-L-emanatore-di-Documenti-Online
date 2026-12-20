@@ -6,7 +6,7 @@ import {
   composeEmailNotificationService,
   composeRisolutoreRuoli
 } from '../../src/config/ApplicationComposition';
-import { COL_LOG_DOCS, COL_LOG_FOLD, COL_LOG_MAIL, TABLE } from '../../src/config/schema';
+import { COL_LOG_DOCS, COL_LOG_FOLD, COL_LOG_MAIL, TABLE } from '../../src/domain/schema';
 import { TipoPiano } from '../../src/domain/value-objects/enums';
 import { SheetDbAdapter } from '../../src/infrastructure/db/SheetDbAdapter';
 import { ExpressionEngineFacade } from '../../src/infrastructure/facades/ExpressionEngineFacade';
@@ -18,7 +18,7 @@ import { FakeDriveFacade } from '../fakes/FakeDriveFacade';
 import { FakeGmailFacade } from '../fakes/FakeGmailFacade';
 import { FakeTemplateEngine } from '../fakes/FakeTemplateEngine';
 import { fixtureTables } from '../fixtures/tables';
-import type { Row } from '../../src/infrastructure/db/Database';
+import type { Row } from '../../src/application/ports/IDatabase';
 import { StoricoDocumentiService } from '../../src/application/storico/StoricoDocumentiService';
 
 type NativeSheets = {
@@ -193,7 +193,6 @@ test('pipeline observability survives real SheetDB commit and dynamic job execut
       } as unknown as DocumentStrategyFactory,
       templates,
       expressionEngine: new ExpressionEngineFacade(),
-      configs: new ConfigurazioneDocumentoRepository(sheetDb.db),
       roleResolver: composeRisolutoreRuoli(sheetDb.db),
       classi: new ClasseRepository(sheetDb.db),
       piani: new PianoRepository(sheetDb.db),

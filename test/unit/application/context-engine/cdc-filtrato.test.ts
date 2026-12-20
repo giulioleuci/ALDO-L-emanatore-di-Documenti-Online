@@ -3,7 +3,7 @@ import { recipe } from '../../../../src/application/context-engine/Recipe';
 import type { DocenteCdcVM } from '../../../../src/application/context-engine/Cdu';
 import { FakeDatabase } from '../../../fakes/FakeDatabase';
 import { fixtureTables, teachingSlotFixtureTables } from '../../../fixtures/tables';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 import { MasterSheetRepository } from '../../../../src/infrastructure/repositories/MasterSheetRepository';
 import { AldoTeachingAssignmentResolver } from '../../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import {

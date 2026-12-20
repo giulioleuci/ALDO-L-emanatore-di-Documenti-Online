@@ -1,4 +1,5 @@
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
+import { JobRunTracker } from './JobRunTracker';
 import type { Classe } from '../../domain/entities/Classe';
 import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoRepository';
 import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
@@ -9,7 +10,7 @@ import type { DocumentGenerationService } from './DocumentGenerationService';
 import { ClasseId } from '../../domain/value-objects/ClasseId';
 import type { ITeachingAssignmentResolver } from '../ports/ITeachingAssignmentResolver';
 import type { ILogJobRepository } from '../../domain/repositories/ILogJobRepository';
-import type { IActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
+import type { IActiveUserFacade } from '../ports/IActiveUserFacade';
 import {
   targetsAlunni,
   targetsClasse,
@@ -28,15 +29,6 @@ import {
 } from './axisTargets';
 import { dettagliSaltati, totaleSaltati, type Saltati } from './saltati';
 
-export type {
-  AlunnoBatchTarget,
-  ClasseDocenteBatchTarget,
-  ClasseMateriaBatchTarget,
-  DocenteBatchTarget,
-  DocenteClasseMateriaBatchTarget,
-  PianoBatchTarget
-};
-
 /** Job type under which the batch handler is registered in JobRunnerLib. */
 export const JOB_TYPE_GENERAZIONE_DOCUMENTI = 'GENERAZIONE_DOCUMENTI_CLASSI';
 
@@ -45,7 +37,7 @@ interface DocumentConfigLookup {
 }
 
 /** Human-readable job type shown in the end-of-job report (see `logJobReport`). */
-export const JOB_LABEL_GENERAZIONE_DOCUMENTI = 'GENERAZIONE DOCUMENTI';
+const JOB_LABEL_GENERAZIONE_DOCUMENTI = 'GENERAZIONE DOCUMENTI';
 
 /** Checkpoint state persisted by JobRunnerLib to ScriptProperties at suspension. */
 interface BatchResumeState {
@@ -133,36 +125,19 @@ export class DocumentBatchService {
     private readonly activeUser?: IActiveUserFacade
   ) {}
 
-  /** Container-execution start time for the run currently in progress (see `runBatchJob` doc). */
-  private containerStartedAt = Date.now();
-  /** Number of container executions (including this one) this job launch has run across. */
-  private runCount = 1;
-  /** Cumulative real (busy) execution time in ms from every prior run of this job launch. */
-  private priorDurationMs = 0;
-  /** LOG_JOB.ESEGUITO_DA for the run currently in progress — set once at generator entry, see `batchGenerateHandler`. */
-  private eseguitoDa = '';
-  /** LOG_JOB.INIZIO for the run currently in progress (ISO) — set once at generator entry. */
-  private esecuzioneIniziata = '';
+  private readonly run = new JobRunTracker();
+
   /** LOG_JOB.NOME_CONFIG for the run currently in progress (CONF_DOC.TIPO) — set once at generator entry. */
   private nomeConfig = '';
   /** Cumulative skipped targets per reason — seeded from the checkpoint at generator entry. */
   private saltati: Saltati = {};
-
-  /** Prior runs' busy time plus elapsed time in the run currently in progress. */
-  private elapsedTotalMs(): number {
-    return this.priorDurationMs + (Date.now() - this.containerStartedAt);
-  }
 
   /** JobRunnerLib handler: one checkpoint per class or personalized plan. */
   *batchGenerateHandler(
     params: JobHandlerParams & { confDocId?: string; jobId?: string; eseguitoDa?: string }
   ): Generator<BatchCheckpoint, BatchResult, void> {
     const resume = (params.resumeState ?? null) as BatchResumeState | null;
-    this.containerStartedAt = Date.now();
-    this.runCount = (resume?.runCount ?? 0) + 1;
-    this.priorDurationMs = resume?.totalDurationMs ?? 0;
-    this.eseguitoDa = String(params.eseguitoDa ?? resume?.eseguitoDa ?? '');
-    this.esecuzioneIniziata = new Date(this.containerStartedAt).toISOString();
+    this.run.begin(resume, params.eseguitoDa);
     this.saltati = { ...(resume?.saltati ?? {}) };
     const confDocId = String(params.confDocId ?? resume?.confDocId ?? '');
     const jobId = String(params.jobId ?? resume?.jobId ?? confDocId);
@@ -232,10 +207,10 @@ export class DocumentBatchService {
           return yield* this.generateClassi(config, confDocId, jobId, resume, processed, errori);
       }
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = BaseError.messageOf(error);
       this.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_GENERAZIONE_DOCUMENTI,
         idConfig: confDocId,
         nomeConfig: this.nomeConfig,
@@ -243,11 +218,7 @@ export class DocumentBatchService {
         totaleTask: 0,
         completatiOk: 0,
         falliti: 0,
-        listaFallimenti: [reason],
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: [reason]
       });
       throw error;
     }
@@ -267,15 +238,11 @@ export class DocumentBatchService {
     totale: number,
     resume: BatchResumeState
   ): void {
-    if (resume.esecuzioneIniziata === undefined) return;
-    const fine = new Date().toISOString();
-    const durataSec = Math.max(
-      0,
-      (Date.parse(fine) - Date.parse(resume.esecuzioneIniziata)) / 1000
-    );
+    const window = this.run.cutOffWindow(resume);
+    if (window === null) return;
     this.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 2,
+      ...window,
       tipo: JOB_TYPE_GENERAZIONE_DOCUMENTI,
       idConfig: confDocId,
       nomeConfig: this.nomeConfig,
@@ -286,11 +253,7 @@ export class DocumentBatchService {
         resume.processed.length - resume.errori.length - totaleSaltati(resume.saltati)
       ),
       falliti: resume.errori.length,
-      listaFallimenti: resume.errori,
-      durataSec,
-      inizio: resume.esecuzioneIniziata,
-      fine,
-      eseguitoDa: resume.eseguitoDa ?? ''
+      listaFallimenti: resume.errori
     });
   }
 
@@ -303,7 +266,7 @@ export class DocumentBatchService {
     errori: string[],
     body: (this: DocumentBatchService) => Generator<BatchCheckpoint, void, void>
   ): Generator<BatchCheckpoint, BatchResult, void> {
-    if (resume !== null && this.runCount >= 2) {
+    if (resume !== null && this.run.runCount >= 2) {
       this.backfillSospesoTempo(jobId, confDocId, totale, resume);
     }
     this.logger?.logBatchStart(totale);
@@ -313,8 +276,8 @@ export class DocumentBatchService {
     const success = errori.length === 0;
     this.logger?.logJobReport({
       jobType: JOB_LABEL_GENERAZIONE_DOCUMENTI,
-      runCount: this.runCount,
-      totalDurationMs: this.elapsedTotalMs(),
+      runCount: this.run.runCount,
+      totalDurationMs: this.run.elapsedTotalMs(),
       totale,
       falliti: errori.length,
       dettagliFalliti: errori,
@@ -323,7 +286,7 @@ export class DocumentBatchService {
     });
     this.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 1,
+      ...this.run.window(),
       tipo: JOB_TYPE_GENERAZIONE_DOCUMENTI,
       idConfig: confDocId,
       nomeConfig: this.nomeConfig,
@@ -331,11 +294,7 @@ export class DocumentBatchService {
       totaleTask: totale,
       completatiOk: processed.length - errori.length - totaleSaltati(this.saltati),
       falliti: errori.length,
-      listaFallimenti: errori,
-      durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-      inizio: this.esecuzioneIniziata,
-      fine: new Date().toISOString(),
-      eseguitoDa: this.eseguitoDa
+      listaFallimenti: errori
     });
     return { success, totale, processed, errori };
   }
@@ -380,7 +339,7 @@ export class DocumentBatchService {
           ancestorHasNext: [i + 1 < targets.length]
         });
       } catch (e) {
-        const reason = e instanceof Error ? e.message : String(e);
+        const reason = BaseError.messageOf(e);
         errori.push(`${id}: ${reason}`);
         this.logger?.logSummary(
           '❌ Document failed',
@@ -398,10 +357,7 @@ export class DocumentBatchService {
         nextIndex: i + 1,
         processed: processed.slice(),
         errori: errori.slice(),
-        runCount: this.runCount,
-        totalDurationMs: this.elapsedTotalMs(),
-        eseguitoDa: this.eseguitoDa,
-        esecuzioneIniziata: this.esecuzioneIniziata,
+        ...this.run.checkpoint(),
         saltati: { ...this.saltati },
         ...extra
       };

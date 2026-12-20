@@ -1,4 +1,5 @@
 import type { IConfigurazioneImportRepository } from '../../domain/repositories/IConfigurazioneImportRepository';
+import { JobRunTracker } from './JobRunTracker';
 import {
   toLibraryRecipe,
   isGhostRecord,
@@ -8,7 +9,7 @@ import {
 import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoRepository';
 import { PipelineError } from '../../domain/errors/DomainError';
 import type { ILogJobRepository } from '../../domain/repositories/ILogJobRepository';
-import type { IActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
+import type { IActiveUserFacade } from '../ports/IActiveUserFacade';
 import { StatoJob } from '../../domain/value-objects/enums';
 
 export interface ImportResult {
@@ -41,7 +42,7 @@ const META_COLUMNS = ['DATA_MODIFICA'];
 export const JOB_TYPE_IMPORT_CHUNKED = 'IMPORT_CHUNKED';
 
 /** Human-readable job type shown in the end-of-job report (see `logJobReport`). Both `executeImport` and `executeAllActiveImports` run synchronously in one container execution, so their report always has `runCount: 1`. */
-export const JOB_LABEL_IMPORTAZIONE_DATI = 'IMPORTAZIONE DATI';
+const JOB_LABEL_IMPORTAZIONE_DATI = 'IMPORTAZIONE DATI';
 
 /**
  * Import application service (ref 12 §3): orchestrates GasDataImporter's
@@ -78,6 +79,8 @@ export class ImportService {
     private readonly alunni?: IAlunnoRepository
   ) {}
 
+  private readonly run = new JobRunTracker();
+
   /**
    * CARENZE rows, both import paths: route the combined `REL/ALT` column to the
    * student's `IRC`/`ALT` column, then drop ghost rows (01 §CARENZE).
@@ -100,34 +103,14 @@ export class ImportService {
     return out;
   }
 
-  /** Container-execution start time for the run currently in progress (see `importJobHandler` doc). */
-  private containerStartedAt = Date.now();
-  /** Number of container executions (including this one) this job launch has run across. */
-  private runCount = 1;
-  /** Cumulative real (busy) execution time in ms from every prior run of this job launch. */
-  private priorDurationMs = 0;
-  /** LOG_JOB.ESEGUITO_DA for the run currently in progress — set once at generator entry. */
-  private eseguitoDa = '';
-  /** LOG_JOB.INIZIO for the run currently in progress (ISO) — set once at generator entry. */
-  private esecuzioneIniziata = '';
-
-  /** Prior runs' busy time plus elapsed time in the run currently in progress. */
-  private elapsedTotalMs(): number {
-    return this.priorDurationMs + (Date.now() - this.containerStartedAt);
-  }
-
   /** Backfills the SOSPESO_TEMPO row for the execution JobRunnerLib just cut off — the app generator never gets a chance to log at the actual timeout (ref NEW_TABLE_LOG_JOB.md "Dove si scrive" §3). */
   private backfillSospesoTempo(jobId: string, configId: string, resume: ImportJobCheckpoint): void {
-    if (resume.esecuzioneIniziata === undefined) return;
-    const fine = new Date().toISOString();
-    const durataSec = Math.max(
-      0,
-      (Date.parse(fine) - Date.parse(resume.esecuzioneIniziata)) / 1000
-    );
+    const window = this.run.cutOffWindow(resume);
+    if (window === null) return;
     const c = resume.importCheckpoint.counters;
     this.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 2,
+      ...window,
       tipo: JOB_TYPE_IMPORT_CHUNKED,
       idConfig: configId,
       nomeConfig: '',
@@ -137,11 +120,7 @@ export class ImportService {
       totaleTask: c.inserted + c.updated + c.skipped,
       completatiOk: c.inserted + c.updated + c.skipped,
       falliti: 0,
-      listaFallimenti: [],
-      durataSec,
-      inizio: resume.esecuzioneIniziata,
-      fine,
-      eseguitoDa: resume.eseguitoDa ?? ''
+      listaFallimenti: []
     });
   }
 
@@ -163,7 +142,7 @@ export class ImportService {
       });
       return result;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = BaseError.messageOf(error);
       this.logger.logJobEnd(jobName, false, PiiRedactor.redact(reason));
       this.logger.logJobReport({
         jobType: JOB_LABEL_IMPORTAZIONE_DATI,
@@ -290,17 +269,13 @@ export class ImportService {
     params: JobHandlerParams & { configId?: string; jobId?: string; eseguitoDa?: string }
   ): Generator<ImportJobCheckpoint, ImportResult, void> {
     const resume = (params.resumeState ?? null) as ImportJobCheckpoint | null;
-    this.containerStartedAt = Date.now();
-    this.runCount = (resume?.runCount ?? 0) + 1;
-    this.priorDurationMs = resume?.totalDurationMs ?? 0;
-    this.eseguitoDa = String(params.eseguitoDa ?? resume?.eseguitoDa ?? '');
-    this.esecuzioneIniziata = new Date(this.containerStartedAt).toISOString();
+    this.run.begin(resume, params.eseguitoDa);
     const configId = String(params.configId ?? resume?.configId ?? '');
     const jobId = String(params.jobId ?? resume?.jobId ?? `imp_chunked_${configId}`);
     if (!configId) {
       throw new PipelineError('Stato di ripresa import privo di configId');
     }
-    if (resume !== null && this.runCount >= 2) {
+    if (resume !== null && this.run.runCount >= 2) {
       this.backfillSospesoTempo(jobId, configId, resume);
     }
 
@@ -312,10 +287,7 @@ export class ImportService {
           configId,
           importCheckpoint: step.value,
           jobId,
-          runCount: this.runCount,
-          totalDurationMs: this.elapsedTotalMs(),
-          eseguitoDa: this.eseguitoDa,
-          esecuzioneIniziata: this.esecuzioneIniziata
+          ...this.run.checkpoint()
         };
         step = generator.next();
       }
@@ -323,7 +295,7 @@ export class ImportService {
       const totale = result.inseriti + result.aggiornati + result.saltati + result.ghost;
       this.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_IMPORT_CHUNKED,
         idConfig: configId,
         nomeConfig: '',
@@ -331,18 +303,14 @@ export class ImportService {
         totaleTask: totale,
         completatiOk: totale,
         falliti: result.errori.length,
-        listaFallimenti: result.errori,
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: result.errori
       });
       return result;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = BaseError.messageOf(error);
       this.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_IMPORT_CHUNKED,
         idConfig: configId,
         nomeConfig: '',
@@ -350,11 +318,7 @@ export class ImportService {
         totaleTask: 0,
         completatiOk: 0,
         falliti: 0,
-        listaFallimenti: [reason],
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: [reason]
       });
       throw error;
     }

@@ -1,3 +1,4 @@
+import { buildStoricoRepos } from '../../../src/infrastructure/storico/StoricoRepos';
 import { DocumentGenerationService } from '../../../src/application/services/DocumentGenerationService';
 import { DocumentoGenericoGeneratorStrategy } from '../../../src/application/strategies/DocumentoGenericoGeneratorStrategy';
 import { DocPersonalizzatoGeneratorStrategy } from '../../../src/application/strategies/DocPersonalizzatoGeneratorStrategy';
@@ -15,9 +16,9 @@ import { FakeTemplateEngine } from '../../fakes/FakeTemplateEngine';
 import { fixtureTables } from '../../fixtures/tables';
 import { ClasseId } from '../../../src/domain/value-objects/ClasseId';
 import { TipoPiano } from '../../../src/domain/value-objects/enums';
-import { TABLE } from '../../../src/config/schema';
+import { TABLE } from '../../../src/domain/schema';
 import { ConfigurationError, PipelineError } from '../../../src/domain/errors/DomainError';
-import type { Row, IReadableTable } from '../../../src/infrastructure/db/Database';
+import type { Row, IReadableTable } from '../../../src/application/ports/IDatabase';
 import { ClasseRepository } from '../../../src/infrastructure/repositories/ClasseRepository';
 import { PianoRepository } from '../../../src/infrastructure/repositories/PianoRepository';
 import { LogDocumentoRepository } from '../../../src/infrastructure/repositories/LogDocumentoRepository';
@@ -75,7 +76,6 @@ function wire(
     strategyFactory,
     templates,
     expressionEngine: new ExpressionEngineFacade(),
-    configs: new ConfigurazioneDocumentoRepository(db),
     roleResolver: composeRisolutoreRuoli(db),
     classi: new ClasseRepository(db),
     piani: new PianoRepository(db),
@@ -262,7 +262,16 @@ describe('DocumentGenerationService — CONF_DOC.PARAMETRI.includiStorico wiring
     const strategy = new CapturingStrategy();
     const { service } = wire(tables, {
       strategy,
-      storicoDb: { anniStorici: () => [{ anno: '2025-2026', db: historicalDb, logDocs: {} }] }
+      storicoDb: {
+        anniStorici: () => [
+          {
+            anno: '2025-2026',
+            db: historicalDb,
+            repos: buildStoricoRepos(historicalDb),
+            logDocs: {}
+          }
+        ]
+      }
     });
 
     service.generateForAlunno('a1@school.it', 'CD_ALUNNO_STORICO');
@@ -321,6 +330,7 @@ describe('DocumentGenerationService.generateForPiano', () => {
         {
           anno: '2024-2025',
           db: historicalDb,
+          repos: buildStoricoRepos(historicalDb),
           logDocs: new LogDocumentoRepository(
             historicalDb,
             new LazyRef(() => new ClasseRepository(historicalDb))

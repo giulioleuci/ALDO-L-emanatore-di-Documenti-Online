@@ -1,7 +1,7 @@
 import { buildContinuita } from '../../../../../src/application/context-engine/mappers/continuitaMapper';
 import type { AnnoClasseStorico } from '../../../../../src/application/storico/StoricoClassiService';
 import { Materia } from '../../../../../src/domain/entities/Materia';
-import { COL_MATERIE } from '../../../../../src/config/schema';
+import { COL_MATERIE } from '../../../../../src/domain/schema';
 import type { IDocenteRepository } from '../../../../../src/domain/repositories/IDocenteRepository';
 import type { Docente } from '../../../../../src/domain/entities/Docente';
 

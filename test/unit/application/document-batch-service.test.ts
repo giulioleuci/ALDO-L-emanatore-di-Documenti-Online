@@ -30,7 +30,7 @@ import type {
   ILogJobRepository,
   LogJobEntryInput
 } from '../../../src/domain/repositories/ILogJobRepository';
-import type { IActiveUserFacade } from '../../../src/infrastructure/facades/ActiveUserFacade';
+import type { IActiveUserFacade } from '../../../src/application/ports/IActiveUserFacade';
 import { StatoJob } from '../../../src/domain/value-objects/enums';
 
 /** Collects every LOG_JOB row appended during a test, in order. */

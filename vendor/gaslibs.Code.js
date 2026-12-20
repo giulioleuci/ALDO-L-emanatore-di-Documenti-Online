@@ -503,7 +503,7 @@ __webpack_require__.d(CoreUtilsLib_namespaceObject_0, {
   CellValueCoercion: () => (CellValueCoercion),
   ConfigurationError: () => (ConfigurationError),
   DateRange: () => (DateRange),
-  Delegation: () => (Delegation),
+  DynamicDelegation: () => (DynamicDelegation),
   HashUtils: () => (HashUtils),
   HtmlSanitizer: () => (HtmlSanitizer),
   LazyRef: () => (LazyRef),
@@ -591,6 +591,7 @@ __webpack_require__.d(CoreUtilsLib_namespaceObject_0, {
   size: () => (size),
   snakeCase: () => (snakeCase_snakeCase),
   some: () => (some),
+  splitCsvList: () => (splitCsvList),
   startCase: () => (startCase),
   stringToArray: () => (stringToArray),
   sumBy: () => (sumBy_sumBy),
@@ -608,7 +609,7 @@ __webpack_require__.d(CoreUtilsLib_namespaceObject, {
   CellValueCoercion: () => (CellValueCoercion),
   ConfigurationError: () => (ConfigurationError),
   DateRange: () => (DateRange),
-  Delegation: () => (Delegation),
+  DynamicDelegation: () => (DynamicDelegation),
   HashUtils: () => (HashUtils),
   HtmlSanitizer: () => (HtmlSanitizer),
   LazyRef: () => (LazyRef),
@@ -696,6 +697,7 @@ __webpack_require__.d(CoreUtilsLib_namespaceObject, {
   size: () => (size),
   snakeCase: () => (snakeCase_snakeCase),
   some: () => (some),
+  splitCsvList: () => (splitCsvList),
   startCase: () => (startCase),
   stringToArray: () => (stringToArray),
   sumBy: () => (sumBy_sumBy),
@@ -2008,10 +2010,10 @@ __webpack_require__.d(ContextEngine_namespaceObject, {
 var GasDataImporter_namespaceObject_0 = {};
 __webpack_require__.r(GasDataImporter_namespaceObject_0);
 __webpack_require__.d(GasDataImporter_namespaceObject_0, {
-  ConfigurationError: () => (ConfigurationError_ConfigurationError),
   FolderStrategy: () => (FolderStrategy),
   ImportCheckpoint: () => (ImportCheckpoint),
   ImportConfiguration: () => (ImportConfiguration),
+  ImportConfigurationError: () => (ImportConfigurationError),
   ImportEngine: () => (ImportEngine),
   ImportError: () => (ImportError),
   LoadError: () => (LoadError),
@@ -2028,10 +2030,10 @@ __webpack_require__.d(GasDataImporter_namespaceObject_0, {
 var GasDataImporter_namespaceObject = {};
 __webpack_require__.r(GasDataImporter_namespaceObject);
 __webpack_require__.d(GasDataImporter_namespaceObject, {
-  ConfigurationError: () => (ConfigurationError_ConfigurationError),
   FolderStrategy: () => (FolderStrategy),
   ImportCheckpoint: () => (ImportCheckpoint),
   ImportConfiguration: () => (ImportConfiguration),
+  ImportConfigurationError: () => (ImportConfigurationError),
   ImportEngine: () => (ImportEngine),
   ImportError: () => (ImportError),
   LoadError: () => (LoadError),
@@ -2141,7 +2143,7 @@ __webpack_require__.d(RoleResolutionLib_namespaceObject_0, {
   CircularAssignmentOverrideError: () => (CircularAssignmentOverrideError),
   CircularDelegationError: () => (CircularDelegationError),
   CompositeAssignmentSource: () => (CompositeAssignmentSource),
-  Delegation: () => (Delegation_Delegation),
+  Delegation: () => (Delegation),
   DelegationChain: () => (DelegationChain),
   DelegationDepthExceededError: () => (DelegationDepthExceededError),
   DelegationSource: () => (DelegationSource),
@@ -2188,8 +2190,7 @@ __webpack_require__.d(RoleResolutionLib_namespaceObject_0, {
   isValidRoutingPolicy: () => (isValidRoutingPolicy),
   isValidScopeType: () => (isValidScopeType),
   pairsOverlap: () => (pairsOverlap),
-  slotCompatible: () => (slotCompatible),
-  splitCsvList: () => (splitCsvList)
+  slotCompatible: () => (slotCompatible)
 });
 
 
@@ -2209,7 +2210,7 @@ __webpack_require__.d(RoleResolutionLib_namespaceObject, {
   CircularAssignmentOverrideError: () => (CircularAssignmentOverrideError),
   CircularDelegationError: () => (CircularDelegationError),
   CompositeAssignmentSource: () => (CompositeAssignmentSource),
-  Delegation: () => (Delegation_Delegation),
+  Delegation: () => (Delegation),
   DelegationChain: () => (DelegationChain),
   DelegationDepthExceededError: () => (DelegationDepthExceededError),
   DelegationSource: () => (DelegationSource),
@@ -2256,8 +2257,7 @@ __webpack_require__.d(RoleResolutionLib_namespaceObject, {
   isValidRoutingPolicy: () => (isValidRoutingPolicy),
   isValidScopeType: () => (isValidScopeType),
   pairsOverlap: () => (pairsOverlap),
-  slotCompatible: () => (slotCompatible),
-  splitCsvList: () => (splitCsvList)
+  slotCompatible: () => (slotCompatible)
 });
 
 
@@ -2272,6 +2272,7 @@ __webpack_require__.d(ComposableContentLib_namespaceObject_0, {
   BlockResult: () => (BlockResult),
   ComposableContentError: () => (ComposableContentError),
   CompositionRecipe: () => (CompositionRecipe),
+  CompositionRecipeValidationError: () => (CompositionRecipeValidationError),
   CompositionResult: () => (CompositionResult),
   ContainerType: () => (ContainerType),
   ContentBlock: () => (ContentBlock),
@@ -2281,7 +2282,6 @@ __webpack_require__.d(ComposableContentLib_namespaceObject_0, {
   MarkdownRenderer: () => (MarkdownRenderer),
   OutputFormat: () => (OutputFormat),
   PlainTextRenderer: () => (PlainTextRenderer),
-  RecipeValidationError: () => (ComposableContentError_RecipeValidationError),
   RendererNotFoundError: () => (RendererNotFoundError),
   RendererRegistry: () => (RendererRegistry),
   RenderingError: () => (RenderingError),
@@ -2305,6 +2305,7 @@ __webpack_require__.d(ComposableContentLib_namespaceObject, {
   BlockResult: () => (BlockResult),
   ComposableContentError: () => (ComposableContentError),
   CompositionRecipe: () => (CompositionRecipe),
+  CompositionRecipeValidationError: () => (CompositionRecipeValidationError),
   CompositionResult: () => (CompositionResult),
   ContainerType: () => (ContainerType),
   ContentBlock: () => (ContentBlock),
@@ -2314,7 +2315,6 @@ __webpack_require__.d(ComposableContentLib_namespaceObject, {
   MarkdownRenderer: () => (MarkdownRenderer),
   OutputFormat: () => (OutputFormat),
   PlainTextRenderer: () => (PlainTextRenderer),
-  RecipeValidationError: () => (ComposableContentError_RecipeValidationError),
   RendererNotFoundError: () => (RendererNotFoundError),
   RendererRegistry: () => (RendererRegistry),
   RenderingError: () => (RenderingError),
@@ -3271,9 +3271,14 @@ class DateUtils {
 
 
 
+
   parseDateWithFormat(dateString, format) {
     if (!dateString || !format) {
       return null;
+    }
+    const dateTime = /^(\S+)\s+HH:mm(:ss)?$/i.exec(format.trim());
+    if (dateTime) {
+      return this._parseWithTime(dateString, dateTime[1], dateTime[2] !== undefined);
     }
     const formatUpper = format.toUpperCase();
     let day, month, year;
@@ -3289,6 +3294,12 @@ class DateUtils {
         return null;
       }
       [month, day, year] = parts;
+    } else if (formatUpper === 'DD-MM-YYYY') {
+      const parts = dateString.split('-');
+      if (parts.length !== 3) {
+        return null;
+      }
+      [day, month, year] = parts;
     } else if (formatUpper === 'YYYY-MM-DD') {
       const parts = dateString.split('-');
       if (parts.length !== 3) {
@@ -3301,6 +3312,23 @@ class DateUtils {
     }
     const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
     return isNaN(date.getTime()) ? null : date;
+  }
+
+
+
+
+
+  _parseWithTime(dateString, datePattern, withSeconds) {
+    const m = /^(\S+)\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(dateString.trim());
+    if (!m || m[4] !== undefined !== withSeconds) {
+      return null;
+    }
+    const date = this.parseDateWithFormat(m[1], datePattern);
+    if (!date) {
+      return null;
+    }
+    date.setHours(parseInt(m[2]), parseInt(m[3]), m[4] === undefined ? 0 : parseInt(m[4]));
+    return date;
   }
 
 
@@ -7097,6 +7125,30 @@ class StringUtils {
 
 
 
+  uncapitalize(str) {
+    if (!str) {
+      return str;
+    }
+    return str.charAt(0).toLowerCase() + str.slice(1);
+  }
+
+
+
+
+
+
+  capitalizeWords(str) {
+    if (!str) {
+      return str;
+    }
+    return str.replace(/\S+/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+  }
+
+
+
+
+
+
   toCamelCase(str) {
     if (!str) {
       return str;
@@ -8005,6 +8057,44 @@ class CellValueCoercion {
     }
     return value;
   }
+
+
+
+
+
+
+
+
+  static parseJson(raw, fallback) {
+    if (raw === null || raw === undefined) {
+      return fallback;
+    }
+    if (typeof raw !== 'string') {
+      return raw;
+    }
+    return raw.trim() === '' ? fallback : JSON.parse(raw);
+  }
+
+
+
+
+
+
+
+  static toText(raw) {
+    return raw === null || raw === undefined ? '' : String(raw);
+  }
+}
+;
+
+
+
+
+
+
+
+function splitCsvList(raw) {
+  return raw.split(',').map(s => s.trim()).filter(s => s.length > 0);
 }
 ;
 
@@ -8075,7 +8165,7 @@ class DateRange {
 
 
 
-class Delegation {
+class DynamicDelegation {
 
 
 
@@ -8207,6 +8297,15 @@ class BaseError extends Error {
     if (Error.captureStackTrace) {
       Error.captureStackTrace(this, this.constructor);
     }
+  }
+
+
+
+
+
+
+  static messageOf(error) {
+    return error instanceof Error ? error.message : String(error);
   }
 
 
@@ -9257,6 +9356,7 @@ class PiiRedactor {
 ;
 const testing = {};
 ;
+
 
 
 
@@ -15520,7 +15620,7 @@ class DocumentService extends GoogleService {
     this._batchUpdateHandler = new DocumentBatchUpdateHandler(this);
 
 
-    Delegation.delegateMethods(this, [{
+    DynamicDelegation.delegateMethods(this, [{
       manager: this._tableManager,
       methods: ['getDocumentTables', 'getTableStructure', 'getTableData', 'getTableDataByLabel', 'getTableRow', 'getTableColumn', 'insertTableRow', 'appendTableRow', 'deleteTableRow', 'updateTableCell', 'updateTableRow', 'updateTableColumn', 'copyTableRow', 'copyTableColumn', 'setCellRunStyles', 'deleteTableColumn', 'insertTableColumn', 'appendTableColumn', 'setColumnWidth', 'getColumnWidth', 'setRowBackgroundColor', 'setRowMinimumHeight', 'getRowMinimumHeight', 'clearTableRow', 'setCellBackgroundColor', 'getCellBackgroundColor', 'setCellPadding', 'getCellPadding', 'setCellVerticalAlignment', 'getCellVerticalAlignment', 'getCellDetails', 'getTableMetadata', 'setRowTextAlignment', 'setRowBold', '_createTableWithStandardAPI', 'insertTableAtMarker', 'copyTableToMarker']
     }, {
@@ -16402,7 +16502,7 @@ class SpreadsheetService extends GoogleService {
     this._hybridManager = new SpreadsheetHybridManager(this);
 
 
-    Delegation.delegateMethods(this, [{
+    DynamicDelegation.delegateMethods(this, [{
       manager: this._metadataCache,
       methods: ['getSpreadsheetMetadata', 'getSheetInfo', '_getCachedSheetMetadata', '_clearSheetMetadataCache', '_parseRangeToGridRange', '_parseA1', '_parseCell', '_columnToIndex']
     }, {
@@ -22605,7 +22705,7 @@ class _DocumentProcessor {
     this._injector = new DocumentProcessorInjector(this);
 
 
-    Delegation.delegateMethods(this, [{
+    DynamicDelegation.delegateMethods(this, [{
       manager: this._tagScanner,
       methods: ['_analyzeColumnLoops', '_analyzeRowLoops', '_analyzeListLoops', '_analyzeTextSubstitutions', '_analyzeTableInsertions', '_analyzeConditionalSections', '_parseTableParams', '_parseExpression', '_parseFilterArgs', '_parseArgValue']
     }, {
@@ -46301,6 +46401,26 @@ function* withTimeout(generator, maxDuration, startTime) {
 }
 
 
+const RUN_STAMP_KEY = '__run';
+
+function unstamp(saved) {
+  if (saved === null || typeof saved !== 'object' || !(RUN_STAMP_KEY in saved)) {
+    return {
+      state: saved,
+      stamp: null
+    };
+  }
+  const {
+    [RUN_STAMP_KEY]: stamp,
+    ...state
+  } = saved;
+  return {
+    state,
+    stamp: stamp
+  };
+}
+
+
 
 
 
@@ -46368,6 +46488,20 @@ class JobExecutor {
         }
       }
     }
+    const stamp = checkpoint => {
+      const run = parameters.run;
+      if (!run || checkpoint === null || typeof checkpoint !== 'object') {
+        return checkpoint;
+      }
+      return {
+        ...checkpoint,
+        [RUN_STAMP_KEY]: {
+          runCount: run.runCount,
+          totalDurationMs: run.priorDurationMs + (new Date().getTime() - startTime),
+          startedAt: run.startedAt
+        }
+      };
+    };
     const generator = handler(parameters);
     if (!generator || typeof generator.next !== 'function') {
       throw new Error(`The handler for job ${this._stateManager.jobName} is not a valid generator`);
@@ -46437,7 +46571,7 @@ class JobExecutor {
         this._stateManager.releaseLock(); 
         this._stateManager.batchSave({
           state: 'to_resume',
-          resumeState: progress,
+          resumeState: stamp(progress),
           progress: {
             completed: false,
             percentage: ((_progress = progress) === null || _progress === void 0 ? void 0 : _progress.percentage) || 0,
@@ -46457,7 +46591,7 @@ class JobExecutor {
         state: 'error',
 
         ...(progress ? {
-          resumeState: progress
+          resumeState: stamp(progress)
         } : {}),
         progress: {
           completed: false,
@@ -46692,14 +46826,25 @@ class JobQueue {
         stateManager.saveConfiguration(this._config);
       }
       const savedState = jobState === JobStateManager.STATE_COMPLETED ? null : stateManager.loadResumeState();
+      const {
+        state: resumeState,
+        stamp
+      } = unstamp(forceRestart ? null : savedState);
       if (savedState && !forceRestart) {
-        parameters.resumeState = savedState;
+        parameters.resumeState = resumeState;
       }
+      const startTime = new Date().getTime();
+      parameters.run = {
+        runCount: ((stamp === null || stamp === void 0 ? void 0 : stamp.runCount) ?? 0) + 1,
+        priorDurationMs: (stamp === null || stamp === void 0 ? void 0 : stamp.totalDurationMs) ?? 0,
+        startedAt: startTime,
+        previousStartedAt: (stamp === null || stamp === void 0 ? void 0 : stamp.startedAt) ?? null
+      };
       const handler = this._jobHandlers[jobType];
       if (!handler) {
         throw new Error(`No handler registered for ${jobType}`);
       }
-      const executionResult = executor.execute(handler, parameters, new Date().getTime(), this._maxExecutionDuration);
+      const executionResult = executor.execute(handler, parameters, startTime, this._maxExecutionDuration);
 
 
       if (executionResult.done) {
@@ -47551,7 +47696,7 @@ class MyJobRunnerService {
     this._logCapturer = new JobRunnerLogCapturer(this);
 
 
-    Delegation.delegateMethods(this, [{
+    DynamicDelegation.delegateMethods(this, [{
       manager: this._triggerManager,
       methods: ['_getCurrentTriggerId']
     }, {
@@ -51317,7 +51462,7 @@ class ImportError extends BaseError {
 
 
 
-class ConfigurationError_ConfigurationError extends ImportError {
+class ImportConfigurationError extends ImportError {
 
 
 
@@ -51326,7 +51471,7 @@ class ConfigurationError_ConfigurationError extends ImportError {
 
   constructor(message, code = 'CONFIGURATION_ERROR', context = {}) {
     super(message, code, context);
-    this.name = 'ConfigurationError';
+    this.name = 'ImportConfigurationError';
   }
 }
 
@@ -51396,10 +51541,10 @@ class ImportConfiguration {
   _validate(recipe) {
 
     if (!recipe || typeof recipe !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Recipe must be an object', 'INVALID_RECIPE');
+      throw new ImportConfigurationError('Recipe must be an object', 'INVALID_RECIPE');
     }
     if (!recipe.name || typeof recipe.name !== 'string') {
-      throw new ConfigurationError_ConfigurationError('Recipe must have a name (string)', 'MISSING_NAME');
+      throw new ImportConfigurationError('Recipe must have a name (string)', 'MISSING_NAME');
     }
 
 
@@ -51422,25 +51567,25 @@ class ImportConfiguration {
 
   _validateSource(source) {
     if (!source || typeof source !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Recipe must have a source configuration', 'MISSING_SOURCE');
+      throw new ImportConfigurationError('Recipe must have a source configuration', 'MISSING_SOURCE');
     }
     if (!ImportConfiguration.VALID_SOURCE_TYPES.includes(source.type)) {
-      throw new ConfigurationError_ConfigurationError(`Invalid source type: ${source.type}. Valid types: ${ImportConfiguration.VALID_SOURCE_TYPES.join(', ')}`, 'INVALID_SOURCE_TYPE', {
+      throw new ImportConfigurationError(`Invalid source type: ${source.type}. Valid types: ${ImportConfiguration.VALID_SOURCE_TYPES.join(', ')}`, 'INVALID_SOURCE_TYPE', {
         sourceType: source.type
       });
     }
     if (!source.config || typeof source.config !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Source must have a config object', 'MISSING_SOURCE_CONFIG');
+      throw new ImportConfigurationError('Source must have a config object', 'MISSING_SOURCE_CONFIG');
     }
 
 
     if (source.type === 'SheetById') {
       if (!source.config.sheetId || typeof source.config.sheetId !== 'string') {
-        throw new ConfigurationError_ConfigurationError('SheetById source requires config.sheetId (string)', 'MISSING_SHEET_ID');
+        throw new ImportConfigurationError('SheetById source requires config.sheetId (string)', 'MISSING_SHEET_ID');
       }
     } else if (source.type === 'Folder') {
       if (!source.config.folderId || typeof source.config.folderId !== 'string') {
-        throw new ConfigurationError_ConfigurationError('Folder source requires config.folderId (string)', 'MISSING_FOLDER_ID');
+        throw new ImportConfigurationError('Folder source requires config.folderId (string)', 'MISSING_FOLDER_ID');
       }
     }
   }
@@ -51453,28 +51598,28 @@ class ImportConfiguration {
 
   _validateTransform(transform) {
     if (typeof transform !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Transform configuration must be an object', 'INVALID_TRANSFORM');
+      throw new ImportConfigurationError('Transform configuration must be an object', 'INVALID_TRANSFORM');
     }
 
 
     if (transform.mapping && typeof transform.mapping !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Transform mapping must be an object', 'INVALID_MAPPING');
+      throw new ImportConfigurationError('Transform mapping must be an object', 'INVALID_MAPPING');
     }
 
 
     if (transform.calculated && typeof transform.calculated !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Transform calculated must be an object', 'INVALID_CALCULATED');
+      throw new ImportConfigurationError('Transform calculated must be an object', 'INVALID_CALCULATED');
     }
 
 
     if (transform.normalization && typeof transform.normalization !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Transform normalization must be an object', 'INVALID_NORMALIZATION');
+      throw new ImportConfigurationError('Transform normalization must be an object', 'INVALID_NORMALIZATION');
     }
 
 
     if (transform.validation) {
       if (typeof transform.validation !== 'string' && !Array.isArray(transform.validation)) {
-        throw new ConfigurationError_ConfigurationError('Transform validation must be a string or an array of strings', 'INVALID_VALIDATION');
+        throw new ImportConfigurationError('Transform validation must be a string or an array of strings', 'INVALID_VALIDATION');
       }
     }
   }
@@ -51487,13 +51632,13 @@ class ImportConfiguration {
 
   _validateLoad(load) {
     if (!load || typeof load !== 'object') {
-      throw new ConfigurationError_ConfigurationError('Recipe must have a load configuration', 'MISSING_LOAD');
+      throw new ImportConfigurationError('Recipe must have a load configuration', 'MISSING_LOAD');
     }
     if (!load.targetTable || typeof load.targetTable !== 'string') {
-      throw new ConfigurationError_ConfigurationError('Load configuration must specify targetTable (string)', 'MISSING_TARGET_TABLE');
+      throw new ImportConfigurationError('Load configuration must specify targetTable (string)', 'MISSING_TARGET_TABLE');
     }
     if (!ImportConfiguration.VALID_CONFLICT_STRATEGIES.includes(load.conflictResolution)) {
-      throw new ConfigurationError_ConfigurationError(`Invalid conflict resolution: ${load.conflictResolution}. Valid strategies: ${ImportConfiguration.VALID_CONFLICT_STRATEGIES.join(', ')}`, 'INVALID_CONFLICT_STRATEGY', {
+      throw new ImportConfigurationError(`Invalid conflict resolution: ${load.conflictResolution}. Valid strategies: ${ImportConfiguration.VALID_CONFLICT_STRATEGIES.join(', ')}`, 'INVALID_CONFLICT_STRATEGY', {
         conflictResolution: load.conflictResolution
       });
     }
@@ -51501,13 +51646,13 @@ class ImportConfiguration {
     if (key !== undefined) {
       const columns = Array.isArray(key) ? key : [key];
       if (!columns.length || columns.some(column => typeof column !== 'string' || !column.trim())) {
-        throw new ConfigurationError_ConfigurationError('Invalid conflict key', 'INVALID_CONFLICT_KEY');
+        throw new ImportConfigurationError('Invalid conflict key', 'INVALID_CONFLICT_KEY');
       }
     }
 
     if (['UPDATE_ONLY', 'UPSERT', 'OVERWRITE'].includes(load.conflictResolution)) {
       if (!load.conflictKey) {
-        throw new ConfigurationError_ConfigurationError(`Conflict resolution strategy "${load.conflictResolution}" requires a conflictKey`, 'MISSING_CONFLICT_KEY', {
+        throw new ImportConfigurationError(`Conflict resolution strategy "${load.conflictResolution}" requires a conflictKey`, 'MISSING_CONFLICT_KEY', {
           conflictResolution: load.conflictResolution
         });
       }
@@ -51516,10 +51661,10 @@ class ImportConfiguration {
 
     if (load.updateIfNewer) {
       if (typeof load.updateIfNewer !== 'object') {
-        throw new ConfigurationError_ConfigurationError('Load updateIfNewer must be an object', 'INVALID_UPDATE_IF_NEWER');
+        throw new ImportConfigurationError('Load updateIfNewer must be an object', 'INVALID_UPDATE_IF_NEWER');
       }
       if (load.updateIfNewer.enabled && !load.updateIfNewer.timestampColumn) {
-        throw new ConfigurationError_ConfigurationError('updateIfNewer requires timestampColumn when enabled', 'MISSING_TIMESTAMP_COLUMN');
+        throw new ImportConfigurationError('updateIfNewer requires timestampColumn when enabled', 'MISSING_TIMESTAMP_COLUMN');
       }
     }
   }
@@ -55516,6 +55661,7 @@ class Repository {
     this.EntityClass = EntityClass;
     this.logger = logger || new LoggerService();
     this.cache = cache;
+    this._allCache = null;
     this.exceptionService = exceptionService;
 
 
@@ -55709,6 +55855,21 @@ class Repository {
 
 
 
+
+  findAllCached() {
+    return this._allCache ?? (this._allCache = this.findAll());
+  }
+
+
+  clearAllCached() {
+    this._allCache = null;
+  }
+
+
+
+
+
+
   exists(specification) {
     return this.findOne(specification) !== null;
   }
@@ -55731,6 +55892,7 @@ class Repository {
 
 
   save(entity, options = {}) {
+    this._allCache = null;
     return this._executeWithRetry(() => {
 
       entity.validateOrThrow();
@@ -55779,6 +55941,7 @@ class Repository {
 
 
   saveMany(entities) {
+    this._allCache = null;
     return this._executeWithRetry(() => {
 
       if (!entities || entities.length === 0) {
@@ -55850,6 +56013,7 @@ class Repository {
 
 
   patch(entity, changes) {
+    this._allCache = null;
     return this._executeWithRetry(() => {
       if (!entity.id) {
         throw new DomainException('Cannot patch entity without ID - save it first');
@@ -55901,6 +56065,7 @@ class Repository {
 
 
   delete(entity) {
+    this._allCache = null;
     if (!entity.id) {
       throw new DomainException('Cannot delete entity without ID');
     }
@@ -55912,6 +56077,7 @@ class Repository {
 
 
   deleteById(id) {
+    this._allCache = null;
     this._executeWithRetry(() => {
       this._table.deleteRowById(id);
       this.database.save();
@@ -55929,6 +56095,7 @@ class Repository {
 
 
   deleteMany(entities) {
+    this._allCache = null;
     this._executeWithRetry(() => {
 
       if (!entities || entities.length === 0) {
@@ -57472,18 +57639,9 @@ const testContext = new TestContext();
 
 
 
+
+
 const ANY = '*';
-
-
-
-
-
-
-
-
-function splitCsvList(raw) {
-  return raw.split(',').map(s => s.trim()).filter(s => s.length > 0);
-}
 
 
 
@@ -59534,7 +59692,7 @@ class DelegationRules {
 
 
 
-class Delegation_Delegation {
+class Delegation {
 
 
 
@@ -59576,7 +59734,7 @@ class Delegation_Delegation {
 
 
   equals(other) {
-    if (!(other instanceof Delegation_Delegation)) {
+    if (!(other instanceof Delegation)) {
       return false;
     }
     return this.id === other.id;
@@ -59593,7 +59751,7 @@ class Delegation_Delegation {
     if (!obj || typeof obj !== 'object') {
       throw new Error('Invalid delegation object');
     }
-    return new Delegation_Delegation(obj);
+    return new Delegation(obj);
   }
 
 
@@ -59634,7 +59792,7 @@ class DelegationChain {
 
 
     for (let i = 0; i < delegations.length; i++) {
-      if (!(delegations[i] instanceof Delegation_Delegation)) {
+      if (!(delegations[i] instanceof Delegation)) {
         throw new Error(`Element at index ${i} is not a Delegation`);
       }
 
@@ -59785,7 +59943,7 @@ class DelegationChain {
 
 
   extend(delegation) {
-    if (!(delegation instanceof Delegation_Delegation)) {
+    if (!(delegation instanceof Delegation)) {
       throw new Error('Must provide a Delegation instance');
     }
 
@@ -59856,7 +60014,7 @@ class DelegationChain {
     if (!obj || typeof obj !== 'object') {
       throw new Error('Invalid chain object');
     }
-    const delegations = (obj.delegations || []).map(d => Delegation_Delegation.fromJSON(d));
+    const delegations = (obj.delegations || []).map(d => Delegation.fromJSON(d));
     return new DelegationChain(delegations);
   }
 
@@ -60038,7 +60196,7 @@ class DelegationValidator {
     const warnings = [];
 
 
-    if (!(delegation instanceof Delegation_Delegation)) {
+    if (!(delegation instanceof Delegation)) {
       errors.push('Input is not a Delegation instance');
       return {
         isValid: false,
@@ -61375,7 +61533,7 @@ class MappedDelegationSource {
     }) => matchesContextDimensions(context, scope)).map(({
       row,
       scope
-    }) => new Delegation_Delegation({
+    }) => new Delegation({
       id: mapped(row, this._mapping.id),
       principalId: mapped(row, this._mapping.principalId),
       delegateId: mapped(row, this._mapping.delegateId),
@@ -63455,7 +63613,7 @@ class RenderingError extends ComposableContentError {
 
 
 
-class ComposableContentError_RecipeValidationError extends ComposableContentError {
+class CompositionRecipeValidationError extends ComposableContentError {
 
 
 
@@ -63467,7 +63625,7 @@ class ComposableContentError_RecipeValidationError extends ComposableContentErro
       recipeId,
       validationErrors
     });
-    this.name = 'RecipeValidationError';
+    this.name = 'CompositionRecipeValidationError';
     this.recipeId = recipeId;
     this.validationErrors = validationErrors;
   }
@@ -63628,7 +63786,7 @@ class CompositionRecipe {
       });
     }
     if (errors.length > 0) {
-      throw new ComposableContentError_RecipeValidationError(`Invalid recipe: ${errors.join(', ')}`, id || 'unknown', errors);
+      throw new CompositionRecipeValidationError(`Invalid recipe: ${errors.join(', ')}`, id || 'unknown', errors);
     }
 
 

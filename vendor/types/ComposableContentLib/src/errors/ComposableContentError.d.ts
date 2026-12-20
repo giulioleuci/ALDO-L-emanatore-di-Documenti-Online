@@ -55,7 +55,7 @@ export declare class RenderingError extends ComposableContentError {
  * @class
  * @extends ComposableContentError
  */
-export declare class RecipeValidationError extends ComposableContentError {
+export declare class CompositionRecipeValidationError extends ComposableContentError {
     recipeId: string;
     validationErrors: string[];
     /**

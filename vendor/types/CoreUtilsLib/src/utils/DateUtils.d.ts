@@ -57,12 +57,18 @@ export declare class DateUtils {
      */
     parseISODate(isoString: unknown): Date | null;
     /**
-     * Parses a date string using a specific pattern (DD/MM/YYYY, MM/DD/YYYY, or YYYY-MM-DD).
+     * Parses a date string using a specific pattern (DD/MM/YYYY, MM/DD/YYYY, DD-MM-YYYY, YYYY-MM-DD),
+     * optionally followed by a time token (`<date pattern> HH:mm` or `HH:mm:ss`, e.g. 'DD-MM-YYYY HH:mm:ss').
      * @param {string} dateString Formatted date string.
      * @param {string} format Expected format pattern.
      * @returns {Date|null} Parsed Date object or null if unparseable.
      */
     parseDateWithFormat(dateString: string, format: string): Date | null;
+    /**
+     * Parses "<date> HH:mm[:ss]" with the date part in any pattern parseDateWithFormat supports.
+     * Local time, strict on shape.
+     */
+    private _parseWithTime;
     /**
      * Formats a Date object as a standard ISO 8601 string.
      * @param {Date} date Date to format.

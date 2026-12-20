@@ -1,7 +1,8 @@
 import type { EmailNotificationService } from './EmailNotificationService';
-import type { IPropertiesFacade } from '../../infrastructure/facades/PropertiesFacade';
+import { JobRunTracker } from './JobRunTracker';
+import type { IPropertiesFacade } from '../ports/IPropertiesFacade';
 import type { ILogJobRepository } from '../../domain/repositories/ILogJobRepository';
-import type { IActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
+import type { IActiveUserFacade } from '../ports/IActiveUserFacade';
 import { StatoJob } from '../../domain/value-objects/enums';
 import { emailTargetId } from '../email/saluto';
 import { dettagliSaltati, totaleSaltati, type Saltati } from './saltati';
@@ -116,25 +117,12 @@ export class EmailBatchService {
     private readonly activeUser?: IActiveUserFacade
   ) {}
 
-  /** Container-execution start time for the run currently in progress (see `batchSendHandler` doc). */
-  private containerStartedAt = Date.now();
-  /** Number of container executions (including this one) this job launch has run across. */
-  private runCount = 1;
-  /** Cumulative real (busy) execution time in ms from every prior run of this job launch. */
-  private priorDurationMs = 0;
-  /** LOG_JOB.ESEGUITO_DA for the run currently in progress — set once at generator entry. */
-  private eseguitoDa = '';
-  /** LOG_JOB.INIZIO for the run currently in progress (ISO) — set once at generator entry. */
-  private esecuzioneIniziata = '';
+  private readonly run = new JobRunTracker();
+
   /** LOG_JOB.NOME_CONFIG for the run currently in progress (CONF_MAIL.OGGETTO) — set once at generator entry. */
   private nomeConfig = '';
   /** Cumulative skipped targets per reason — seeded from the checkpoint at generator entry. */
   private saltati: Saltati = {};
-
-  /** Prior runs' busy time plus elapsed time in the run currently in progress. */
-  private elapsedTotalMs(): number {
-    return this.priorDurationMs + (Date.now() - this.containerStartedAt);
-  }
 
   /** ScriptProperties key under which quota-suspend resume state is persisted, scoped per CONF_MAIL pattern. */
   private static resumeKey(patternId: string): string {
@@ -203,8 +191,8 @@ export class EmailBatchService {
   private logJobSummary(total: number, failedTargets: string[]): void {
     this.logger?.logJobReport({
       jobType: JOB_LABEL_INVIO_EMAIL,
-      runCount: this.runCount,
-      totalDurationMs: this.elapsedTotalMs(),
+      runCount: this.run.runCount,
+      totalDurationMs: this.run.elapsedTotalMs(),
       totale: total,
       falliti: failedTargets.length,
       dettagliFalliti: failedTargets,
@@ -220,15 +208,11 @@ export class EmailBatchService {
     totale: number,
     resume: EmailBatchResumeState
   ): void {
-    if (resume.viaQuotaSuspend === true || resume.esecuzioneIniziata === undefined) return;
-    const fine = new Date().toISOString();
-    const durataSec = Math.max(
-      0,
-      (Date.parse(fine) - Date.parse(resume.esecuzioneIniziata)) / 1000
-    );
+    const window = this.run.cutOffWindow(resume);
+    if (resume.viaQuotaSuspend === true || window === null) return;
     this.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 2,
+      ...window,
       tipo: JOB_TYPE_INVIO_EMAIL,
       idConfig: patternId,
       nomeConfig: this.nomeConfig,
@@ -239,11 +223,7 @@ export class EmailBatchService {
         resume.processed.length - resume.failedTargets.length - totaleSaltati(resume.saltati)
       ),
       falliti: resume.failedTargets.length,
-      listaFallimenti: resume.failedTargets,
-      durataSec,
-      inizio: resume.esecuzioneIniziata,
-      fine,
-      eseguitoDa: resume.eseguitoDa ?? ''
+      listaFallimenti: resume.failedTargets
     });
   }
 
@@ -283,10 +263,7 @@ export class EmailBatchService {
       sent,
       errors: errors.slice(),
       failedTargets: failedTargets.slice(),
-      runCount: this.runCount,
-      totalDurationMs: this.elapsedTotalMs(),
-      eseguitoDa: this.eseguitoDa,
-      esecuzioneIniziata: this.esecuzioneIniziata,
+      ...this.run.checkpoint(),
       viaQuotaSuspend: true,
       saltati: { ...this.saltati }
     };
@@ -296,7 +273,7 @@ export class EmailBatchService {
     this.logJobSummary(total, failedTargets);
     this.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 1,
+      ...this.run.window(),
       tipo: JOB_TYPE_INVIO_EMAIL,
       idConfig: patternId,
       nomeConfig: this.nomeConfig,
@@ -307,11 +284,7 @@ export class EmailBatchService {
         processed.length - failedTargets.length - totaleSaltati(this.saltati)
       ),
       falliti: failedTargets.length,
-      listaFallimenti: failedTargets,
-      durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-      inizio: this.esecuzioneIniziata,
-      fine: new Date().toISOString(),
-      eseguitoDa: this.eseguitoDa
+      listaFallimenti: failedTargets
     });
     return { percentage: total === 0 ? 0 : (nextIndex / total) * 100, ...resumeStateWithFlag };
   }
@@ -327,11 +300,7 @@ export class EmailBatchService {
     }
   ): Generator<EmailBatchCheckpoint, EmailBatchResult, void> {
     const resume = (params.resumeState ?? null) as EmailBatchResumeState | null;
-    this.containerStartedAt = Date.now();
-    this.runCount = (resume?.runCount ?? 0) + 1;
-    this.priorDurationMs = resume?.totalDurationMs ?? 0;
-    this.eseguitoDa = String(params.eseguitoDa ?? resume?.eseguitoDa ?? '');
-    this.esecuzioneIniziata = new Date(this.containerStartedAt).toISOString();
+    this.run.begin(resume, params.eseguitoDa);
     this.saltati = { ...(resume?.saltati ?? {}) };
     const patternId = String(params.patternId ?? resume?.patternId ?? '');
     const jobId = String(params.jobId ?? resume?.jobId ?? patternId);
@@ -371,7 +340,7 @@ export class EmailBatchService {
       let i = 0;
       this.logger?.logBatchStart(targets.length);
 
-      if (resume !== null && this.runCount >= 2) {
+      if (resume !== null && this.run.runCount >= 2) {
         this.backfillSospesoTempo(patternId, jobId, totale, resume);
       }
 
@@ -437,10 +406,7 @@ export class EmailBatchService {
           sent,
           errors: errors.slice(),
           failedTargets: failedTargets.slice(),
-          runCount: this.runCount,
-          totalDurationMs: this.elapsedTotalMs(),
-          eseguitoDa: this.eseguitoDa,
-          esecuzioneIniziata: this.esecuzioneIniziata,
+          ...this.run.checkpoint(),
           saltati: { ...this.saltati }
         };
       }
@@ -451,7 +417,7 @@ export class EmailBatchService {
       this.logJobSummary(totale, failedTargets);
       this.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_INVIO_EMAIL,
         idConfig: patternId,
         nomeConfig: this.nomeConfig,
@@ -462,18 +428,14 @@ export class EmailBatchService {
           processed.length - failedTargets.length - totaleSaltati(this.saltati)
         ),
         falliti: failedTargets.length,
-        listaFallimenti: failedTargets,
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: failedTargets
       });
       return { success, totale, processed, sent, errors, failedTargets };
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = BaseError.messageOf(error);
       this.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_INVIO_EMAIL,
         idConfig: patternId,
         nomeConfig: this.nomeConfig,
@@ -481,11 +443,7 @@ export class EmailBatchService {
         totaleTask: 0,
         completatiOk: 0,
         falliti: 0,
-        listaFallimenti: [reason],
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: [reason]
       });
       throw error;
     }

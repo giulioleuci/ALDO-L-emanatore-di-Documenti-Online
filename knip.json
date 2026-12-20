@@ -1,0 +1,29 @@
+{
+  "entry": [
+    "src/entrypoints/*.ts",
+    "src/onlinetests/OnlineTestsEntry.ts",
+    "src/onlinetests/entrypoints/*.ts",
+    "test/**/*.test.ts",
+    "test/types/*.contract.ts"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "test/**/*.ts"
+  ],
+  "ignoreDependencies": [
+    "zod",
+    "es-toolkit",
+    "fuse.js",
+    "babel-plugin-istanbul",
+    "istanbul-lib-coverage",
+    "istanbul-lib-report",
+    "istanbul-reports",
+    "dependency-cruiser",
+    "jscpd",
+    "eslint-plugin-sonarjs"
+  ],
+  "rules": {
+    "types": "off",
+    "nsTypes": "off"
+  }
+}

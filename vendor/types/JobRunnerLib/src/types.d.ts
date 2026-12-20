@@ -104,10 +104,26 @@ export interface JobDefinition {
     iterationLevels?: IterationLevel[];
     finalAction?: (...args: never[]) => unknown;
 }
+/**
+ * Run accounting JobRunnerLib maintains across timeout/resume cycles. Injected into
+ * `parameters.run`; persisted inside the saved checkpoint (reserved key `__run`, stripped
+ * again before the handler sees `resumeState`) whenever a checkpoint is saved.
+ */
+export interface JobRunAccounting {
+    /** 1-based number of this execution of the job launch. */
+    runCount: number;
+    /** Busy time (ms) accumulated by every prior execution of this launch. */
+    priorDurationMs: number;
+    /** Unix ms at which this execution started. */
+    startedAt: number;
+    /** Unix ms at which the previous execution started, or null on the first run. */
+    previousStartedAt: number | null;
+}
 export interface JobParameters extends Record<string, unknown> {
     jobDefinition?: Partial<JobDefinition> | null;
     services?: JobServices;
     resumeState?: unknown;
+    run?: JobRunAccounting;
 }
 export type JobHandler<Output = unknown> = (parameters: JobParameters) => Iterator<JobProgress | null | undefined, Output, unknown>;
 export type JobExecutionResult<T> = {

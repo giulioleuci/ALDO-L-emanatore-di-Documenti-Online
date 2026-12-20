@@ -1,11 +1,11 @@
-import type { IDatabase } from '../../infrastructure/db/Database';
+import type { IDatabase } from '../ports/IDatabase';
 import type { IMasterSheetRepository } from '../../domain/repositories/IMasterSheetRepository';
-import type { ISpreadsheetReportFacade } from '../../infrastructure/facades/SpreadsheetReportFacade';
+import type { ISpreadsheetReportFacade } from '../ports/ISpreadsheetReportFacade';
 import {
   VALIDATION_TABLES,
   regoleValidazione,
   messaggioErrore
-} from '../../config/validationRules';
+} from '../../domain/validationRules';
 
 /** One row of the report sheet (design doc Feature 2 §Output Format). */
 export interface ValidationRow {

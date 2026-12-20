@@ -1,6 +1,6 @@
 import { CsvScope } from '../value-objects/CsvScope';
 import type { ClasseId } from '../value-objects/ClasseId';
-import { COL_VARIAZIONI } from '../../config/schema';
+import { COL_VARIAZIONI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 const utils = new UtilsService();

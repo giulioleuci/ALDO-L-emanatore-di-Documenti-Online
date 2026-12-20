@@ -1,6 +1,6 @@
 import type { ConfigurazioneImport } from '../../domain/entities/ConfigurazioneImport';
 import { ConfigurationError } from '../../domain/errors/DomainError';
-import { COL_CARENZE } from '../../config/schema';
+import { COL_CARENZE } from '../../domain/schema';
 import { ReligioneScelta } from '../../domain/value-objects/enums';
 
 /** ALDO's CONF_IMP.CONFIG vocabulary (01 §CONF_IMP, 12 §3). */

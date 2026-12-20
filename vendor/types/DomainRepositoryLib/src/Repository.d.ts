@@ -12,6 +12,7 @@ export declare class Repository<E extends Entity = Entity> {
     EntityClass: EntityFactory<E>;
     logger: DomainLogger;
     cache: RepositoryCache | null;
+    _allCache: E[] | null;
     exceptionService: RepositoryRetry | null;
     _dryRun: boolean;
     entityMapper: MapperProtocol;
@@ -92,6 +93,15 @@ export declare class Repository<E extends Entity = Entity> {
      * @returns {Array<Object>} Collection of all entities in the repository.
      */
     findAll(): E[];
+    /**
+     * `findAll()` memoized per repository instance, for small stable lookup tables.
+     * Dropped by any write through this repository, or by `clearAllCached()`; writes
+     * made by other instances or directly on the sheet are not seen until then.
+     * @returns {Array<Object>} The cached entity list (do not mutate it).
+     */
+    findAllCached(): E[];
+    /** Drops the `findAllCached()` memo. */
+    clearAllCached(): void;
     /**
      * Verifies if at least one entity satisfies the specified criteria.
      * @param {Object} specification Criteria to test.

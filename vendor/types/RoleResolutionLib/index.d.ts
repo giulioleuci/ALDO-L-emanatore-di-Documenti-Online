@@ -125,7 +125,7 @@
  * @see Delegation For delegation model
  * @see RoutingPolicy For routing options
  */
-export { splitCsvList, groupMateriaEntriesBySlot, slotCompatible, pairsOverlap } from './src/utils/MateriaSlotParsing.js';
+export { groupMateriaEntriesBySlot, slotCompatible, pairsOverlap } from './src/utils/MateriaSlotParsing.js';
 export { ScopeType, isValidScopeType, getScopeTypes } from './src/core/ScopeType.js';
 export { ActorType, isValidActorType, getActorTypes } from './src/core/ActorType.js';
 export { ResolutionStrategy, isValidResolutionStrategy, getResolutionStrategies } from './src/core/ResolutionStrategy.js';

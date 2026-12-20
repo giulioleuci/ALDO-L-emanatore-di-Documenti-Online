@@ -1,12 +1,13 @@
+import { aggregatoreFor } from '../../fakes/aggregatoreFor';
 import { AggregatoreDati } from '../../../src/application/services/AggregatoreDati';
 import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../test/fixtures/tables';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import { LogCartellaRepository } from '../../../src/infrastructure/repositories/LogCartellaRepository';
 import type { LogDocumento } from '../../../src/domain/entities/LogDocumento';
 
 function aggregatore(tables: Record<string, Row[]> = fixtureTables()): AggregatoreDati {
-  return new AggregatoreDati(new FakeDatabase(tables));
+  return aggregatoreFor(new FakeDatabase(tables));
 }
 
 const logger = new LoggerService();
@@ -383,7 +384,7 @@ test('perMetodo routes DATI_SORGENTE.metodo; unknown method warns and returns nu
 
 test('the full-table load is memoized: later inserts are not observed (N+1 prevention)', () => {
   const db = new FakeDatabase(fixtureTables());
-  const agg = new AggregatoreDati(db);
+  const agg = aggregatoreFor(db);
   const before = agg.getCarenzePerAlunno('a1@school.it').length;
   // Insert a new CARENZE row AFTER the first query populated the cache.
   db.table('CARENZE').insert({
@@ -496,7 +497,7 @@ test('perMetodo routes documentiPerUtente with its scope and parsed filters', ()
 test('allCartelle() memoizes LOG_FOLD: cartellePerClasse called twice reads the table only once (N+1 prevention)', () => {
   const db = new FakeDatabase(fixtureTables());
   const findAllSpy = jest.spyOn(LogCartellaRepository.prototype, 'findAll');
-  const agg = new AggregatoreDati(db);
+  const agg = aggregatoreFor(db);
   agg.getCartellePerClasse('5A');
   agg.getCartellePerClasse('3B');
   expect(findAllSpy).toHaveBeenCalledTimes(1);

@@ -4,7 +4,7 @@ import type { IPianoRepository } from '../../domain/repositories/IPianoRepositor
 import { Email } from '../../domain/value-objects/Email';
 import { EntityNotFoundError } from '../../domain/errors/DomainError';
 import type { TipoPiano } from '../../domain/value-objects/enums';
-import { TABLE, COL_PIANI } from '../../config/schema';
+import { TABLE, COL_PIANI } from '../../domain/schema';
 
 /**
  * PIANI repository on the DomainRepositoryLib Repository base. Composite PK

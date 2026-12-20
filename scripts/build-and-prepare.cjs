@@ -73,7 +73,12 @@ async function main() {
   const appsscriptSrc = path.join(rootDir, 'appsscript.json');
   const appsscriptDest = path.join(distDir, 'appsscript.json');
 
-  const vendorBundle = path.join(rootDir, 'vendor', 'gaslibs.Code.js');
+  // Production ships the bundle without GasOnlineTestFramework; online/testing keep the full one.
+  const vendorBundle = path.join(
+    rootDir,
+    'vendor',
+    mode === 'production' ? 'gaslibs.production.Code.js' : 'gaslibs.Code.js'
+  );
   const aldoCoreBundle = path.join(distDir, 'aldo-core.js');
   const entryPointsBundle = path.join(distDir, 'EntryPoints.js');
   const productionEntryPoints = [

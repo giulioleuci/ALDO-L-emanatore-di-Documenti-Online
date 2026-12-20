@@ -5,7 +5,7 @@ import {
   CONF_DOC_DOCENTE_CLASSE_MATERIA,
   e2eDocenteEmail
 } from '../../../src/onlinetests/data/SharedTestDatabaseBuilder';
-import { COL_LOG_DOCS } from '../../../src/config/schema';
+import { COL_LOG_DOCS } from '../../../src/domain/schema';
 
 /**
  * Builds a fake container whose `classi.getTeachingSlots` varies by class id, so a test

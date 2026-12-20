@@ -7,10 +7,10 @@ import {
 import { SheetDbAdapter } from '../../../src/infrastructure/db/SheetDbAdapter';
 import { ServiceContainer } from '../../../src/config/ServiceContainer';
 import { buildMaterieRows } from '../../../src/onlinetests/data/SharedTestDatabaseBuilder';
-import { COL_CONF_MAIL, COL_MATERIE, TABLE } from '../../../src/config/schema';
+import { COL_CONF_MAIL, COL_MATERIE, TABLE } from '../../../src/domain/schema';
 import type { SharedTestDatabase } from '../../../src/onlinetests/data/SharedTestDatabaseBuilder';
 import { CONF_MAIL_STATIC_ALLEGATO } from '../../../src/onlinetests/data/SharedTestDatabaseBuilder';
-import type { IPropertiesFacade } from '../../../src/infrastructure/facades/PropertiesFacade';
+import type { IPropertiesFacade } from '../../../src/application/ports/IPropertiesFacade';
 
 const logger = new LoggerService();
 

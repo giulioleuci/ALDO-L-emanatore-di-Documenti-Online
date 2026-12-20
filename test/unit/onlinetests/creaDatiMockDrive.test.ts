@@ -11,7 +11,7 @@ import type {
   ISampleSpreadsheetFactory
 } from '../../../src/onlinetests/SampleDatabaseBuilder';
 import { FakeDriveFacade } from '../../fakes/FakeDriveFacade';
-import type { IPropertiesFacade } from '../../../src/infrastructure/facades/PropertiesFacade';
+import type { IPropertiesFacade } from '../../../src/application/ports/IPropertiesFacade';
 
 class ReusableDriveFacade extends FakeDriveFacade {
   override createFolder(path: string): string {

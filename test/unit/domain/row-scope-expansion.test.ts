@@ -1,11 +1,5 @@
-import {
-  ANY,
-  splitCsvList,
-  groupMateriaEntriesBySlot,
-  slotCompatible,
-  pairsOverlap
-} from '../../../src/infrastructure/role-resolution/RowScopeExpansion';
-import type { ConcretePair } from '../../../src/infrastructure/role-resolution/RowScopeExpansion';
+import { ANY } from '../../../src/domain/RowScopeExpansion';
+import type { ConcretePair } from '../../../src/domain/RowScopeExpansion';
 
 /**
  * Direct coverage for the four thin ambient-global wrappers in

@@ -42,7 +42,7 @@ import {
   COL_MATERIE,
   COL_SUPPLENZE,
   TABLE
-} from '../../../src/config/schema';
+} from '../../../src/domain/schema';
 import { RecordingSpreadsheet } from './recordingSpreadsheet';
 import { recordingArtifacts, TEMPLATE_IDS } from './testArtifactFactory';
 

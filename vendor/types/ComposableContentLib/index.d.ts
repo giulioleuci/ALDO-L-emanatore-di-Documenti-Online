@@ -93,6 +93,6 @@ export { BlockRegistry } from './src/registry/BlockRegistry.js';
 export { RendererRegistry } from './src/registry/RendererRegistry.js';
 export { BlockDataContext } from './src/data/BlockDataContext.js';
 export { BlockRenderer, HtmlRenderer, MarkdownRenderer, PlainTextRenderer } from './src/internal/BlockRenderer.js';
-export { ComposableContentError, BlockNotFoundError, RenderingError, RecipeValidationError, RendererNotFoundError } from './src/errors/ComposableContentError.js';
+export { ComposableContentError, BlockNotFoundError, RenderingError, CompositionRecipeValidationError, RendererNotFoundError } from './src/errors/ComposableContentError.js';
 export * as testing from './src/testing/mocks.js';
 export type { DefinitionInput, RenderOptions, Template, RendererOptions, RendererLike, SimpleBlockConfig, BlockResultInput, CompositionResultInput, BlockInstance, NormalizedBlockInstance, RecipeInput, BlockFactory, BlockRegistration, VisibilityContext, VisibilityEngine, ComposerOptions, ComposeOptions } from './src/types.js';

@@ -4,7 +4,7 @@ import type { ClasseFocusVM, DocenteCdcVM } from '../../../../src/application/co
 import { GestioneSupplenti } from '../../../../src/domain/value-objects/enums';
 import { FakeDatabase } from '../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../fixtures/tables';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 
 // SUPPLENZE fixtures: rossi replaced by bianchi on '5A,4B' (MATERIE '*') for Nov
 // 2025. 5A/MATE is no longer usable as the test target here: since Task 9 wired

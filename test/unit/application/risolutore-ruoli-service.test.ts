@@ -12,7 +12,7 @@ import { fixtureTables } from '../../../test/fixtures/tables';
 import { ClasseRepository } from '../../../src/infrastructure/repositories/ClasseRepository';
 import { DocenteRepository } from '../../../src/infrastructure/repositories/DocenteRepository';
 import { Docente } from '../../../src/domain/entities/Docente';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import { AldoTeachingAssignmentResolver } from '../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import { buildPersonaVm } from '../../../src/application/context-engine/mappers/personVmMapper';
 import type { DipartimentoFocusVM } from '../../../src/application/context-engine/Cdu';

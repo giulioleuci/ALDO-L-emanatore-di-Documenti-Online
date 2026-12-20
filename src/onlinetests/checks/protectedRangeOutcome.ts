@@ -1,5 +1,5 @@
 import { skippedOutcome, type OnlineTestSkippedOutcome } from '../report/OnlineTestReport';
-import { SYNTHETIC_DOMAIN } from '../../config/syntheticPrincipals';
+import { SYNTHETIC_DOMAIN } from '../../domain/syntheticPrincipals';
 
 /**
  * Classifies the sole non-applicable protected-range outcome: Google Sheets

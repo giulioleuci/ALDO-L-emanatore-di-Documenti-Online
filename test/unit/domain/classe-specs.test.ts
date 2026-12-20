@@ -1,6 +1,6 @@
 import { ClassiAttiveSpec } from '../../../src/domain/specifications/ClasseSpecs';
 import { Classe } from '../../../src/domain/entities/Classe';
-import { COL_CLASSI } from '../../../src/config/schema';
+import { COL_CLASSI } from '../../../src/domain/schema';
 
 function classe(): Classe {
   return new Classe({ ID: '5A', ANNO: 5, INDIRIZZO: 'SCIENTIFICO' });

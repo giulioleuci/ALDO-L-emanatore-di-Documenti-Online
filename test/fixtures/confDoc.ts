@@ -1,5 +1,5 @@
 import { ConfigurazioneDocumento } from '../../src/domain/entities/ConfigurazioneDocumento';
-import { COL_CONF_DOC } from '../../src/config/schema';
+import { COL_CONF_DOC } from '../../src/domain/schema';
 
 /** Minimal valid CONF_DOC row (CLASSE/GDOC), overridden per test. */
 export function confDocFixture(overrides: Record<string, unknown>): ConfigurazioneDocumento {

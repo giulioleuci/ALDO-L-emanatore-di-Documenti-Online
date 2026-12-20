@@ -53,7 +53,7 @@ import {
   COL_PIANI,
   COL_CONF_IMP,
   COL_MATERIE
-} from '../../../src/config/schema';
+} from '../../../src/domain/schema';
 
 function factory(): {
   spreadsheets: ISampleSpreadsheetFactory;

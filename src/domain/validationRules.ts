@@ -13,7 +13,7 @@ import {
   COL_MOV_ALUNNI,
   COL_ASL,
   COL_SUPPLENZE,
-  COL_VARIAZIONI_CATTEDRA,
+  COL_VARIAZIONI,
   COL_CONF_DOC,
   COL_CONF_MAIL,
   COL_CONF_IMP,
@@ -36,20 +36,14 @@ import {
   TipoProgetto,
   TipoMovimento,
   ASSI_AZIONE
-} from '../domain/value-objects/enums';
+} from './value-objects/enums';
 
 /** Tables the validator reads (every table except MASTER, which lives in another spreadsheet). */
 export const VALIDATION_TABLES: string[] = Object.values(TABLE).filter((t) => t !== TABLE.MASTER);
 
 /** Scalar cell value -> trimmed string; non-scalars (objects/arrays) never stringify meaningfully. */
-function scalarString(value: unknown): string {
-  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-    ? String(value)
-    : '';
-}
-
 function cell(row: Record<string, unknown>, column: string): string {
-  return scalarString(row[column]).trim();
+  return CellValueCoercion.toText(row[column]).trim();
 }
 
 /** `INF.itp` -> `INF`; dotted MATERIE ids (`LAB.GRUPPO_A`) are ids, not suffixes. */
@@ -143,21 +137,21 @@ export function regoleValidazione(): DatasetValidationRule[] {
     fk(
       'FK_VARIAZIONI_TITOLARE',
       TABLE.VARIAZIONI_CATTEDRA,
-      COL_VARIAZIONI_CATTEDRA.TITOLARE,
+      COL_VARIAZIONI.TITOLARE,
       TABLE.DOCENTI,
       COL_DOCENTI.EMAIL
     ),
     fk(
       'FK_VARIAZIONI_NUOVO_TITOLARE',
       TABLE.VARIAZIONI_CATTEDRA,
-      COL_VARIAZIONI_CATTEDRA.NUOVO_TITOLARE,
+      COL_VARIAZIONI.NUOVO_TITOLARE,
       TABLE.DOCENTI,
       COL_DOCENTI.EMAIL
     ),
     fk(
       'FK_VARIAZIONI_CLASSI',
       TABLE.VARIAZIONI_CATTEDRA,
-      COL_VARIAZIONI_CATTEDRA.CLASSI,
+      COL_VARIAZIONI.CLASSI,
       TABLE.CLASSI,
       COL_CLASSI.ID,
       { csv: true, allowWildcard: true }
@@ -165,7 +159,7 @@ export function regoleValidazione(): DatasetValidationRule[] {
     fk(
       'FK_VARIAZIONI_MATERIE',
       TABLE.VARIAZIONI_CATTEDRA,
-      COL_VARIAZIONI_CATTEDRA.MATERIE,
+      COL_VARIAZIONI.MATERIE,
       TABLE.MATERIE,
       COL_MATERIE.ID,
       { csv: true, allowWildcard: true }
@@ -210,7 +204,7 @@ export function regoleValidazione(): DatasetValidationRule[] {
         const statiche = new Set<string>(Object.values(COL_CLASSI));
         for (const [column, value] of Object.entries(row)) {
           if (statiche.has(column)) continue; // COORD/IRC/ALT already have their own FK rules
-          for (const email of splitCsvList(scalarString(value))) {
+          for (const email of splitCsvList(CellValueCoercion.toText(value))) {
             if (!docenti.has(email)) return { column, value: email };
           }
         }
@@ -373,7 +367,7 @@ export function regoleValidazione(): DatasetValidationRule[] {
         const itpEmails = new Set<string>();
         for (const [column, value] of Object.entries(row)) {
           if (!column.endsWith('.itp')) continue;
-          const raw = scalarString(value);
+          const raw = CellValueCoercion.toText(value);
           for (const email of splitCsvList(raw)) {
             itpEmails.add(`${column}|${email}`);
           }
@@ -438,10 +432,7 @@ export function regoleValidazione(): DatasetValidationRule[] {
         for (const materia of ctx.datasets[TABLE.MATERIE] ?? []) {
           const anniRaw = materia[indirizzo];
           if (anniRaw === undefined) continue; // address has no curriculum column yet
-          const anni = scalarString(anniRaw)
-            .split(',')
-            .map((s) => s.trim())
-            .filter((s) => s !== '');
+          const anni = splitCsvList(CellValueCoercion.toText(anniRaw));
           if (!anni.includes(anno)) continue;
           const materiaId = cell(materia, COL_MATERIE.ID);
           if (colonne.has(baseMateria(materiaId))) continue;

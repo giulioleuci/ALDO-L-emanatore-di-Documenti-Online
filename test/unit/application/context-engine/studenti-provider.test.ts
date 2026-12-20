@@ -1,3 +1,4 @@
+import { buildStoricoRepos } from '../../../../src/infrastructure/storico/StoricoRepos';
 import { ContextBuilder } from '../../../../src/application/context-engine/ContextBuilder';
 import { ClasseProvider } from '../../../../src/application/context-engine/providers/ClasseProvider';
 import { StudentiProvider } from '../../../../src/application/context-engine/providers/StudentiProvider';
@@ -13,7 +14,7 @@ import { OreASLRepository } from '../../../../src/infrastructure/repositories/Or
 import type { StoricoDatabaseProvider } from '../../../../src/application/storico/StoricoDatabaseProvider';
 import { FakeDatabase } from '../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../fixtures/tables';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 
 function noHistory(): StoricoDatabaseProvider {
   return { anniStorici: () => [] };
@@ -246,7 +247,16 @@ test('StudentiProvider: presenza.annoPrecedente.isPresente is computed per roste
   const priorDb = new FakeDatabase(fixtureTables());
   const storicoDb: StoricoDatabaseProvider = {
     anniStorici: (profondita: number) =>
-      profondita > 0 ? [{ anno: '2025-2026', db: priorDb, logDocs: {} as never }] : []
+      profondita > 0
+        ? [
+            {
+              anno: '2025-2026',
+              db: priorDb,
+              repos: buildStoricoRepos(priorDb),
+              logDocs: {} as never
+            }
+          ]
+        : []
   };
   const tables = fixtureTables();
   const cdu = build('5A', tables, { includiStorico: true }, storicoDb);
@@ -258,7 +268,16 @@ test("StudentiProvider: pianiAnnoPrecedente lists the student's plans from the p
   const priorDb = new FakeDatabase(fixtureTables());
   const storicoDb: StoricoDatabaseProvider = {
     anniStorici: (profondita: number) =>
-      profondita > 0 ? [{ anno: '2025-2026', db: priorDb, logDocs: {} as never }] : []
+      profondita > 0
+        ? [
+            {
+              anno: '2025-2026',
+              db: priorDb,
+              repos: buildStoricoRepos(priorDb),
+              logDocs: {} as never
+            }
+          ]
+        : []
   };
   const tables = fixtureTables();
   const cdu = build('5A', tables, { includiStorico: true }, storicoDb);

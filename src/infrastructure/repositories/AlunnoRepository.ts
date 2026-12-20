@@ -10,7 +10,7 @@ import type { Piano } from '../../domain/entities/Piano';
 import type { MovimentoAlunno } from '../../domain/entities/MovimentoAlunno';
 import type { ClasseId } from '../../domain/value-objects/ClasseId';
 import type { AnnoScolastico } from '../../domain/value-objects/AnnoScolastico';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * ALUNNI repository on the DomainRepositoryLib Repository base — the Alunno

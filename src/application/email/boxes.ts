@@ -1,4 +1,4 @@
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
 import type { ConfigurazioneEmail } from '../../domain/entities/ConfigurazioneEmail';
 import type { DocumentoStoricoConTipo } from '../storico/StoricoDocumentiService';
@@ -258,7 +258,7 @@ function renderPianiPersBox(
     storico = storicoRef?.get() ?? [];
   } catch (err) {
     // A missing/unavailable prior-year database must not suppress current plans.
-    const message = err instanceof Error ? err.message : String(err);
+    const message = BaseError.messageOf(err);
     logger.warn(`Piani personalizzati: storico non disponibile (${message})`);
     storico = [];
   }
@@ -540,10 +540,6 @@ function aggregaDati(
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function uniqueById<T extends { id?: string | null | undefined }>(items: T[]): T[] {
   const distinct = folderProjector.project(
     items.flatMap((item, index) =>
@@ -611,7 +607,7 @@ function resolveSourceItems(
 ): DocumentoItem[] | undefined | null {
   const source = cfg['DATI_SORGENTE'];
   if (source === undefined) return undefined;
-  if (!isRecord(source)) {
+  if (!TypeGuards.isPlainObject(source)) {
     logger.warn(`CONF_MAIL ${confMailId}: DATI_SORGENTE non risolvibile — box saltato`);
     return null;
   }

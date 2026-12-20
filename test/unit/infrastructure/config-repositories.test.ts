@@ -1,7 +1,7 @@
 import { ConfigurazioneImportRepository } from '../../../src/infrastructure/repositories/ConfigurazioneImportRepository';
 import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../test/fixtures/tables';
-import { COL_CONF_MAIL } from '../../../src/config/schema';
+import { COL_CONF_MAIL } from '../../../src/domain/schema';
 
 function db() {
   return new FakeDatabase(fixtureTables());

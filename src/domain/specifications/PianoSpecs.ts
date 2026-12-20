@@ -1,6 +1,6 @@
 import type { Piano } from '../entities/Piano';
 import type { Email } from '../value-objects/Email';
-import { COL_PIANI } from '../../config/schema';
+import { COL_PIANI } from '../schema';
 
 /** PIANI of a student (ref 07 §8). */
 export class PianiPerAlunnoSpec extends EqualityFieldSpec<Piano> {

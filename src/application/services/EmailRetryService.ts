@@ -1,11 +1,12 @@
 import type { ILogEmailRepository } from '../../domain/repositories/ILogEmailRepository';
+import { JobRunTracker } from './JobRunTracker';
 import type { IMasterSheetRepository } from '../../domain/repositories/IMasterSheetRepository';
-import type { IGmailFacade } from '../../infrastructure/facades/GmailServiceFacade';
+import type { IGmailFacade } from '../ports/IGmailFacade';
 import type { LogEmail } from '../../domain/entities/LogEmail';
 import type { EmailNotificationService } from './EmailNotificationService';
 import { JOB_LABEL_INVIO_EMAIL } from './EmailBatchService';
 import type { ILogJobRepository } from '../../domain/repositories/ILogJobRepository';
-import type { IActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
+import type { IActiveUserFacade } from '../ports/IActiveUserFacade';
 import { StatoEmail, StatoJob } from '../../domain/value-objects/enums';
 import { Email } from '../../domain/value-objects/Email';
 
@@ -91,21 +92,7 @@ export class EmailRetryService {
     this.activeUser = options.activeUser;
   }
 
-  /** Container-execution start time for the run currently in progress (see `retryHandler` doc). */
-  private containerStartedAt = Date.now();
-  /** Number of container executions (including this one) this job launch has run across. */
-  private runCount = 1;
-  /** Cumulative real (busy) execution time in ms from every prior run of this job launch. */
-  private priorDurationMs = 0;
-  /** LOG_JOB.ESEGUITO_DA for the run currently in progress — set once at generator entry. */
-  private eseguitoDa = '';
-  /** LOG_JOB.INIZIO for the run currently in progress (ISO) — set once at generator entry. */
-  private esecuzioneIniziata = '';
-
-  /** Prior runs' busy time plus elapsed time in the run currently in progress. */
-  private elapsedTotalMs(): number {
-    return this.priorDurationMs + (Date.now() - this.containerStartedAt);
-  }
+  private readonly run = new JobRunTracker();
 
   /**
    * JobRunnerLib handler (11 §16, 15 §5): one checkpoint per failed-group
@@ -122,16 +109,12 @@ export class EmailRetryService {
     params: JobHandlerParams & { jobId?: string; eseguitoDa?: string }
   ): Generator<RetryCheckpoint, RetryResult, void> {
     const resume = (params.resumeState ?? null) as RetryResumeState | null;
-    this.containerStartedAt = Date.now();
-    this.runCount = (resume?.runCount ?? 0) + 1;
-    this.priorDurationMs = resume?.totalDurationMs ?? 0;
-    this.eseguitoDa = String(params.eseguitoDa ?? resume?.eseguitoDa ?? '');
-    this.esecuzioneIniziata = new Date(this.containerStartedAt).toISOString();
+    this.run.begin(resume, params.eseguitoDa);
     const jobId = String(params.jobId ?? resume?.jobId ?? 'retry_email');
     const groups = this.groupFailed();
     this.logger.logBatchStart(groups.length);
 
-    if (resume !== null && this.runCount >= 2) {
+    if (resume !== null && this.run.runCount >= 2) {
       this.backfillSospesoTempo(jobId, groups.length, resume);
     }
 
@@ -165,18 +148,15 @@ export class EmailRetryService {
           groupIndex: processedKeys.length,
           totalGroups: groups.length,
           percentage: groups.length === 0 ? 0 : (processedKeys.length / groups.length) * 100,
-          runCount: this.runCount,
-          totalDurationMs: this.elapsedTotalMs(),
-          jobId,
-          eseguitoDa: this.eseguitoDa,
-          esecuzioneIniziata: this.esecuzioneIniziata
+          ...this.run.checkpoint(),
+          jobId
         };
       }
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = BaseError.messageOf(error);
       this.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_RETRY_EMAIL,
         idConfig: '',
         nomeConfig: '',
@@ -184,11 +164,7 @@ export class EmailRetryService {
         totaleTask: groups.length,
         completatiOk: Math.max(0, processedKeys.length - failedKeys.length),
         falliti: failedKeys.length,
-        listaFallimenti: [...failedKeys, reason],
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: [...failedKeys, reason]
       });
       throw error;
     }
@@ -199,15 +175,15 @@ export class EmailRetryService {
     const total = processedKeys.length;
     this.logger.logJobReport({
       jobType: JOB_LABEL_INVIO_EMAIL,
-      runCount: this.runCount,
-      totalDurationMs: this.elapsedTotalMs(),
+      runCount: this.run.runCount,
+      totalDurationMs: this.run.elapsedTotalMs(),
       totale: total,
       falliti: failedKeys.length,
       dettagliFalliti: failedKeys
     });
     this.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 1,
+      ...this.run.window(),
       tipo: JOB_TYPE_RETRY_EMAIL,
       idConfig: '',
       nomeConfig: '',
@@ -215,26 +191,18 @@ export class EmailRetryService {
       totaleTask: total,
       completatiOk: Math.max(0, total - failedKeys.length),
       falliti: failedKeys.length,
-      listaFallimenti: failedKeys,
-      durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-      inizio: this.esecuzioneIniziata,
-      fine: new Date().toISOString(),
-      eseguitoDa: this.eseguitoDa
+      listaFallimenti: failedKeys
     });
     return result;
   }
 
   /** Backfills the SOSPESO_TEMPO row for the execution JobRunnerLib just cut off — the app generator never gets a chance to log at the actual timeout (ref NEW_TABLE_LOG_JOB.md "Dove si scrive" §3). */
   private backfillSospesoTempo(jobId: string, totale: number, resume: RetryResumeState): void {
-    if (resume.esecuzioneIniziata === undefined) return;
-    const fine = new Date().toISOString();
-    const durataSec = Math.max(
-      0,
-      (Date.parse(fine) - Date.parse(resume.esecuzioneIniziata)) / 1000
-    );
+    const window = this.run.cutOffWindow(resume);
+    if (window === null) return;
     this.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 2,
+      ...window,
       tipo: JOB_TYPE_RETRY_EMAIL,
       idConfig: '',
       nomeConfig: '',
@@ -242,11 +210,7 @@ export class EmailRetryService {
       totaleTask: totale,
       completatiOk: Math.max(0, resume.processedKeys.length - resume.failedKeys.length),
       falliti: resume.failedKeys.length,
-      listaFallimenti: resume.failedKeys,
-      durataSec,
-      inizio: resume.esecuzioneIniziata,
-      fine,
-      eseguitoDa: resume.eseguitoDa ?? ''
+      listaFallimenti: resume.failedKeys
     });
   }
 

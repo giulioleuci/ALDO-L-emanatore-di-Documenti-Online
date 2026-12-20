@@ -19,8 +19,8 @@ import { fixtureTables } from '../fixtures/tables';
 import { ClasseId } from '../../src/domain/value-objects/ClasseId';
 import { GestioneSupplenti } from '../../src/domain/value-objects/enums';
 import { AldoTeachingAssignmentResolver } from '../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
-import { COL_CONF_MAIL } from '../../src/config/schema';
-import type { Row } from '../../src/infrastructure/db/Database';
+import { COL_CONF_MAIL } from '../../src/domain/schema';
+import type { Row } from '../../src/application/ports/IDatabase';
 import type { ClasseFocusVM } from '../../src/application/context-engine/Cdu';
 import { PianoRepository } from '../../src/infrastructure/repositories/PianoRepository';
 import { ClasseRepository } from '../../src/infrastructure/repositories/ClasseRepository';
@@ -86,7 +86,6 @@ test('doc-gen: 2-hop VARIAZIONI_CATTEDRA chain resolves the generated CDU to the
     } as unknown as DocumentStrategyFactory,
     templates,
     expressionEngine: new ExpressionEngineFacade(),
-    configs: new ConfigurazioneDocumentoRepository(db),
     roleResolver: composeRisolutoreRuoli(db),
     classi: new ClasseRepository(db),
     piani: new PianoRepository(db),

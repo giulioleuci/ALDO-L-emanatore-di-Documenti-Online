@@ -4,7 +4,6 @@ import { GeneratoreAxis, TipoPiano } from '../../../src/domain/value-objects/enu
 import { composeContextBuilder } from '../../../src/config/ApplicationComposition';
 import { recipe } from '../../../src/application/context-engine/Recipe';
 import { ExpressionEngineFacade } from '../../../src/infrastructure/facades/ExpressionEngineFacade';
-import { ConfigurazioneDocumentoRepository } from '../../../src/infrastructure/repositories/ConfigurazioneDocumentoRepository';
 import { FakeDatabase } from '../../fakes/FakeDatabase';
 import { fixtureTables } from '../../fixtures/tables';
 
@@ -42,12 +41,8 @@ test.each([
   [TipoPiano.PEI, 'tmpl_pei'],
   [TipoPiano.PDP_BES, 'tmpl_pdp_bes']
 ])('resolves conditional MODELLI for focused %s plan', (tipo, templateId) => {
-  const db = new FakeDatabase(fixtureTables());
-  const repository = new ConfigurazioneDocumentoRepository(db);
-
   expect(
-    repository.resolveTemplateId(
-      conditionalPlanConfig(),
+    conditionalPlanConfig().resolveTemplateId(
       focusedPianoCdu(tipo) as unknown as Record<string, unknown>,
       new ExpressionEngineFacade()
     )
@@ -55,12 +50,8 @@ test.each([
 });
 
 test('rejects a focused plan type with no matching conditional MODELLI branch', () => {
-  const db = new FakeDatabase(fixtureTables());
-  const repository = new ConfigurazioneDocumentoRepository(db);
-
   expect(() =>
-    repository.resolveTemplateId(
-      conditionalPlanConfig(),
+    conditionalPlanConfig().resolveTemplateId(
       focusedPianoCdu(TipoPiano.PFP) as unknown as Record<string, unknown>,
       new ExpressionEngineFacade()
     )

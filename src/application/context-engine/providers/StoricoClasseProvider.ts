@@ -1,14 +1,10 @@
 import type { ContextProvider } from '../ContextProvider';
-import type { Cdu, PersonaVM, ProgettoVM, StoricoClasseVM } from '../Cdu';
+import type { Cdu, ProgettoVM, StoricoClasseVM } from '../Cdu';
 import type { BuildParams, RecipeOptions } from '../Recipe';
 import type { IClasseRepository } from '../../../domain/repositories/IClasseRepository';
 import type { StoricoDatabaseProvider } from '../../storico/StoricoDatabaseProvider';
-import { ClasseRepository } from '../../../infrastructure/repositories/ClasseRepository';
-import { AlunnoRepository } from '../../../infrastructure/repositories/AlunnoRepository';
-import { DocenteRepository } from '../../../infrastructure/repositories/DocenteRepository';
-import { ProgettoRepository } from '../../../infrastructure/repositories/ProgettoRepository';
 import { computeStatisticheAlunni } from '../mappers/statisticheAlunniMapper';
-import { buildPersonaVm } from '../mappers/personVmMapper';
+import { referenteVm } from '../mappers/personVmMapper';
 import { tipoProgettoLabel } from '../mappers/labels';
 import { getClasseEntity } from '../techEntities';
 import { TipoProgetto } from '../../../domain/value-objects/enums';
@@ -38,22 +34,20 @@ export class StoricoClasseProvider implements ContextProvider {
       const anni: StoricoClasseVM['anni'] = [];
       const anniStorici = this.databases.anniStorici(profondita);
       for (let i = 0; i < anniStorici.length; i++) {
-        const { anno, db } = anniStorici[i]!;
+        const { anno, repos } = anniStorici[i]!;
         const nomeStorico = storicoNomi[i];
         if (nomeStorico === undefined) continue;
-        const classiStoriche = new ClasseRepository(db);
+        const classiStoriche = repos.classi;
         const classeStorica = classiStoriche.findById(nomeStorico);
         if (classeStorica === null) continue;
-        const alunniStorici = new AlunnoRepository(db);
+        const alunniStorici = repos.alunni;
         const attivi = classiStoriche.getStudenti(classeStorica, true);
 
-        const docentiStorici = new DocenteRepository(db);
-        const progettiStorici = new ProgettoRepository(db);
-        const progetti: ProgettoVM[] = progettiStorici.findByClasse(classeStorica).map((p) => ({
+        const progetti: ProgettoVM[] = repos.progetti.findByClasse(classeStorica).map((p) => ({
           tipo: p.tipo,
           tipoLabel: tipoProgettoLabel(p.tipo),
           nome: p.nome,
-          referente: this.resolveReferente(p.referente, docentiStorici),
+          referente: referenteVm(p.referente, repos.docenti),
           ore: p.getOre(),
           oreAsl: p.getOreASLEffettive(),
           isAsl: p.isASL(),
@@ -71,18 +65,5 @@ export class StoricoClasseProvider implements ContextProvider {
       }
       return { anni, hasAnni: anni.length > 0, numeroAnni: anni.length };
     });
-  }
-
-  private resolveReferente(raw: string, docenti: DocenteRepository): PersonaVM {
-    const docente = docenti.findById(raw);
-    return docente === null
-      ? buildPersonaVm({ nome: raw, cognome: null, email: null, genere: null, isEsterno: true })
-      : buildPersonaVm({
-          nome: docente.nome,
-          cognome: docente.cognome,
-          email: docente.id,
-          genere: docente.genere,
-          isEsterno: false
-        });
   }
 }

@@ -1,6 +1,6 @@
 import { Progetto } from '../../../../src/domain/entities/Progetto';
 import { TipoProgetto } from '../../../../src/domain/value-objects/enums';
-import { COL_PROGETTI } from '../../../../src/config/schema';
+import { COL_PROGETTI } from '../../../../src/domain/schema';
 
 describe('Progetto', () => {
   it('exposes ORE via getOre()', () => {

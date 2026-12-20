@@ -2,12 +2,12 @@ import type { GeneratorStrategy } from './GeneratorStrategy';
 import type { Cdu, ClasseFocusVM } from '../context-engine/Cdu';
 import type { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
 import type { TeachingSlotKind } from '../../domain/repositories/IClasseRepository';
 import { MateriaId } from '../../domain/value-objects/MateriaId';
 import { ConfigurationError } from '../../domain/errors/DomainError';
 import { getCduMateriaAssignmentIdentity } from '../context-engine/CduInternalMetadata';
-import { MATERIA_SOSTEGNO } from '../../config/schema';
+import { MATERIA_SOSTEGNO } from '../../domain/schema';
 
 /** 0-based column index -> A1 letters ("A", "Z", "AA", ...). Still needed by the
  * `_E_PERMESSI` subclass to turn a `SheetColumnLayout.column` (1-based) into an

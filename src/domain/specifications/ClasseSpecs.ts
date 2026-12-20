@@ -1,5 +1,5 @@
 import type { Classe } from '../entities/Classe';
-import { COL_CLASSI } from '../../config/schema';
+import { COL_CLASSI } from '../schema';
 
 /** Active classes (ref 06 §3). */
 export class ClassiAttiveSpec extends EqualityFieldSpec<Classe> {

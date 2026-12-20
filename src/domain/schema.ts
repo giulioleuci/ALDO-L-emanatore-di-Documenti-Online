@@ -86,9 +86,6 @@ export const COL_VARIAZIONI = {
   MATERIE: 'MATERIE'
 } as const;
 
-/** Alias matching `TABLE.VARIAZIONI_CATTEDRA`'s name; same columns as `COL_VARIAZIONI`. */
-export const COL_VARIAZIONI_CATTEDRA = COL_VARIAZIONI;
-
 export const COL_CARENZE = {
   STUDENTE: 'STUDENTE',
   PROGRESSIVO: 'PROGRESSIVO',

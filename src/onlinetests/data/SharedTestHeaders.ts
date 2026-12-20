@@ -13,7 +13,7 @@ import {
   COL_MOV_ALUNNI,
   COL_ASL,
   COL_SUPPLENZE,
-  COL_VARIAZIONI_CATTEDRA,
+  COL_VARIAZIONI,
   COL_CONF_DOC,
   COL_CONF_MAIL,
   COL_CONF_IMP,
@@ -22,7 +22,7 @@ import {
   COL_LOG_FOLD,
   COL_LOG_MAIL,
   COL_LOG_JOB
-} from '../../config/schema';
+} from '../../domain/schema';
 import { INDIRIZZI, MATERIE_PER_INDIRIZZO, MATERIE_PUNTATE } from './fixtures';
 
 export const MATERIE_E2E = ['MAT', 'ITA', 'ING', 'STO'];
@@ -51,7 +51,7 @@ export const HEADERS: Record<string, string[]> = {
   [TABLE.MOV_ALUNNI]: Object.values(COL_MOV_ALUNNI),
   [TABLE.ASL]: Object.values(COL_ASL),
   [TABLE.SUPPLENZE]: Object.values(COL_SUPPLENZE),
-  [TABLE.VARIAZIONI_CATTEDRA]: Object.values(COL_VARIAZIONI_CATTEDRA),
+  [TABLE.VARIAZIONI_CATTEDRA]: Object.values(COL_VARIAZIONI),
   [TABLE.CONF_DOC]: Object.values(COL_CONF_DOC),
   [TABLE.CONF_MAIL]: Object.values(COL_CONF_MAIL),
   [TABLE.CONF_IMP]: Object.values(COL_CONF_IMP),

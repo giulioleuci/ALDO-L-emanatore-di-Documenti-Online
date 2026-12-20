@@ -5,7 +5,7 @@ import { DocPersonalizzatoGeneratorStrategy } from '../../../../src/application/
 import { DocumentoConTabelleImportateGeneratorStrategy } from '../../../../src/application/strategies/DocumentoConTabelleImportateGeneratorStrategy';
 import { SheetMaterieGeneratorStrategy } from '../../../../src/application/strategies/SheetMaterieGeneratorStrategy';
 import { SheetMaterieConPermessiGeneratorStrategy } from '../../../../src/application/strategies/SheetMaterieConPermessiGeneratorStrategy';
-import { COL_CONF_DOC } from '../../../../src/config/schema';
+import { COL_CONF_DOC } from '../../../../src/domain/schema';
 import { confDocFixture as config } from '../../../fixtures/confDoc';
 
 describe('DocumentStrategyFactory', () => {

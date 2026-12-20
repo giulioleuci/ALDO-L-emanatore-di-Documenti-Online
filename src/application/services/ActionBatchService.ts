@@ -1,19 +1,20 @@
-import type { IDatabase } from '../../infrastructure/db/Database';
+import type { IDatabase } from '../ports/IDatabase';
+import { JobRunTracker } from './JobRunTracker';
 import type { PostProcessDb } from '../pipelines/standaloneActions';
 import { eseguiAzioni } from '../pipelines/standaloneActions';
 import type { BounceFilters, BounceSummary } from '../email/BounceReconciliationService';
 import { creaHandlersInfra, type ValidatoreDb } from '../pipelines/azioniInfra';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import type { IExpressionEngine } from '../../infrastructure/facades/ExpressionEngineFacade';
-import type { IRoleResolver } from '../pipelines/documentSteps';
+import type { IDriveFacade } from '../ports/IDriveFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
+import type { IExpressionEngine } from '../ports/IExpressionEngine';
+import type { IRoleResolver } from '../ports/IRoleResolver';
 import type { ContextBuilder } from '../context-engine/ContextBuilder';
 import type { BuildParams } from '../context-engine/Recipe';
 import { recipe } from '../context-engine/Recipe';
 import type { Cdu } from '../context-engine/Cdu';
 import type { StoricoDocumentiService } from '../storico/StoricoDocumentiService';
 import { ConfigurazioneAzione } from '../../domain/entities/ConfigurazioneAzione';
-import { TABLE, COL_CONF_AZIONI } from '../../config/schema';
+import { TABLE, COL_CONF_AZIONI } from '../../domain/schema';
 import {
   ASSE_SINGOLA,
   GeneratoreAxis,
@@ -26,7 +27,7 @@ import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoReposit
 import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
 import type { ITeachingAssignmentResolver } from '../ports/ITeachingAssignmentResolver';
 import type { ILogJobRepository } from '../../domain/repositories/ILogJobRepository';
-import type { IActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
+import type { IActiveUserFacade } from '../ports/IActiveUserFacade';
 import {
   targetsAlunni,
   targetsClasse,
@@ -41,7 +42,7 @@ import {
 /** Job type under which the azioni batch is registered in JobRunnerLib. */
 export const JOB_TYPE_ESECUZIONE_AZIONI = 'ESECUZIONE_AZIONI';
 /** Human-readable job type shown in the end-of-job report. */
-export const JOB_LABEL_ESECUZIONE_AZIONI = 'ESECUZIONE AZIONI';
+const JOB_LABEL_ESECUZIONE_AZIONI = 'ESECUZIONE AZIONI';
 
 /** One iteration target: its id (for logs) and the CDU build params it implies. */
 interface AzioneTarget {
@@ -116,15 +117,7 @@ export interface ActionBatchDeps {
 export class ActionBatchService {
   constructor(private readonly deps: ActionBatchDeps) {}
 
-  private containerStartedAt = Date.now();
-  private runCount = 1;
-  private priorDurationMs = 0;
-  private eseguitoDa = '';
-  private esecuzioneIniziata = '';
-
-  private elapsedTotalMs(): number {
-    return this.priorDurationMs + (Date.now() - this.containerStartedAt);
-  }
+  private readonly run = new JobRunTracker();
 
   /**
    * Every CONF_AZIONI row, typed. A row that fails `ConfigurazioneAzione`'s own
@@ -142,7 +135,7 @@ export class ActionBatchService {
         try {
           righe.push(ConfigurazioneAzione.fromData(row));
         } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
+          const reason = BaseError.messageOf(error);
           const rawId =
             typeof row[COL_CONF_AZIONI.ID] === 'string'
               ? row[COL_CONF_AZIONI.ID]
@@ -169,13 +162,10 @@ export class ActionBatchService {
     params: JobHandlerParams & { azioneIds?: string[]; jobId?: string; eseguitoDa?: string }
   ): Generator<AzioniCheckpoint, { success: boolean }, void> {
     const resume = (params.resumeState ?? null) as AzioniResumeState | null;
-    this.containerStartedAt = Date.now();
-    this.runCount = (resume?.runCount ?? 0) + 1;
-    this.priorDurationMs = resume?.totalDurationMs ?? 0;
-    this.eseguitoDa = String(
-      params.eseguitoDa ?? resume?.eseguitoDa ?? this.deps.activeUser?.getEmail() ?? ''
+    this.run.begin(
+      resume,
+      params.eseguitoDa ?? resume?.eseguitoDa ?? this.deps.activeUser?.getEmail()
     );
-    this.esecuzioneIniziata = new Date(this.containerStartedAt).toISOString();
     const azioneIds = params.azioneIds ?? resume?.azioneIds ?? [];
     const jobId = String(params.jobId ?? resume?.jobId ?? 'azioni');
     if (azioneIds.length === 0) {
@@ -231,7 +221,7 @@ export class ActionBatchService {
       try {
         actions = JSON.parse(azioniRaw) as Array<{ tipo?: unknown }>;
       } catch (e) {
-        const reason = e instanceof Error ? e.message : String(e);
+        const reason = BaseError.messageOf(e);
         throw new ConfigurationError(
           `CONF_AZIONI ${azioneId}: AZIONI non è JSON valido: ${reason}`
         );
@@ -240,7 +230,7 @@ export class ActionBatchService {
       const targets = resume === null ? this.targetsPerAsse(config) : resume.targets;
       const processed = resume === null ? [] : resume.processed.slice();
       const errori = resume === null ? [] : resume.errori.slice();
-      if (resume !== null && this.runCount >= 2) {
+      if (resume !== null && this.run.runCount >= 2) {
         this.backfillSospesoTempo(jobId, config, targets.length, resume);
       }
       logger?.logBatchStart(targets.length);
@@ -296,7 +286,7 @@ export class ActionBatchService {
             { depth: 1, isLast: true, ancestorHasNext: [i + 1 < targets.length] }
           );
         } catch (e) {
-          const reason = e instanceof Error ? e.message : String(e);
+          const reason = BaseError.messageOf(e);
           errori.push(`${target.id}: ${reason}`);
           logger?.logSummary(
             '❌ Actions failed',
@@ -315,25 +305,22 @@ export class ActionBatchService {
           targets,
           processed: processed.slice(),
           errori: errori.slice(),
-          runCount: this.runCount,
-          totalDurationMs: this.elapsedTotalMs(),
-          eseguitoDa: this.eseguitoDa,
-          esecuzioneIniziata: this.esecuzioneIniziata
+          ...this.run.checkpoint()
         };
       }
 
       const success = errori.length === 0;
       logger?.logJobReport({
         jobType: JOB_LABEL_ESECUZIONE_AZIONI,
-        runCount: this.runCount,
-        totalDurationMs: this.elapsedTotalMs(),
+        runCount: this.run.runCount,
+        totalDurationMs: this.run.elapsedTotalMs(),
         totale: targets.length,
         falliti: errori.length,
         dettagliFalliti: errori
       });
       this.deps.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_ESECUZIONE_AZIONI,
         idConfig: azioneId,
         nomeConfig: config.tipo,
@@ -341,18 +328,14 @@ export class ActionBatchService {
         totaleTask: targets.length,
         completatiOk: processed.length - errori.length,
         falliti: errori.length,
-        listaFallimenti: errori,
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: errori
       });
       return success;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = BaseError.messageOf(error);
       this.deps.logJob?.append({
         idJob: jobId,
-        esecuzione: this.runCount - 1,
+        ...this.run.window(),
         tipo: JOB_TYPE_ESECUZIONE_AZIONI,
         idConfig: azioneId,
         nomeConfig: config?.tipo ?? '',
@@ -360,11 +343,7 @@ export class ActionBatchService {
         totaleTask: 0,
         completatiOk: 0,
         falliti: 0,
-        listaFallimenti: [reason],
-        durataSec: Math.max(0, (Date.now() - this.containerStartedAt) / 1000),
-        inizio: this.esecuzioneIniziata,
-        fine: new Date().toISOString(),
-        eseguitoDa: this.eseguitoDa
+        listaFallimenti: [reason]
       });
       throw error;
     }
@@ -396,11 +375,11 @@ export class ActionBatchService {
     totale: number,
     resume: AzioniResumeState
   ): void {
-    if (resume.esecuzioneIniziata === undefined) return;
-    const fine = new Date().toISOString();
+    const window = this.run.cutOffWindow(resume);
+    if (window === null) return;
     this.deps.logJob?.append({
       idJob: jobId,
-      esecuzione: this.runCount - 2,
+      ...window,
       tipo: JOB_TYPE_ESECUZIONE_AZIONI,
       idConfig: config.id ?? '',
       nomeConfig: config.tipo,
@@ -408,11 +387,7 @@ export class ActionBatchService {
       totaleTask: totale,
       completatiOk: Math.max(0, resume.processed.length - resume.errori.length),
       falliti: resume.errori.length,
-      listaFallimenti: resume.errori,
-      durataSec: Math.max(0, (Date.parse(fine) - Date.parse(resume.esecuzioneIniziata)) / 1000),
-      inizio: resume.esecuzioneIniziata,
-      fine,
-      eseguitoDa: resume.eseguitoDa ?? ''
+      listaFallimenti: resume.errori
     });
   }
 

@@ -1,15 +1,11 @@
 import type { StoricoDatabaseProvider } from './StoricoDatabaseProvider';
-import { ClasseRepository } from '../../infrastructure/repositories/ClasseRepository';
-import { SupplenzaRepository } from '../../infrastructure/repositories/SupplenzaRepository';
-import { VariazioneCattedraRepository } from '../../infrastructure/repositories/VariazioneCattedraRepository';
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
 import { ClasseId } from '../../domain/value-objects/ClasseId';
 import { AnnoScolastico } from '../../domain/value-objects/AnnoScolastico';
 import type { Classe } from '../../domain/entities/Classe';
 import type { VariazioneCattedra } from '../../domain/entities/VariazioneCattedra';
 import type { Supplenza } from '../../domain/entities/Supplenza';
-import { AldoTeachingAssignmentResolver } from '../../infrastructure/role-resolution/AldoTeachingAssignmentResolver';
-import { rowAppliesToTeachingSlot } from '../../infrastructure/role-resolution/RowScopeExpansion';
+import { rowAppliesToTeachingSlot } from '../../domain/RowScopeExpansion';
 
 export interface DocenteMateriaStorico {
   docenteEmail: string;
@@ -114,25 +110,21 @@ export class StoricoClassiService {
     const out: AnnoClasseStorico[] = [];
     const anni = this.provider.anniStorici(profondita);
     for (let i = 0; i < anni.length; i++) {
-      const { anno, db } = anni[i]!;
+      const { anno, repos } = anni[i]!;
       const nomeStorico = storico[i] ?? null;
       if (nomeStorico === null) {
         out.push({ anno, nomeStorico: null, docenti: [], cattedre: [] });
         continue;
       }
-      const classi: IClasseRepository = new ClasseRepository(db);
-      const variazioni = new VariazioneCattedraRepository(db);
-      const supplenze = new SupplenzaRepository(db);
+      const { classi } = repos;
       const classe = classi.findById(nomeStorico);
       const docenti: DocenteMateriaStorico[] = [];
       let cattedre: CattedraStorica[] = [];
       if (classe !== null) {
         const fineAnno = new Date(`${AnnoScolastico.of(anno).getAnnoFine()}-08-31T00:00:00.000Z`);
-        for (const assignment of new AldoTeachingAssignmentResolver(db).resolveConsiglio(
-          classe,
-          fineAnno,
-          { includeReligioneAlt: true }
-        )) {
+        for (const assignment of repos.teaching.resolveConsiglio(classe, fineAnno, {
+          includeReligioneAlt: true
+        })) {
           const { slot } = assignment;
           docenti.push({
             docenteEmail: assignment.titolare.id!,
@@ -143,7 +135,12 @@ export class StoricoClassiService {
             isItp: slot.kind === 'ITP'
           });
         }
-        cattedre = buildCattedreTimeline(classe, classi, variazioni.findAll(), supplenze.findAll());
+        cattedre = buildCattedreTimeline(
+          classe,
+          classi,
+          repos.variazioni.findAll(),
+          repos.supplenze.findAll()
+        );
       }
       out.push({ anno, nomeStorico: nomeStorico.value, docenti, cattedre });
     }

@@ -35,9 +35,9 @@ import type {
 } from '../../../src/application/services/EmailNotificationService';
 import type { ImportService, ImportResult } from '../../../src/application/services/ImportService';
 import type { ClasseId } from '../../../src/domain/value-objects/ClasseId';
-import type { IDriveFacade } from '../../../src/infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../../../src/application/ports/IDriveFacade';
 import { GestioneSupplenti, TipoPiano } from '../../../src/domain/value-objects/enums';
-import { COL_LOG_DOCS, COL_LOG_FOLD, COL_LOG_MAIL } from '../../../src/config/schema';
+import { COL_LOG_DOCS, COL_LOG_FOLD, COL_LOG_MAIL } from '../../../src/domain/schema';
 import { PipelineError } from '../../../src/domain/errors/DomainError';
 
 const sample: SharedTestDatabase & { testMode: boolean } = {

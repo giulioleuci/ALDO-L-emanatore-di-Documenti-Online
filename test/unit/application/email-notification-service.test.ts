@@ -1,3 +1,4 @@
+import { aggregatoreFor } from '../../fakes/aggregatoreFor';
 import {
   EmailNotificationService,
   type EmailNotificationDeps
@@ -12,7 +13,7 @@ import { fixtureTables } from '../../../test/fixtures/tables';
 import { FakeTemplateEngine } from '../../../test/fakes/FakeTemplateEngine';
 import { FakeGmailFacade } from '../../../test/fakes/FakeGmailFacade';
 import { FakeDriveFacade } from '../../../test/fakes/FakeDriveFacade';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import type { ContextBuilder } from '../../../src/application/context-engine/ContextBuilder';
 import {
   composeContextBuilder,
@@ -127,7 +128,7 @@ function fullDeps(
     master,
     materie: new MateriaRepository(db),
     teachingAssignments,
-    aggregatoreDati: new AggregatoreDati(db),
+    aggregatoreDati: aggregatoreFor(db),
     ...overrides
   };
 }

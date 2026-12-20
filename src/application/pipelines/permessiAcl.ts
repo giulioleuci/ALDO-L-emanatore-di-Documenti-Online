@@ -1,8 +1,8 @@
 import type { Cdu } from '../context-engine/Cdu';
-import type { IExpressionEngine } from '../../infrastructure/facades/ExpressionEngineFacade';
+import type { IExpressionEngine } from '../ports/IExpressionEngine';
 import { GestioneSupplenti } from '../../domain/value-objects/enums';
 import { ConfigurationError } from '../../domain/errors/DomainError';
-import type { IRoleResolver } from './documentSteps';
+import type { IRoleResolver } from '../ports/IRoleResolver';
 
 /** One CONF_DOC.PERMESSI ACL entry (10 §10). `condizione` (optional, evaluated
  * by GasExpressionEngineLib like CONDIZIONE/MODELLI) lets a single CONF_DOC

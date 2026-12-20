@@ -2,7 +2,7 @@ import { LogEmail } from '../../domain/entities/LogEmail';
 import { StatoEmail } from '../../domain/value-objects/enums';
 import type { ILogEmailRepository } from '../../domain/repositories/ILogEmailRepository';
 import type { Email } from '../../domain/value-objects/Email';
-import { TABLE, COL_LOG_MAIL } from '../../config/schema';
+import { TABLE, COL_LOG_MAIL } from '../../domain/schema';
 
 /**
  * LOG_MAIL repository on the DomainRepositoryLib Repository base. Composite PK
@@ -37,30 +37,26 @@ export class LogEmailRepository extends Repository<LogEmail> implements ILogEmai
 
   /** Flips an existing record to SUCCESS via the composite-key write seam (ref 11 §16). */
   marcaSuccesso(log: LogEmail): void {
-    this.database.tables[TABLE.LOG_MAIL]!.updateRowWhere(
-      {
-        [COL_LOG_MAIL.PATTERN]: log.pattern,
-        [COL_LOG_MAIL.DESTINATARI]: log.destinatariRaw,
-        [COL_LOG_MAIL.DATA]: log.data
-      },
-      { ...log.toData(), [COL_LOG_MAIL.STATO]: StatoEmail.SUCCESS }
-    );
-    this.database.save();
+    this.aggiorna(log, { [COL_LOG_MAIL.STATO]: StatoEmail.SUCCESS });
   }
 
   marcaRimbalzo(log: LogEmail, diagnostica: string, meta: Record<string, unknown>): void {
+    this.aggiorna(log, {
+      [COL_LOG_MAIL.STATO]: StatoEmail.BOUNCED,
+      [COL_LOG_MAIL.ERRORE]: `Bounce: ${diagnostica}`,
+      [COL_LOG_MAIL.ALLEGATI]: JSON.stringify({ ...log.getAllegati(), ...meta })
+    });
+  }
+
+  /** Rewrites the record found by its composite key (PATTERN, DESTINATARI, DATA) and persists. */
+  private aggiorna(log: LogEmail, patch: Record<string, unknown>): void {
     this.database.tables[TABLE.LOG_MAIL]!.updateRowWhere(
       {
         [COL_LOG_MAIL.PATTERN]: log.pattern,
         [COL_LOG_MAIL.DESTINATARI]: log.destinatariRaw,
         [COL_LOG_MAIL.DATA]: log.data
       },
-      {
-        ...log.toData(),
-        [COL_LOG_MAIL.STATO]: StatoEmail.BOUNCED,
-        [COL_LOG_MAIL.ERRORE]: `Bounce: ${diagnostica}`,
-        [COL_LOG_MAIL.ALLEGATI]: JSON.stringify({ ...log.getAllegati(), ...meta })
-      }
+      { ...log.toData(), ...patch }
     );
     this.database.save();
   }

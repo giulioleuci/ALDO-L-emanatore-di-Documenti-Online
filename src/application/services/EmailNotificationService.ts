@@ -1,8 +1,8 @@
-import type { IDatabase, Row } from '../../infrastructure/db/Database';
-import type { IGmailFacade } from '../../infrastructure/facades/GmailServiceFacade';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import type { IExpressionEngine } from '../../infrastructure/facades/ExpressionEngineFacade';
+import type { IDatabase, Row } from '../ports/IDatabase';
+import type { IGmailFacade } from '../ports/IGmailFacade';
+import type { IDriveFacade } from '../ports/IDriveFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
+import type { IExpressionEngine } from '../ports/IExpressionEngine';
 import type { Azione, PostProcessDb } from '../pipelines/standaloneActions';
 import type { ContextBuilder } from '../context-engine/ContextBuilder';
 import { emailTargetId, type EmailTarget } from '../email/saluto';
@@ -30,7 +30,7 @@ import type { IConfigurazioneEmailRepository } from '../../domain/repositories/I
 import type { ILogEmailRepository } from '../../domain/repositories/ILogEmailRepository';
 import type { ILogDocumentoRepository } from '../../domain/repositories/ILogDocumentoRepository';
 import type { IMasterSheetRepository } from '../../domain/repositories/IMasterSheetRepository';
-import { TABLE, COL_CONF_MAIL } from '../../config/schema';
+import { TABLE, COL_CONF_MAIL } from '../../domain/schema';
 import {
   DuplicazioneDocumento,
   GestioneArticolazione,
@@ -135,10 +135,15 @@ export class EmailNotificationService {
     this.testEmail = email;
   }
 
-  /** Runs the NotificaPipeline for every enumerated target of the pattern. */
-  sendPattern(patternId: string, options: SendPatternOptions = {}): SendPatternResult {
+  private confMailRow(patternId: string): Row {
     const row = this.deps.db.table(TABLE.CONF_MAIL).find((r) => r[COL_CONF_MAIL.ID] === patternId);
     if (row === null) throw new PipelineError(`CONF_MAIL ${patternId} non trovato`);
+    return row;
+  }
+
+  /** Runs the NotificaPipeline for every enumerated target of the pattern. */
+  sendPattern(patternId: string, options: SendPatternOptions = {}): SendPatternResult {
+    const row = this.confMailRow(patternId);
     const conf = this.deps.confMail.findById(patternId);
     if (conf === null) throw new PipelineError(`CONF_MAIL ${patternId} non trovato`);
     conf.getAllegati();
@@ -199,8 +204,7 @@ export class EmailNotificationService {
     testRecipient?: string
   ): EmailTargetResult {
     const startedAt = Date.now();
-    const row = this.deps.db.table(TABLE.CONF_MAIL).find((r) => r[COL_CONF_MAIL.ID] === patternId);
-    if (row === null) throw new PipelineError(`CONF_MAIL ${patternId} non trovato`);
+    const row = this.confMailRow(patternId);
     const conf = this.deps.confMail.findById(patternId);
     if (conf === null) throw new PipelineError(`CONF_MAIL ${patternId} non trovato`);
     conf.getAllegati();
@@ -304,7 +308,7 @@ export class EmailNotificationService {
       }
       return ids;
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = BaseError.messageOf(error);
       throw new PipelineError(`Controllo duplicati LOG_MAIL fallito per ${patternId}: ${detail}`);
     }
   }
@@ -320,8 +324,7 @@ export class EmailNotificationService {
     if (jobId !== undefined && cached?.patternId === patternId && cached.jobId === jobId) {
       return cached.ids;
     }
-    const row = this.deps.db.table(TABLE.CONF_MAIL).find((r) => r[COL_CONF_MAIL.ID] === patternId);
-    if (row === null) throw new PipelineError(`CONF_MAIL ${patternId} non trovato`);
+    const row = this.confMailRow(patternId);
     const ids = this.readSuccessfulLogicalTargetIds(patternId, row);
     if (jobId !== undefined && String(row[COL_CONF_MAIL.DUPLICAZIONE]) !== 'PERMESSA') {
       this.cachedSuccessfulLogicalTargetIds = { patternId, jobId, ids };

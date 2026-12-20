@@ -13,8 +13,8 @@ import { FakeDriveFacade } from '../fakes/FakeDriveFacade';
 import { FakeTemplateEngine } from '../fakes/FakeTemplateEngine';
 import { fixtureTables } from '../fixtures/tables';
 import { ClasseId } from '../../src/domain/value-objects/ClasseId';
-import { COL_LOG_DOCS } from '../../src/config/schema';
-import type { Row } from '../../src/infrastructure/db/Database';
+import { COL_LOG_DOCS } from '../../src/domain/schema';
+import type { Row } from '../../src/application/ports/IDatabase';
 import { PianoRepository } from '../../src/infrastructure/repositories/PianoRepository';
 import { ClasseRepository } from '../../src/infrastructure/repositories/ClasseRepository';
 import { StoricoDocumentiService } from '../../src/application/storico/StoricoDocumentiService';
@@ -32,7 +32,6 @@ function wire(tables: Record<string, Row[]> = fixtureTables(), strategy?: Genera
     } as unknown as DocumentStrategyFactory,
     templates,
     expressionEngine: new ExpressionEngineFacade(),
-    configs: new ConfigurazioneDocumentoRepository(db),
     roleResolver: composeRisolutoreRuoli(db),
     classi: new ClasseRepository(db),
     piani: new PianoRepository(db),

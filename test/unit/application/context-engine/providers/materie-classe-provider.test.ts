@@ -1,3 +1,4 @@
+import { buildStoricoRepos } from '../../../../../src/infrastructure/storico/StoricoRepos';
 import { MaterieClasseProvider } from '../../../../../src/application/context-engine/providers/MaterieClasseProvider';
 import { ClasseRepository } from '../../../../../src/infrastructure/repositories/ClasseRepository';
 import { LogDocumentoRepository } from '../../../../../src/infrastructure/repositories/LogDocumentoRepository';
@@ -23,7 +24,7 @@ import { MateriaRepository } from '../../../../../src/infrastructure/repositorie
 import { AldoTeachingAssignmentResolver } from '../../../../../src/infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import type { ISupplenzaRepository } from '../../../../../src/domain/repositories/ISupplenzaRepository';
 import type { IVariazioneCattedraRepository } from '../../../../../src/domain/repositories/IVariazioneCattedraRepository';
-import type { Row } from '../../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../../src/application/ports/IDatabase';
 
 function docenteCdc(
   nomeCompleto: string,
@@ -243,6 +244,7 @@ describe('MaterieClasseProvider', () => {
               {
                 anno: '2025-2026',
                 db,
+                repos: buildStoricoRepos(db),
                 logDocs: new LogDocumentoRepository(db, new LazyRef(() => classiRepo))
               }
             ]
@@ -536,6 +538,7 @@ describe('MaterieClasseProvider', () => {
           {
             anno: '2024-2025',
             db,
+            repos: buildStoricoRepos(db),
             logDocs: new LogDocumentoRepository(db, new LazyRef(() => new ClasseRepository(db)))
           }
         ]
@@ -604,6 +607,7 @@ describe('MaterieClasseProvider', () => {
             {
               anno: '2024-2025',
               db,
+              repos: buildStoricoRepos(db),
               logDocs: new LogDocumentoRepository(db, new LazyRef(() => new ClasseRepository(db)))
             }
           ]

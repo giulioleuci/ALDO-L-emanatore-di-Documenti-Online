@@ -28,8 +28,8 @@ import {
   SheetMaterieConPermessiGeneratorStrategy,
   protectionGestioneSupplenti
 } from '../../application/strategies/SheetMaterieConPermessiGeneratorStrategy';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { ITemplateEngine } from '../../application/ports/ITemplateEngine';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
 import { getCduMateriaAssignmentIdentity } from '../../application/context-engine/CduInternalMetadata';
 
 interface AssignmentMatrixSample {

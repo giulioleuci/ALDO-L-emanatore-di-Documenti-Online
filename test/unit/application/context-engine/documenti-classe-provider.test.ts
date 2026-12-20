@@ -9,7 +9,7 @@ import { AlunnoRepository } from '../../../../src/infrastructure/repositories/Al
 import { LogDocumentoRepository } from '../../../../src/infrastructure/repositories/LogDocumentoRepository';
 import { FakeDatabase } from '../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../fixtures/tables';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 
 function tablesWithClasseDocs(): Record<string, Row[]> {
   const t = fixtureTables();

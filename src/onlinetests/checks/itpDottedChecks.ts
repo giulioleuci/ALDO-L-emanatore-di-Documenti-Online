@@ -5,13 +5,13 @@ import type { DocumentBatchService } from '../../application/services/DocumentBa
 import type { DocumentGenerationService } from '../../application/services/DocumentGenerationService';
 import type { ITeachingAssignmentResolver } from '../../application/ports/ITeachingAssignmentResolver';
 import type { ServiceContainer } from '../../config/ServiceContainer';
-import { COL_CONF_DOC, COL_LOG_DOCS, TABLE } from '../../config/schema';
+import { COL_CONF_DOC, COL_LOG_DOCS, TABLE } from '../../domain/schema';
 import { ValidationError } from '../../domain/errors/DomainError';
 import { ClasseId } from '../../domain/value-objects/ClasseId';
 import { MateriaId } from '../../domain/value-objects/MateriaId';
 import { MateriaSpecificaId } from '../../domain/value-objects/MateriaSpecificaId';
 import { GestioneSupplenti } from '../../domain/value-objects/enums';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
 import type { ClasseRepository } from '../../infrastructure/repositories/ClasseRepository';
 import type { MateriaRepository } from '../../infrastructure/repositories/MateriaRepository';
 import type { SharedTestDatabase } from '../data/SharedTestDatabaseBuilder';

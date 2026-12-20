@@ -4,7 +4,7 @@ import { Docente } from '../../../src/domain/entities/Docente';
 import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../test/fixtures/tables';
 import { EntityNotFoundError, ValidationError } from '../../../src/domain/errors/DomainError';
-import { TABLE } from '../../../src/config/schema';
+import { TABLE } from '../../../src/domain/schema';
 
 function repo(): SupplenzaRepository {
   return new SupplenzaRepository(new FakeDatabase(fixtureTables()));

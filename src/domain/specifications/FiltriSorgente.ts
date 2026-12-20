@@ -39,12 +39,6 @@ const CAMPI_CARTELLE = ['idGen', 'tipo', 'nome', 'path'] as const;
 const CAMPI_CSV = ['classi', 'utenti', 'materie'] as const;
 const STATI_DOCUMENTO = Object.values(StatoDocumento) as string[];
 
-function isPlainObject(value: unknown): value is Oggetto {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
 function allowedKeys(entita: EntitaSorgente, nested: boolean): readonly string[] {
   const specifici = entita === 'documenti' ? CAMPI_DOCUMENTI : CAMPI_CARTELLE;
   return nested ? [...specifici, ...CAMPI_CSV] : [...specifici, ...CAMPI_COMUNI];
@@ -74,7 +68,7 @@ function parseCriteria(
       continue;
     }
     if (key === 'not') {
-      if (!isPlainObject(value)) {
+      if (!TypeGuards.isPlainObject(value)) {
         errori.push(`Valore non valido per ${keyPath}`);
       } else {
         result.not = parseCriteria(value, entita, true, errori, 'not.');
@@ -119,7 +113,7 @@ export function parseFiltriSorgente(
   entita: EntitaSorgente
 ): { filtri?: FiltriSorgente | undefined; errori: string[] } {
   if (raw === undefined) return { filtri: undefined, errori: [] };
-  if (!isPlainObject(raw))
+  if (!TypeGuards.isPlainObject(raw))
     return { filtri: undefined, errori: ['filtri deve essere un oggetto plain'] };
   if (Object.keys(raw).length === 0) return { filtri: undefined, errori: [] };
 

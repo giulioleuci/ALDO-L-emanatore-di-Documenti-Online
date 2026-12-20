@@ -3,7 +3,7 @@ import { OreASLPerAlunnoSpec } from '../../domain/specifications/OreASLSpecs';
 import type { IOreASLRepository } from '../../domain/repositories/IOreASLRepository';
 import type { Alunno } from '../../domain/entities/Alunno';
 import type { AnnoScolastico } from '../../domain/value-objects/AnnoScolastico';
-import { TABLE, COL_ASL } from '../../config/schema';
+import { TABLE, COL_ASL } from '../../domain/schema';
 
 /**
  * ASL repository on the DomainRepositoryLib Repository base. Composite PK

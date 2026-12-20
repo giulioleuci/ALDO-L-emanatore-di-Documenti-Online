@@ -2,7 +2,7 @@ import { MovimentiPerAlunnoSpec } from '../../../src/domain/specifications/Movim
 import { MovimentoAlunno } from '../../../src/domain/entities/MovimentoAlunno';
 import { Email } from '../../../src/domain/value-objects/Email';
 import { TipoMovimento } from '../../../src/domain/value-objects/enums';
-import { COL_MOV_ALUNNI } from '../../../src/config/schema';
+import { COL_MOV_ALUNNI } from '../../../src/domain/schema';
 
 function movimento(overrides: Record<string, unknown> = {}): MovimentoAlunno {
   return new MovimentoAlunno({

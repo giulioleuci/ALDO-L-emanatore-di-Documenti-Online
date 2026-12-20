@@ -14,7 +14,7 @@ export declare class ImportPipelineExecutor {
      * @param {Object} recipe Import configuration (see ImportConfiguration).
      * @param {Object} [_options={}] Reserved for future use.
      * @returns {ImportCheckpoint} Initial checkpoint at the EXTRACT stage.
-     * @throws {ConfigurationError} If the recipe fails validation.
+     * @throws {ImportConfigurationError} If the recipe fails validation.
      */
     startImport(recipe: unknown, _options?: ImportOptions): ImportCheckpoint<ImportRow>;
     /**
@@ -86,7 +86,7 @@ export declare class ImportPipelineExecutor {
      *   applied to each bounded chunk right after Transform and before it is buffered for Load.
      *   The `transformed` counter reflects the post-hook row count.
      * @returns {{checkpoint: ImportCheckpoint, done: boolean}} Advanced checkpoint and completion flag.
-     * @throws {ConfigurationError} If the recipe fails validation.
+     * @throws {ImportConfigurationError} If the recipe fails validation.
      * @throws {Error} If `checkpoint.recipeName` doesn't match the recipe being resumed.
      * @throws {ImportError} `UNRECOGNIZED_CHECKPOINT_STAGE` if `checkpoint.stage` isn't
      *   one of `EXTRACT`, `LOAD`, or `DONE` (a foreign/corrupt checkpoint).

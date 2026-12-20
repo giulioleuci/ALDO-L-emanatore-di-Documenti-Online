@@ -1,6 +1,6 @@
 import { ConfigurazioneDocumento } from '../../../src/domain/entities/ConfigurazioneDocumento';
 import { GeneratoreAxis } from '../../../src/domain/value-objects/enums';
-import { COL_CONF_DOC } from '../../../src/config/schema';
+import { COL_CONF_DOC } from '../../../src/domain/schema';
 import { ConfigurationError } from '../../../src/domain/errors/DomainError';
 import { GestioneArticolazione } from '../../../src/domain/value-objects/enums';
 

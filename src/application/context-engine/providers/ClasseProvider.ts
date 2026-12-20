@@ -24,7 +24,7 @@ import {
   buildPersonaVm,
   descriviPersone,
   descriviPersoneEsteso,
-  minuscolaIniziale
+  personeDistinte
 } from '../mappers/personVmMapper';
 import { buildMateriaVm } from '../mappers/subjectVmMapper';
 import { elencoVm } from '../mappers/elencoVm';
@@ -51,6 +51,8 @@ function indirizzoVm(classe: Classe, classi: IClasseRepository): IndirizzoVM {
     tipoLabel: indirizzoTipoLabel(indirizzo.tipo)
   };
 }
+
+const utils = new UtilsService();
 
 export class ClasseProvider implements ContextProvider {
   constructor(
@@ -105,37 +107,37 @@ export class ClasseProvider implements ContextProvider {
     const sorgenti = this.classi.getArticolazione(classe)?.isParent()
       ? [classe, ...this.classi.getClassiPartner(classe)]
       : [classe];
-    const elenco = sorgenti
-      .flatMap((sorgente) => this.classi.getCoordinatori(sorgente))
-      .map((docente) =>
-        buildPersonaVm({
-          nome: docente.nome,
-          cognome: docente.cognome,
-          email: docente.id,
-          genere: docente.genere,
-          isEsterno: false
-        })
-      )
-      .filter(
-        (persona, index, persone) => persone.findIndex((x) => x.email === persona.email) === index
-      )
-      .sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto));
+    const elenco = personeDistinte(
+      sorgenti
+        .flatMap((sorgente) => this.classi.getCoordinatori(sorgente))
+        .map((docente) =>
+          buildPersonaVm({
+            nome: docente.nome,
+            cognome: docente.cognome,
+            email: docente.id,
+            genere: docente.genere,
+            isEsterno: false
+          })
+        )
+    );
     const collettivo = buildCollettivoPersone(elenco);
-    const personeNelRuolo = minuscolaIniziale(descriviPersone(elenco));
+    const personeNelRuolo = utils.uncapitalize(descriviPersone(elenco));
     return {
       ...elencoVm(elenco),
       elencoDescrizione: descriviPersone(elenco),
       elencoDescrizioneEstesa: descriviPersoneEsteso(elenco),
       elencoDescrizioneElenco: elenco
         .map((persona, index) =>
-          index === 0 ? persona.appellativoCompleto : minuscolaIniziale(persona.appellativoCompleto)
+          index === 0
+            ? persona.appellativoCompleto
+            : utils.uncapitalize(persona.appellativoCompleto)
         )
         .join(', '),
       descrizioneRuolo: elenco.length === 0 ? '' : `${collettivo.coordinamento} ${personeNelRuolo}`,
       descrizioneRuoloEstesa:
         elenco.length === 0
           ? ''
-          : `${collettivo.articolo} ${minuscolaIniziale(collettivo.coordinamento)} ${personeNelRuolo}`,
+          : `${collettivo.articolo} ${utils.uncapitalize(collettivo.coordinamento)} ${personeNelRuolo}`,
       collettivo
     };
   }

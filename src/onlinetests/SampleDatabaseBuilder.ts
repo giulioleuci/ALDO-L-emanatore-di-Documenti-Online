@@ -1,4 +1,4 @@
-import type { IDriveFacade } from '../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../application/ports/IDriveFacade';
 import {
   TABLE,
   COL_ALUNNI,
@@ -14,7 +14,7 @@ import {
   COL_MOV_ALUNNI,
   COL_ASL,
   COL_SUPPLENZE,
-  COL_VARIAZIONI_CATTEDRA,
+  COL_VARIAZIONI,
   COL_CONF_DOC,
   COL_CONF_MAIL,
   COL_CONF_IMP,
@@ -24,7 +24,7 @@ import {
   COL_LOG_MAIL,
   COL_LOG_JOB,
   COL_MASTER
-} from '../config/schema';
+} from '../domain/schema';
 import { ReligioneScelta } from '../domain/value-objects/enums';
 
 /** Minimal shape of a throwaway spreadsheet handle returned by {@link ISampleSpreadsheetFactory.createSpreadsheet}. */
@@ -55,15 +55,15 @@ export interface SampleDatabase {
 
 export const CLASSE_BASE = '4A';
 export const CLASSE_PARTNER = '4A-LC';
-export const DOCENTE_1 = 'docente1@onlinetest.aldo.local';
-export const DOCENTE_2 = 'docente2@onlinetest.aldo.local';
-export const DOCENTE_3 = 'docente3@onlinetest.aldo.local';
+const DOCENTE_1 = 'docente1@onlinetest.aldo.local';
+const DOCENTE_2 = 'docente2@onlinetest.aldo.local';
+const DOCENTE_3 = 'docente3@onlinetest.aldo.local';
 // MateriaId.of only accepts [A-Z]{2,10} (domain/value-objects/MateriaId.ts) — no digits.
 export const MATERIA_1 = 'MAT';
 export const INDIRIZZO_1 = 'IND1';
 export const DIPART_1 = 'DIPART1';
-export const CONF_DOC_ID = 'DOC_ONLINETEST';
-export const CONF_MAIL_ID = 'MAIL_ONLINETEST';
+const CONF_DOC_ID = 'DOC_ONLINETEST';
+const CONF_MAIL_ID = 'MAIL_ONLINETEST';
 
 /** Email of the `i`-th seeded ALUNNI row (1-based), matching {@link SampleDatabaseBuilder.seedAlunni}. */
 export function alunnoEmail(i: number): string {
@@ -71,7 +71,7 @@ export function alunnoEmail(i: number): string {
 }
 
 /** The one ALUNNI row enrolled in {@link CLASSE_PARTNER} (05_AGGREGATI_E_CLASSI_ARTICOLATE.md). */
-export const ALUNNO_PARTNER_EMAIL = alunnoEmail(5);
+const ALUNNO_PARTNER_EMAIL = alunnoEmail(5);
 
 /** Header row (in stable column order) for every non-MASTER `TABLE.*` entry, keyed by table name. */
 const HEADERS: Record<string, string[]> = {
@@ -92,7 +92,7 @@ const HEADERS: Record<string, string[]> = {
   [TABLE.MOV_ALUNNI]: Object.values(COL_MOV_ALUNNI),
   [TABLE.ASL]: Object.values(COL_ASL),
   [TABLE.SUPPLENZE]: Object.values(COL_SUPPLENZE),
-  [TABLE.VARIAZIONI_CATTEDRA]: Object.values(COL_VARIAZIONI_CATTEDRA),
+  [TABLE.VARIAZIONI_CATTEDRA]: Object.values(COL_VARIAZIONI),
   [TABLE.CONF_DOC]: Object.values(COL_CONF_DOC),
   [TABLE.CONF_MAIL]: Object.values(COL_CONF_MAIL),
   [TABLE.CONF_IMP]: Object.values(COL_CONF_IMP),
@@ -342,11 +342,11 @@ export class SampleDatabaseBuilder {
     ]);
     sample.appendRows(TABLE.VARIAZIONI_CATTEDRA, [
       {
-        [COL_VARIAZIONI_CATTEDRA.CLASSI]: CLASSE_BASE,
-        [COL_VARIAZIONI_CATTEDRA.MATERIE]: MATERIA_1,
-        [COL_VARIAZIONI_CATTEDRA.TITOLARE]: DOCENTE_1,
-        [COL_VARIAZIONI_CATTEDRA.NUOVO_TITOLARE]: DOCENTE_3,
-        [COL_VARIAZIONI_CATTEDRA.DAL]: '2026-07-05'
+        [COL_VARIAZIONI.CLASSI]: CLASSE_BASE,
+        [COL_VARIAZIONI.MATERIE]: MATERIA_1,
+        [COL_VARIAZIONI.TITOLARE]: DOCENTE_1,
+        [COL_VARIAZIONI.NUOVO_TITOLARE]: DOCENTE_3,
+        [COL_VARIAZIONI.DAL]: '2026-07-05'
       }
     ]);
   }

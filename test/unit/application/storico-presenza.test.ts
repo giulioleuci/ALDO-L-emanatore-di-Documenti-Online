@@ -1,6 +1,6 @@
 import { presenteTuttoAnno } from '../../../src/application/storico/presenza';
 import { MovimentoAlunno } from '../../../src/domain/entities/MovimentoAlunno';
-import { COL_MOV_ALUNNI } from '../../../src/config/schema';
+import { COL_MOV_ALUNNI } from '../../../src/domain/schema';
 
 function movimento(tipo: string): MovimentoAlunno {
   return new MovimentoAlunno({

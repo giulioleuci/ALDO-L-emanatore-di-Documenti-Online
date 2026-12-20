@@ -2,7 +2,7 @@ import { Specification } from './Specification';
 import type { Carenza } from '../entities/Carenza';
 import type { Email } from '../value-objects/Email';
 import type { ClasseId } from '../value-objects/ClasseId';
-import { COL_CARENZE } from '../../config/schema';
+import { COL_CARENZE } from '../schema';
 
 /** CARENZE rows of a student (ref 06 §11). */
 export class CarenzePerAlunnoSpec extends EqualityFieldSpec<Carenza> {

@@ -1,5 +1,5 @@
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import { TABLE, COL_LOG_DOCS } from '../../config/schema';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
+import { TABLE, COL_LOG_DOCS } from '../../domain/schema';
 
 /**
  * Shared "azioni" grammar (10 §12, 11 §10, CONF_AZIONI design doc): one JSON
@@ -63,8 +63,7 @@ export type PostProcessDb = Pick<RepositoryDatabase, 'tables'>;
  * "Unexpected end of JSON input". Callers must use this instead of `!= null`.
  */
 export function hasJsonValue(raw: unknown): boolean {
-  if (raw == null) return false;
-  return typeof raw !== 'string' || raw.trim() !== '';
+  return raw != null && (typeof raw !== 'string' || TypeGuards.isNonEmptyString(raw));
 }
 
 function resolveCriteri(
@@ -147,18 +146,14 @@ function updateMatching(
   return hits.length;
 }
 
-/** Blank covers both an unset cell and the '' a live Sheets round-trip returns for it. */
-function isBlank(value: unknown): boolean {
-  if (value === undefined || value === null) return true;
-  return typeof value === 'string' && value.trim() === '';
-}
+const utils = new UtilsService();
 
 const TRASFORMAZIONI: Record<string, (value: string) => string> = {
   TRIM: (v) => v.trim(),
   UPPER: (v) => v.toUpperCase(),
   LOWER: (v) => v.toLowerCase(),
-  CAPITALIZE: (v) => v.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()),
-  UNCAPITALIZE: (v) => v.charAt(0).toLowerCase() + v.slice(1)
+  CAPITALIZE: (v) => utils.capitalizeWords(v),
+  UNCAPITALIZE: (v) => utils.uncapitalize(v)
 };
 
 /**
@@ -224,7 +219,7 @@ export function eseguiAzioni(opts: EseguiAzioniOptions): number {
           azione.tab ?? '',
           criteri,
           { [col]: now.toISOString() },
-          (row) => isBlank(row[col])
+          (row) => !hasJsonValue(row[col])
         );
         break;
       }

@@ -1,4 +1,4 @@
-import { COL_CONF_MAIL } from '../../../src/config/schema';
+import { COL_CONF_MAIL } from '../../../src/domain/schema';
 import { ConfigurazioneEmail } from '../../../src/domain/entities/ConfigurazioneEmail';
 import { ConfigurationError } from '../../../src/domain/errors/DomainError';
 import { GestioneArticolazione } from '../../../src/domain/value-objects/enums';

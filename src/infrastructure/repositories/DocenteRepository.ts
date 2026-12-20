@@ -2,7 +2,7 @@ import { Docente } from '../../domain/entities/Docente';
 import { DocentiPerDipartimentoSpec } from '../../domain/specifications/DocenteSpecs';
 import type { IDocenteRepository } from '../../domain/repositories/IDocenteRepository';
 import type { DipartimentoId } from '../../domain/value-objects/DipartimentoId';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * DOCENTI repository on the DomainRepositoryLib Repository base (PK = EMAIL,

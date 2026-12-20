@@ -1,4 +1,4 @@
-import { COL_CONF_AZIONI } from '../../config/schema';
+import { COL_CONF_AZIONI } from '../schema';
 import { ASSI_AZIONE } from '../value-objects/enums';
 import { AldoEntity } from './AldoEntity';
 import { ConfigurationError } from '../errors/DomainError';

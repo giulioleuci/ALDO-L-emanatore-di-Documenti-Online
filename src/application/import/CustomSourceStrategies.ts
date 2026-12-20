@@ -11,6 +11,12 @@ const SPREADSHEET_MIME = 'application/vnd.google-apps.spreadsheet';
  * strategies below behave identically to the library's own SheetById source
  * without ALDO re-deriving that logic by hand.
  */
+const readOptionsFrom = (config: Record<string, unknown>) => ({
+  tabName: typeof config['tabName'] === 'string' ? config['tabName'] : undefined,
+  range: typeof config['range'] === 'string' ? config['range'] : undefined,
+  hasHeaders: config['hasHeaders'] !== false
+});
+
 function readSheetRows(
   logger: LoggerService,
   sheets: SpreadsheetService,
@@ -49,11 +55,7 @@ export function createCercaCartelleClasseStrategy(
     protected _extractData(config: Record<string, unknown>): Record<string, unknown>[] {
       this._validateConfig(config, ['folderTipo']);
       const folderTipo = String(config['folderTipo']);
-      const readOptions = {
-        tabName: typeof config['tabName'] === 'string' ? config['tabName'] : undefined,
-        range: typeof config['range'] === 'string' ? config['range'] : undefined,
-        hasHeaders: config['hasHeaders'] !== false
-      };
+      const readOptions = readOptionsFrom(config);
       const out: Record<string, unknown>[] = [];
       for (const classe of classi.findAttive()) {
         const cartelle = logFold.findByClasse(classe).filter((f) => f.idGen === folderTipo);
@@ -91,11 +93,7 @@ export function createCercaDocumentiStrategy(
       const idGen = String(config['idGen']);
       const tipo = typeof config['tipo'] === 'string' ? config['tipo'] : undefined;
       const stato = typeof config['stato'] === 'string' ? config['stato'] : undefined;
-      const readOptions = {
-        tabName: typeof config['tabName'] === 'string' ? config['tabName'] : undefined,
-        range: typeof config['range'] === 'string' ? config['range'] : undefined,
-        hasHeaders: config['hasHeaders'] !== false
-      };
+      const readOptions = readOptionsFrom(config);
       const documenti = logDocs
         .findAll()
         .filter(

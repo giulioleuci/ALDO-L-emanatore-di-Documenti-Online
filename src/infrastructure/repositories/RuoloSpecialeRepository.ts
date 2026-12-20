@@ -1,6 +1,6 @@
 import { RuoloSpeciale } from '../../domain/entities/RuoloSpeciale';
 import type { IRuoloSpecialeRepository } from '../../domain/repositories/IRuoloSpecialeRepository';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * RUOLI repository on the DomainRepositoryLib Repository base. Small, stable
@@ -10,18 +10,14 @@ export class RuoloSpecialeRepository
   extends Repository<RuoloSpeciale>
   implements IRuoloSpecialeRepository
 {
-  // Named listCache (not `cache`): DomainRepositoryLib's base Repository
-  // already owns a `this.cache` field (a CacheService slot used by findById);
-  // reusing that name silently breaks findById after this local cache populates.
-  private listCache: RuoloSpeciale[] | null = null;
+  private readonly tutte = new LazyRef(() => this.findAll());
 
   constructor(database: RepositoryDatabase) {
     super(database, TABLE.RUOLI, RuoloSpeciale);
   }
 
   private all(): RuoloSpeciale[] {
-    if (this.listCache === null) this.listCache = this.findAll();
-    return this.listCache;
+    return this.tutte.get();
   }
 
   findAllCached(): RuoloSpeciale[] {

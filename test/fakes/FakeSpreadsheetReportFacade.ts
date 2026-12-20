@@ -1,4 +1,4 @@
-import type { ISpreadsheetReportFacade } from '../../src/infrastructure/facades/SpreadsheetReportFacade';
+import type { ISpreadsheetReportFacade } from '../../src/application/ports/ISpreadsheetReportFacade';
 
 export class FakeSpreadsheetReportFacade implements ISpreadsheetReportFacade {
   public readonly reports: Array<{ nome: string; folderId: string; righe: string[][] }> = [];

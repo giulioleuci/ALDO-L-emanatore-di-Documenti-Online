@@ -5,7 +5,7 @@ import {
   riprendiJobSospeso
 } from '../../../src/config/Bootstrap';
 import type { ServiceContainer } from '../../../src/config/ServiceContainer';
-import { COL_LOG_DOCS, COL_LOG_MAIL, TABLE } from '../../../src/config/schema';
+import { COL_LOG_DOCS, COL_LOG_MAIL, TABLE } from '../../../src/domain/schema';
 import {
   registerJobRunnerChecks,
   registerJobRunnerDocGenChecks,

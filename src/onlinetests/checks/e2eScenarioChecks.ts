@@ -17,7 +17,7 @@ import type {
 import type { DocumentGenerationService } from '../../application/services/DocumentGenerationService';
 import type { EmailDb } from '../../application/services/EmailNotificationService';
 import type { ImportService } from '../../application/services/ImportService';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
 import { MateriaRepository } from '../../infrastructure/repositories/MateriaRepository';
 import { tipoPianoLabel } from '../../application/context-engine/mappers/labels';
 import {
@@ -27,7 +27,7 @@ import {
   COL_ASL,
   COL_LOG_MAIL,
   COL_ALUNNI
-} from '../../config/schema';
+} from '../../domain/schema';
 import { GestioneSupplenti, TipoPiano } from '../../domain/value-objects/enums';
 import {
   ALL_CLASSI_E2E,

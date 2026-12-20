@@ -26,16 +26,16 @@ test('shouldGenerate: null CONDIZIONE → true; else evaluated by the engine (06
   const r = repo();
   const cd1 = r.findById('CD1')!; // CONDIZIONE null
   const esame = r.findById('CD_ESAME')!; // CONDIZIONE {{focus.classe.isTerminale}}
-  expect(r.shouldGenerate(cd1, {}, engine)).toBe(true);
-  expect(r.shouldGenerate(esame, ctx(true), engine)).toBe(true);
-  expect(r.shouldGenerate(esame, ctx(false), engine)).toBe(false);
+  expect(cd1.shouldGenerate({}, engine)).toBe(true);
+  expect(esame.shouldGenerate(ctx(true), engine)).toBe(true);
+  expect(esame.shouldGenerate(ctx(false), engine)).toBe(false);
 });
 
 test('resolveTemplateId: simple form + conditional array first-match (10 Step 6)', () => {
   const r = repo();
-  expect(r.resolveTemplateId(r.findById('CD1')!, {}, engine)).toBe('tmpl_verbale'); // simple {templateId}
-  expect(r.resolveTemplateId(r.findById('CD_ESAME')!, ctx(true), engine)).toBe('tmpl_esame'); // first cond matches
-  expect(r.resolveTemplateId(r.findById('CD_ESAME')!, ctx(false), engine)).toBe('tmpl_default'); // falls to true
+  expect(r.findById('CD1')!.resolveTemplateId({}, engine)).toBe('tmpl_verbale'); // simple {templateId}
+  expect(r.findById('CD_ESAME')!.resolveTemplateId(ctx(true), engine)).toBe('tmpl_esame'); // first cond matches
+  expect(r.findById('CD_ESAME')!.resolveTemplateId(ctx(false), engine)).toBe('tmpl_default'); // falls to true
 });
 
 test('resolveTemplateId throws when no template applies', () => {
@@ -50,5 +50,5 @@ test('resolveTemplateId throws when no template applies', () => {
     ]
   });
   const r = new ConfigurazioneDocumentoRepository(db);
-  expect(() => r.resolveTemplateId(r.findById('X')!, {}, engine)).toThrow(PipelineError);
+  expect(() => r.findById('X')!.resolveTemplateId({}, engine)).toThrow(PipelineError);
 });

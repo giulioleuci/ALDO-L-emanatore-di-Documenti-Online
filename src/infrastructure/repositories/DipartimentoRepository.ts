@@ -2,7 +2,7 @@ import { Dipartimento } from '../../domain/entities/Dipartimento';
 import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
 import type { DipartimentoId } from '../../domain/value-objects/DipartimentoId';
 import type { MateriaId } from '../../domain/value-objects/MateriaId';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * DIPART repository on the DomainRepositoryLib Repository base. Small, stable
@@ -14,18 +14,14 @@ export class DipartimentoRepository
   extends Repository<Dipartimento>
   implements IDipartimentoRepository
 {
-  // Named listCache (not `cache`): DomainRepositoryLib's base Repository
-  // already owns a `this.cache` field (a CacheService slot used by findById);
-  // reusing that name silently breaks findById after this local cache populates.
-  private listCache: Dipartimento[] | null = null;
+  private readonly tutte = new LazyRef(() => this.findAll());
 
   constructor(database: RepositoryDatabase) {
     super(database, TABLE.DIPART, Dipartimento);
   }
 
   private all(): Dipartimento[] {
-    if (this.listCache === null) this.listCache = this.findAll();
-    return this.listCache;
+    return this.tutte.get();
   }
 
   findByIdCached(id: DipartimentoId): Dipartimento | null {

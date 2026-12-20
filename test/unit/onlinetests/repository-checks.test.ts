@@ -21,7 +21,7 @@ import { FakeGmailFacade } from '../../fakes/FakeGmailFacade';
 import { FakeTemplateEngine } from '../../fakes/FakeTemplateEngine';
 import { ExpressionEngineFacade } from '../../../src/infrastructure/facades/ExpressionEngineFacade';
 import { fixtureTables } from '../../fixtures/tables';
-import type { Row } from '../../../src/infrastructure/db/Database';
+import type { Row } from '../../../src/application/ports/IDatabase';
 import {
   ALL_CLASSI,
   SharedTestDatabaseBuilder,
@@ -41,8 +41,8 @@ import {
   COL_CLASSI,
   COL_MATERIE,
   COL_SUPPLENZE,
-  COL_VARIAZIONI_CATTEDRA
-} from '../../../src/config/schema';
+  COL_VARIAZIONI
+} from '../../../src/domain/schema';
 
 const NOW = new Date('2026-07-12T09:00:00Z');
 
@@ -373,16 +373,16 @@ describe('registerRepositoryChecks', () => {
     expect(rows[TABLE.VARIAZIONI_CATTEDRA]).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          [COL_VARIAZIONI_CATTEDRA.CLASSI]: CLASSE_A,
-          [COL_VARIAZIONI_CATTEDRA.MATERIE]: 'MAT',
-          [COL_VARIAZIONI_CATTEDRA.TITOLARE]: e2eDocenteEmail(1),
-          [COL_VARIAZIONI_CATTEDRA.NUOVO_TITOLARE]: e2eDocenteEmail(10)
+          [COL_VARIAZIONI.CLASSI]: CLASSE_A,
+          [COL_VARIAZIONI.MATERIE]: 'MAT',
+          [COL_VARIAZIONI.TITOLARE]: e2eDocenteEmail(1),
+          [COL_VARIAZIONI.NUOVO_TITOLARE]: e2eDocenteEmail(10)
         }),
         expect.objectContaining({
-          [COL_VARIAZIONI_CATTEDRA.CLASSI]: CLASSE_A,
-          [COL_VARIAZIONI_CATTEDRA.MATERIE]: 'IRC',
-          [COL_VARIAZIONI_CATTEDRA.TITOLARE]: e2eDocenteEmail(6),
-          [COL_VARIAZIONI_CATTEDRA.NUOVO_TITOLARE]: e2eDocenteEmail(12)
+          [COL_VARIAZIONI.CLASSI]: CLASSE_A,
+          [COL_VARIAZIONI.MATERIE]: 'IRC',
+          [COL_VARIAZIONI.TITOLARE]: e2eDocenteEmail(6),
+          [COL_VARIAZIONI.NUOVO_TITOLARE]: e2eDocenteEmail(12)
         })
       ])
     );

@@ -1,6 +1,6 @@
 import type { GeneratorStrategy } from './GeneratorStrategy';
 import type { Cdu } from '../context-engine/Cdu';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
 
 /**
  * DOC_PERSONALIZZATO generator (10 §9): renders the complete focused-plan CDU.

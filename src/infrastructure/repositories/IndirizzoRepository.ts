@@ -1,6 +1,6 @@
 import { Indirizzo } from '../../domain/entities/Indirizzo';
 import type { IndirizzoId } from '../../domain/value-objects/IndirizzoId';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * INDIRIZZI repository on the DomainRepositoryLib Repository base. INDIRIZZI is a
@@ -8,10 +8,7 @@ import { TABLE } from '../../config/schema';
  * session (ref 06 §Caching).
  */
 export class IndirizzoRepository extends Repository<Indirizzo> {
-  // Named listCache (not `cache`): DomainRepositoryLib's base Repository
-  // already owns a `this.cache` field (a CacheService slot used by findById);
-  // reusing that name silently breaks findById after this local cache populates.
-  private listCache: Indirizzo[] | null = null;
+  private readonly tutte = new LazyRef(() => this.findAll());
 
   constructor(database: RepositoryDatabase) {
     super(database, TABLE.INDIRIZZI, Indirizzo);
@@ -19,8 +16,7 @@ export class IndirizzoRepository extends Repository<Indirizzo> {
 
   /** All indirizzi, loaded once and cached for the session. */
   private all(): Indirizzo[] {
-    if (this.listCache === null) this.listCache = this.findAll();
-    return this.listCache;
+    return this.tutte.get();
   }
 
   findByIdCached(id: IndirizzoId): Indirizzo | null {

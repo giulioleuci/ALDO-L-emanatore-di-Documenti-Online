@@ -3,9 +3,9 @@ import type { Cdu } from '../../application/context-engine/Cdu';
 import { recipe } from '../../application/context-engine/Recipe';
 import type { EmailDb } from '../../application/services/EmailNotificationService';
 import type { ServiceContainer } from '../../config/ServiceContainer';
-import { COL_CONF_DOC, COL_CONF_MAIL, TABLE } from '../../config/schema';
+import { COL_CONF_DOC, COL_CONF_MAIL, TABLE } from '../../domain/schema';
 import { ValidationError } from '../../domain/errors/DomainError';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
 import { TemplateEngineFacade } from '../../infrastructure/facades/TemplateEngineFacade';
 import {
   CLASSE_A,

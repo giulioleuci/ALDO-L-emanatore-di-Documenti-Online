@@ -1,3 +1,4 @@
+import { buildStoricoRepos } from '../../../../src/infrastructure/storico/StoricoRepos';
 import { ContextBuilder } from '../../../../src/application/context-engine/ContextBuilder';
 import { SchoolProvider } from '../../../../src/application/context-engine/providers/SchoolProvider';
 import { ClasseProvider } from '../../../../src/application/context-engine/providers/ClasseProvider';
@@ -23,7 +24,7 @@ import type {
 } from '../../../../src/application/storico/StoricoDatabaseProvider';
 import { FakeDatabase } from '../../../fakes/FakeDatabase';
 import { fixtureTables } from '../../../fixtures/tables';
-import type { Row } from '../../../../src/infrastructure/db/Database';
+import type { Row } from '../../../../src/application/ports/IDatabase';
 
 function noHistory(): StoricoDatabaseProvider {
   return { anniStorici: () => [] };
@@ -187,7 +188,16 @@ test('AlunnoProvider: presenza.annoPrecedente.isPresente is true when a previous
   const priorDb = new FakeDatabase(priorTables);
   const storicoDb: StoricoDatabaseProvider = {
     anniStorici: (profondita: number): AnnoStorico[] =>
-      profondita > 0 ? [{ anno: '2025-2026', db: priorDb, logDocs: {} as never }] : []
+      profondita > 0
+        ? [
+            {
+              anno: '2025-2026',
+              db: priorDb,
+              repos: buildStoricoRepos(priorDb),
+              logDocs: {} as never
+            }
+          ]
+        : []
   };
   // presenza.annoPrecedente is gated behind includiStorico (matches every other
   // historical-data provider in the recipe) — must opt in for this fake to be consulted.

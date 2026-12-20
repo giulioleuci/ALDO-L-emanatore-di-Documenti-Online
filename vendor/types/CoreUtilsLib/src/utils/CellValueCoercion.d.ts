@@ -19,4 +19,19 @@ export declare class CellValueCoercion {
      * @returns {*} Coerced primitive, or the original value if not coercible.
      */
     static coerceValue(value: unknown): unknown;
+    /**
+     * Parses a JSON cell. Blank/nullish cells (unset, or the '' a live Sheets
+     * round-trip returns) yield `fallback`; malformed JSON still throws.
+     * @param {*} raw Raw cell value (string, or an already-parsed value).
+     * @param {*} fallback Value returned for a blank cell.
+     * @returns {*} Parsed value, the non-string input unchanged, or `fallback`.
+     */
+    static parseJson<T>(raw: unknown, fallback: T): T;
+    /**
+     * Normalizes a raw cell value into text: nullish becomes '', everything
+     * else is stringified.
+     * @param {*} raw Raw cell data.
+     * @returns {string} Cell text.
+     */
+    static toText(raw: unknown): string;
 }

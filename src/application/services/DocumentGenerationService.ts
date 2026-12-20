@@ -1,9 +1,8 @@
 import type { ClasseId } from '../../domain/value-objects/ClasseId';
-import type { IDatabase, Row } from '../../infrastructure/db/Database';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import type { IExpressionEngine } from '../../infrastructure/facades/ExpressionEngineFacade';
-import type { IConfigurazioneDocumentoRepository } from '../../domain/repositories/IConfigurazioneDocumentoRepository';
+import type { IDatabase, Row } from '../ports/IDatabase';
+import type { IDriveFacade } from '../ports/IDriveFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
+import type { IExpressionEngine } from '../ports/IExpressionEngine';
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
 import type { ContextBuilder } from '../context-engine/ContextBuilder';
 import type { Cdu } from '../context-engine/Cdu';
@@ -21,12 +20,12 @@ import {
   RegisterDocumentStep,
   MarkPianoGeneratoStep,
   PostProcessStep,
-  CRITICAL_STEPS,
-  type IRoleResolver
+  CRITICAL_STEPS
 } from '../pipelines/documentSteps';
+import type { IRoleResolver } from '../ports/IRoleResolver';
 import type { PostProcessDb } from '../pipelines/standaloneActions';
 import { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
-import { TABLE, COL_CONF_DOC } from '../../config/schema';
+import { TABLE, COL_CONF_DOC } from '../../domain/schema';
 import { PipelineError } from '../../domain/errors/DomainError';
 import type { TipoPiano } from '../../domain/value-objects/enums';
 import type { IPianoRepository } from '../../domain/repositories/IPianoRepository';
@@ -43,7 +42,6 @@ export interface DocumentGenerationDeps {
   templates: ITemplateEngine;
   /** GasExpressionEngineLib port (CONDIZIONE + conditional MODELLI). */
   expressionEngine: IExpressionEngine;
-  configs: IConfigurazioneDocumentoRepository;
   /** Needed to expand an articulated parent target into its partner classes (ARTICOLAZIONE.md item 4). */
   classi: IClasseRepository;
   /** Role -> Email resolver for ACL application (14 §1); RisolutoreRuoliService satisfies it. */
@@ -104,7 +102,6 @@ export class DocumentGenerationService {
   private readonly strategyFactory: DocumentStrategyFactory;
   private readonly templates: ITemplateEngine;
   private readonly expressionEngine: IExpressionEngine;
-  private readonly configs: IConfigurazioneDocumentoRepository;
   private readonly classi: IClasseRepository;
   private readonly roleResolver: IRoleResolver;
   private readonly storicoDocumenti: StoricoDocumentiService;
@@ -120,7 +117,6 @@ export class DocumentGenerationService {
     this.strategyFactory = deps.strategyFactory;
     this.templates = deps.templates;
     this.expressionEngine = deps.expressionEngine;
-    this.configs = deps.configs;
     this.classi = deps.classi;
     this.roleResolver = deps.roleResolver;
     this.storicoDocumenti = deps.storicoDocumenti;
@@ -397,11 +393,11 @@ export class DocumentGenerationService {
       logPosition: { depth: 1, isLast: false, ancestorHasNext: [] }
     });
     pipeline
-      .addStep(new AnalyzeContextStep(this.logger, this.configs, this.expressionEngine))
+      .addStep(new AnalyzeContextStep(this.logger, this.expressionEngine))
       .addStep(new CheckDuplicatesStep(this.logger, this.db, this.templates))
       .addStep(new PrepareInfrastructureStep(this.logger, this.drive, this.db, this.templates))
       .addStep(new GenerateNameStep(this.logger, this.templates))
-      .addStep(new SelectTemplateStep(this.logger, this.configs, this.expressionEngine))
+      .addStep(new SelectTemplateStep(this.logger, this.expressionEngine))
       .addStep(new CloneTemplateStep(this.logger, this.drive))
       .addStep(new RenderTemplateStep(this.logger, this.strategyFactory))
       .addStep(

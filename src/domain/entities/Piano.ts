@@ -1,5 +1,5 @@
 import { TipoPiano } from '../value-objects/enums';
-import { COL_PIANI } from '../../config/schema';
+import { COL_PIANI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type PianoData = {
@@ -39,9 +39,7 @@ export class Piano extends AldoEntity {
   }
 
   getParametri(): Record<string, unknown> {
-    return this.parametriRaw === null || this.parametriRaw.trim() === ''
-      ? {}
-      : (JSON.parse(this.parametriRaw) as Record<string, unknown>);
+    return CellValueCoercion.parseJson<Record<string, unknown>>(this.parametriRaw, {});
   }
 
   override toData(): EntityData {

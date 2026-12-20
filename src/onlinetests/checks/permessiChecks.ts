@@ -1,9 +1,7 @@
 import type { ServiceContainer } from '../../config/ServiceContainer';
 import { ValidationError } from '../../domain/errors/DomainError';
-import {
-  SessionActiveUserFacade,
-  type IActiveUserFacade
-} from '../../infrastructure/facades/ActiveUserFacade';
+import { type IActiveUserFacade } from '../../application/ports/IActiveUserFacade';
+import { SessionActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
 import type { DrivePermissionEvidence } from './aclRealiChecks';
 import type { SharedTestDatabase } from '../data/SharedTestDatabaseBuilder';
 import { groupName, type TestRunner } from '../report/OnlineTestReport';

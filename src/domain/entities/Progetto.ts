@@ -1,5 +1,5 @@
 import { TipoProgetto } from '../value-objects/enums';
-import { COL_PROGETTI } from '../../config/schema';
+import { COL_PROGETTI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type ProgettoData = {

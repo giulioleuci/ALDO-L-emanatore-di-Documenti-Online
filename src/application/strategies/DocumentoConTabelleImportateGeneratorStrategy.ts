@@ -1,7 +1,7 @@
 import { DocumentoGenericoGeneratorStrategy } from './DocumentoGenericoGeneratorStrategy';
 import type { Cdu } from '../context-engine/Cdu';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import type { IDocumentTableFacade } from '../../infrastructure/facades/DocumentTableFacade';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
+import type { IDocumentTableFacade } from '../ports/IDocumentTableFacade';
 import type { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
 import type { ILogDocumentoRepository } from '../../domain/repositories/ILogDocumentoRepository';
 import { getClasseEntity } from '../context-engine/techEntities';

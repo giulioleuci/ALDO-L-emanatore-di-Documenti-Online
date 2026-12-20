@@ -7,7 +7,7 @@ import {
   VariazioniPerClasseSpec,
   VariazioniPerTitolareSpec
 } from '../../domain/specifications/VariazioneCattedraSpecs';
-import { TABLE, COL_VARIAZIONI } from '../../config/schema';
+import { TABLE, COL_VARIAZIONI } from '../../domain/schema';
 import {
   VariazioneCattedraTitolareNonTrovatoError,
   VariazioneCattedraInconsistenteError

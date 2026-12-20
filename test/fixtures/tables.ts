@@ -1,5 +1,5 @@
-import type { Row } from '../../src/infrastructure/db/Database';
-import { COL_CONF_MAIL } from '../../src/config/schema';
+import type { Row } from '../../src/application/ports/IDatabase';
+import { COL_CONF_MAIL } from '../../src/domain/schema';
 
 export function fixtureTables(): Record<string, Row[]> {
   return {

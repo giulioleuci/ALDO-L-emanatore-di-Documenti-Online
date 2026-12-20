@@ -1,4 +1,4 @@
-import { COL_CARENZE } from '../../config/schema';
+import { COL_CARENZE } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 /**

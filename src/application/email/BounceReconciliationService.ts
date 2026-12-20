@@ -1,7 +1,7 @@
 import type { ILogEmailRepository } from '../../domain/repositories/ILogEmailRepository';
 import type { IMasterSheetRepository } from '../../domain/repositories/IMasterSheetRepository';
-import type { IGmailFacade } from '../../infrastructure/facades/GmailServiceFacade';
-import type { IActiveUserFacade } from '../../infrastructure/facades/ActiveUserFacade';
+import type { IGmailFacade } from '../ports/IGmailFacade';
+import type { IActiveUserFacade } from '../ports/IActiveUserFacade';
 import { StatoEmail } from '../../domain/value-objects/enums';
 import { PipelineError } from '../../domain/errors/DomainError';
 import { parseNdr } from './NdrParser';

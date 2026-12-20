@@ -1,13 +1,8 @@
-import { ClasseRepository } from '../../infrastructure/repositories/ClasseRepository';
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
-import { CarenzaRepository } from '../../infrastructure/repositories/CarenzaRepository';
-import { LogDocumentoRepository } from '../../infrastructure/repositories/LogDocumentoRepository';
-import { LogCartellaRepository } from '../../infrastructure/repositories/LogCartellaRepository';
-import { DipartimentoRepository } from '../../infrastructure/repositories/DipartimentoRepository';
-import { MateriaRepository } from '../../infrastructure/repositories/MateriaRepository';
 import type { ICarenzaRepository } from '../../domain/repositories/ICarenzaRepository';
 import type { ILogDocumentoRepository } from '../../domain/repositories/ILogDocumentoRepository';
 import type { ILogCartellaRepository } from '../../domain/repositories/ILogCartellaRepository';
+import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
 import type { Carenza } from '../../domain/entities/Carenza';
 import type { LogDocumento } from '../../domain/entities/LogDocumento';
@@ -66,25 +61,37 @@ function visibileAUtente(
  * not re-query per recipient. Keep one instance per pipeline execution (same
  * GAS session) and discard it afterwards.
  */
+/** Repositories AggregatoreDati reads through; built once in the composition root. */
+export interface AggregatoreRepos {
+  classi: IClasseRepository;
+  carenze: ICarenzaRepository;
+  logDocs: ILogDocumentoRepository;
+  logFold: ILogCartellaRepository;
+  dipartimenti: IDipartimentoRepository;
+  materie: IMateriaRepository;
+}
+
 export class AggregatoreDati {
   private readonly classi: IClasseRepository;
   private readonly carenze: ICarenzaRepository;
   private readonly logDocs: ILogDocumentoRepository;
   private readonly logFold: ILogCartellaRepository;
-  private readonly dipartimenti: DipartimentoRepository;
+  private readonly dipartimenti: IDipartimentoRepository;
   private readonly materie: IMateriaRepository;
 
   private carenzeCache: Carenza[] | null = null;
   private documentiCache: LogDocumento[] | null = null;
   private cartelleCache: LogCartella[] | null = null;
 
-  constructor(database: RepositoryDatabase) {
-    this.classi = new ClasseRepository(database);
-    this.carenze = new CarenzaRepository(database);
-    this.logDocs = new LogDocumentoRepository(database, new LazyRef(() => this.classi));
-    this.logFold = new LogCartellaRepository(database);
-    this.dipartimenti = new DipartimentoRepository(database);
-    this.materie = new MateriaRepository(database);
+  constructor(repos: AggregatoreRepos) {
+    ({
+      classi: this.classi,
+      carenze: this.carenze,
+      logDocs: this.logDocs,
+      logFold: this.logFold,
+      dipartimenti: this.dipartimenti,
+      materie: this.materie
+    } = repos);
   }
 
   /** CARENZE of one student, most recent first (14 §2). */
@@ -236,7 +243,7 @@ export class AggregatoreDati {
   ): LogDocumento[] | null {
     const filtri = this.parseFiltri(params.filtri, 'documenti', 'documentiPerUtente', logger);
     if (filtri === null) return null;
-    if (!this.isNonEmpty(params.utenteEmail))
+    if (!TypeGuards.isNonEmptyString(params.utenteEmail))
       return this.warnScope('documentiPerUtente', 'utenteEmail mancante', logger);
     return this.getDocumentiPerUtente(
       params.utenteEmail,
@@ -283,7 +290,7 @@ export class AggregatoreDati {
   ): LogCartella[] | null {
     const filtri = this.parseFiltri(params.filtri, 'cartelle', 'cartellePerUtente', logger);
     if (filtri === null) return null;
-    if (!this.isNonEmpty(params.utenteEmail))
+    if (!TypeGuards.isNonEmptyString(params.utenteEmail))
       return this.warnScope('cartellePerUtente', 'utenteEmail mancante', logger);
     return this.getCartellePerUtente(
       params.utenteEmail,
@@ -326,12 +333,12 @@ export class AggregatoreDati {
   }
 
   private classeEsiste(classeId: string | undefined): boolean {
-    if (!this.isNonEmpty(classeId)) return false;
+    if (!TypeGuards.isNonEmptyString(classeId)) return false;
     return this.classi.findById(ClasseId.of(classeId)) !== null;
   }
 
   private dipartimentoEsiste(dipartimentoId: string | undefined): boolean {
-    if (!this.isNonEmpty(dipartimentoId)) return false;
+    if (!TypeGuards.isNonEmptyString(dipartimentoId)) return false;
     return this.dipartimenti.findByIdCached(DipartimentoId.of(dipartimentoId)) !== null;
   }
 
@@ -360,10 +367,6 @@ export class AggregatoreDati {
     if (filtri === undefined) return cartelle;
     const spec = specCartelle(filtri);
     return cartelle.filter((cartella) => spec.isSatisfiedBy(cartella));
-  }
-
-  private isNonEmpty(value: string | undefined): value is string {
-    return typeof value === 'string' && value.trim().length > 0;
   }
 
   private allCarenze(): Carenza[] {

@@ -1,6 +1,6 @@
 import { AlunniAttiviSpec } from '../../../src/domain/specifications/AlunniAttiviSpec';
 import { Alunno } from '../../../src/domain/entities/Alunno';
-import { COL_ALUNNI } from '../../../src/config/schema';
+import { COL_ALUNNI } from '../../../src/domain/schema';
 
 test('isSatisfiedBy true only for active entities (repository fallback)', () => {
   const spec = new AlunniAttiviSpec();

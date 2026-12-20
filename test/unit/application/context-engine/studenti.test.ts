@@ -3,7 +3,7 @@ import type { IClasseRepository } from '../../../../src/domain/repositories/ICla
 import { Classe } from '../../../../src/domain/entities/Classe';
 import { Alunno } from '../../../../src/domain/entities/Alunno';
 import { ArticolazioneConfig } from '../../../../src/domain/value-objects/ArticolazioneConfig';
-import { COL_ALUNNI } from '../../../../src/config/schema';
+import { COL_ALUNNI } from '../../../../src/domain/schema';
 
 function alunno(email: string): Alunno {
   return new Alunno({ [COL_ALUNNI.EMAIL]: email });

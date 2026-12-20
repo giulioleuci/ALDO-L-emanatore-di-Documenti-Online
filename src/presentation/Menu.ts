@@ -1,4 +1,4 @@
-import type { IUiFacade, MenuVoce } from '../infrastructure/facades/UiFacade';
+import type { IUiFacade, MenuVoce } from './ports';
 
 /**
  * Presentation layer (15 §1-§4): NO business logic — collect input, validate
@@ -31,7 +31,7 @@ export function costruisciMenu(ui: IUiFacade): void {
  * delegation. `avvia` receives the configuration id and must not be invoked
  * when the input is empty/cancelled.
  */
-export function avvioPersonalizzato(
+function avvioPersonalizzato(
   ui: IUiFacade,
   titolo: string,
   promptId: string,
@@ -46,7 +46,7 @@ export function avvioPersonalizzato(
   try {
     avvia(configId);
   } catch (e) {
-    ui.mostraMessaggio(titolo, `Errore: ${e instanceof Error ? e.message : String(e)}`);
+    ui.mostraMessaggio(titolo, `Errore: ${BaseError.messageOf(e)}`);
   }
 }
 
@@ -72,7 +72,7 @@ export function menuImportazioni(ui: IUiFacade, avvia: (configId: string) => voi
   avvioPersonalizzato(ui, 'IMPORTAZIONI', "Inserisci l'ID di configurazione (CONF_IMP.ID):", avvia);
 }
 
-export const PAROLA_CONFERMA = 'CONFERMA';
+const PAROLA_CONFERMA = 'CONFERMA';
 
 /**
  * Wrapper scheme for launchers that take no configuration id but DO need an
@@ -95,7 +95,7 @@ export function avvioConConferma(
   try {
     ui.mostraMessaggio(titolo, esegui());
   } catch (e) {
-    ui.mostraMessaggio(titolo, `Errore: ${e instanceof Error ? e.message : String(e)}`);
+    ui.mostraMessaggio(titolo, `Errore: ${BaseError.messageOf(e)}`);
   }
 }
 
@@ -153,6 +153,6 @@ export function menuEsecuzioneAzioni(
   try {
     avvia(ids);
   } catch (e) {
-    ui.mostraMessaggio(titolo, `Errore: ${e instanceof Error ? e.message : String(e)}`);
+    ui.mostraMessaggio(titolo, `Errore: ${BaseError.messageOf(e)}`);
   }
 }

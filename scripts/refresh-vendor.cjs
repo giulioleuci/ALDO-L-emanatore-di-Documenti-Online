@@ -19,15 +19,31 @@ if (!fs.existsSync(path.join(monorepo, 'src', 'index.ts'))) {
 
 console.log('Building GasLibraryFactory (testing mode)...');
 execSync('npm run build:types', { cwd: monorepo, stdio: 'inherit' });
-execSync('npm run build:testing -- --online-tests=false', { cwd: monorepo, stdio: 'inherit' });
 
+// Two bundles: the full one (online tests, Jest) and one without GasOnlineTestFramework (production).
 const built = path.join(monorepo, 'dist', 'Code.js');
-if (!fs.existsSync(built)) {
-  console.error('GasLibraryFactory dist/Code.js not produced');
-  process.exit(1);
+const BUNDLES = [
+  ['gaslibs.Code.js', 'npm run build:testing -- --online-tests=false'],
+  [
+    'gaslibs.production.Code.js',
+    'npm run build:testing -- --online-tests=false --test-framework=false'
+  ]
+];
+const checksums = [];
+fs.mkdirSync(vendorDir, { recursive: true });
+for (const [name, cmd] of BUNDLES) {
+  execSync(cmd, { cwd: monorepo, stdio: 'inherit' });
+  if (!fs.existsSync(built)) {
+    console.error('GasLibraryFactory dist/Code.js not produced');
+    process.exit(1);
+  }
+  const target = path.join(vendorDir, name);
+  fs.copyFileSync(built, target);
+  checksums.push(
+    `${crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex')}  ${name}`
+  );
 }
 
-fs.mkdirSync(vendorDir, { recursive: true });
 const typesDir = path.join(vendorDir, 'types');
 fs.rmSync(typesDir, { recursive: true, force: true });
 fs.cpSync(path.join(monorepo, '.cache', 'types'), typesDir, { recursive: true });
@@ -42,11 +58,7 @@ fs.writeFileSync(
   path.join(vendorDir, 'tsconfig.json'),
   JSON.stringify({ compilerOptions: { paths } }, null, 2) + '\n'
 );
-const dest = path.join(vendorDir, 'gaslibs.Code.js');
-fs.copyFileSync(built, dest);
-
-const checksum = crypto.createHash('sha256').update(fs.readFileSync(dest)).digest('hex');
-fs.writeFileSync(path.join(vendorDir, 'CHECKSUM'), checksum + '\n');
+fs.writeFileSync(path.join(vendorDir, 'CHECKSUM'), checksums.join('\n') + '\n');
 
 let version = 'unknown';
 try {
@@ -54,6 +66,14 @@ try {
 } catch (_err) {
   // best-effort: keep version = 'unknown' if package.json is unreadable/unparsable
 }
-fs.writeFileSync(path.join(vendorDir, 'VERSION'), `${version}\n`);
+// Pin the exact GLF commit: package.json's version does not change per commit.
+let commit = 'unknown';
+try {
+  const git = (args) => execSync(`git -C "${monorepo}" ${args}`, { encoding: 'utf8' }).trim();
+  commit = git('rev-parse --short HEAD') + (git('status --porcelain') === '' ? '' : '-dirty');
+} catch (_err) {
+  // best-effort: GLF may not be a git checkout
+}
+fs.writeFileSync(path.join(vendorDir, 'VERSION'), `${version} ${commit}\n`);
 
-console.log(`vendor: refreshed gaslibs.Code.js (v${version}, sha256 ${checksum.slice(0, 12)}...)`);
+console.log(`vendor: refreshed ${BUNDLES.map(([n]) => n).join(', ')} (v${version} ${commit})`);

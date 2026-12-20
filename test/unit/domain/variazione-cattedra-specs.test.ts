@@ -5,7 +5,7 @@ import {
 import { VariazioneCattedra } from '../../../src/domain/entities/VariazioneCattedra';
 import { ClasseId } from '../../../src/domain/value-objects/ClasseId';
 import { Email } from '../../../src/domain/value-objects/Email';
-import { COL_VARIAZIONI } from '../../../src/config/schema';
+import { COL_VARIAZIONI } from '../../../src/domain/schema';
 
 function variazione(overrides: Record<string, unknown> = {}): VariazioneCattedra {
   return new VariazioneCattedra({

@@ -4,7 +4,7 @@ import type {
   DocTablePlaceholder,
   IDocumentTableFacade,
   TablePlaceholder
-} from '../../../src/infrastructure/facades/DocumentTableFacade';
+} from '../../../src/application/ports/IDocumentTableFacade';
 import type { Cdu } from '../../../src/application/context-engine/Cdu';
 import { LogDocumento } from '../../../src/domain/entities/LogDocumento';
 import type { ConfigurazioneDocumento } from '../../../src/domain/entities/ConfigurazioneDocumento';

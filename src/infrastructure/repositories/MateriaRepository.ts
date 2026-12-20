@@ -1,17 +1,14 @@
 import { Materia } from '../../domain/entities/Materia';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
 import type { MateriaId } from '../../domain/value-objects/MateriaId';
-import { TABLE } from '../../config/schema';
+import { TABLE } from '../../domain/schema';
 
 /**
  * MATERIE repository on the DomainRepositoryLib Repository base. Small, stable
  * lookup table: loaded once and cached for the session (ref 06 §4/§Caching).
  */
 export class MateriaRepository extends Repository<Materia> implements IMateriaRepository {
-  // Named listCache (not `cache`): DomainRepositoryLib's base Repository
-  // already owns a `this.cache` field (a CacheService slot used by findById);
-  // reusing that name silently breaks findById after this local cache populates.
-  private listCache: Materia[] | null = null;
+  private readonly tutte = new LazyRef(() => this.findAll());
   private sigleCache: string[] | null = null;
 
   constructor(database: RepositoryDatabase) {
@@ -19,8 +16,7 @@ export class MateriaRepository extends Repository<Materia> implements IMateriaRe
   }
 
   private all(): Materia[] {
-    if (this.listCache === null) this.listCache = this.findAll();
-    return this.listCache;
+    return this.tutte.get();
   }
 
   findAllCached(): Materia[] {

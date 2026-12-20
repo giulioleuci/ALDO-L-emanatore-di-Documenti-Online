@@ -1,6 +1,11 @@
-import type { IDatabase, IReadableTable, Row, IndexedLookup } from './Database';
+import type {
+  IDatabase,
+  IReadableTable,
+  Row,
+  IndexedLookup
+} from '../../application/ports/IDatabase';
 import { createSelect, type EqualityQueryBuilder } from './Database';
-import { TABLE, COL_ASL, COL_CARENZE, COL_LOG_MAIL, COL_PIANI } from '../../config/schema';
+import { TABLE, COL_ASL, COL_CARENZE, COL_LOG_MAIL, COL_PIANI } from '../../domain/schema';
 import { ConfigurationError } from '../../domain/errors/DomainError';
 
 /**

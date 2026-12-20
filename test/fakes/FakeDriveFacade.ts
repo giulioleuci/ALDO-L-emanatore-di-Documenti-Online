@@ -2,7 +2,7 @@ import type {
   DrivePermission,
   IDriveFacade,
   PermissionGrant
-} from '../../src/infrastructure/facades/DriveServiceFacade';
+} from '../../src/application/ports/IDriveFacade';
 
 export class FakeDriveFacade implements IDriveFacade {
   public folders = new Map<string, string>();

@@ -2,7 +2,7 @@ import { Specification } from './Specification';
 import type { VariazioneCattedra } from '../entities/VariazioneCattedra';
 import type { ClasseId } from '../value-objects/ClasseId';
 import type { Email } from '../value-objects/Email';
-import { COL_VARIAZIONI } from '../../config/schema';
+import { COL_VARIAZIONI } from '../schema';
 
 /**
  * Variations covering a class. CLASSI is CSV-containment (wildcard/multi-value),

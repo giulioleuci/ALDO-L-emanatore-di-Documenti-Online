@@ -1,6 +1,6 @@
 import { Docente } from '../../../src/domain/entities/Docente';
 import { Classe } from '../../../src/domain/entities/Classe';
-import { COL_DOCENTI, COL_CLASSI } from '../../../src/config/schema';
+import { COL_DOCENTI, COL_CLASSI } from '../../../src/domain/schema';
 
 test('fromData accetta una riga grezza del foglio', () => {
   const row: Record<string, unknown> = {

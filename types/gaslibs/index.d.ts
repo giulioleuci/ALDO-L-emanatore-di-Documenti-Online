@@ -650,8 +650,6 @@ declare global {
     kind: string;
     specifica: string;
   }
-  /** Splits a comma-separated string into trimmed, non-empty entries. */
-  function splitCsvList(raw: string): string[];
   /** Groups a materia CSV's entries by slot qualifier (see doc comment in RowScopeExpansion.ts). */
   function groupMateriaEntriesBySlot(materieRaw: string): LibMateriaSlotGroup[];
   /** Whether two slot qualifiers can refer to the same physical teaching post ('*' matches any kind/specifica). */
@@ -1012,7 +1010,23 @@ declare global {
     generateCustomId(length?: number, alphabet?: string): string;
     /** Dedupes `array` by the value `iteratee` returns for each item, keeping the first occurrence (ref CoreUtilsLib/src/utils/SystemUtils.js). */
     uniqBy<T>(array: readonly T[], iteratee: (item: T) => unknown): T[];
+    /** First character upper-cased, tail unchanged. */
+    capitalize(str: string): string;
+    /** First character lower-cased, tail unchanged. */
+    uncapitalize(str: string): string;
+    /** Every whitespace-separated word capitalized, the rest lower-cased. */
+    capitalizeWords(str: string): string;
+    /** Parses `DD/MM/YYYY`, `MM/DD/YYYY`, `DD-MM-YYYY`, `YYYY-MM-DD`, optionally followed by ` HH:mm[:ss]`. */
+    parseDateWithFormat(dateString: string, format: string): Date | null;
   }
+
+  // --- CoreUtilsLib helpers declared straight from the vendored types (exact signatures) ---
+  type GlfCoreUtils = typeof import('../../vendor/types/CoreUtilsLib/index');
+  const TypeGuards: GlfCoreUtils['TypeGuards'];
+  const BaseError: GlfCoreUtils['BaseError'];
+  const RegexUtils: GlfCoreUtils['RegexUtils'];
+  const CellValueCoercion: GlfCoreUtils['CellValueCoercion'];
+  const splitCsvList: GlfCoreUtils['splitCsvList'];
   /**
    * Generic date-range VO: containment/duration/overlap + an open-ended sentinel,
    * so callers stop hand-rolling `Date.getTime()` arithmetic and magic-number

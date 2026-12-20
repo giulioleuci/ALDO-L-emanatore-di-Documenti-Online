@@ -1,7 +1,6 @@
 import { Email } from '../value-objects/Email';
-import { COL_RUOLI } from '../../config/schema';
+import { COL_RUOLI } from '../schema';
 import { AldoEntity } from './AldoEntity';
-import { splitCsvValues } from '../value-objects/CsvScope';
 
 export type RuoloSpecialeData = {
   [COL_RUOLI.ID]?: string;
@@ -27,7 +26,7 @@ export class RuoloSpeciale extends AldoEntity {
 
   /** Emails of all teachers holding the role (CSV parsed). */
   getEmails(): Email[] {
-    return splitCsvValues(this.docenteRaw).map((s) => Email.of(s));
+    return splitCsvList(this.docenteRaw).map((s) => Email.of(s));
   }
 
   override toData(): EntityData {

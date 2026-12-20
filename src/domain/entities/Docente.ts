@@ -1,6 +1,6 @@
 import { Email } from '../value-objects/Email';
 import { Genere, appellativo } from '../value-objects/enums';
-import { COL_DOCENTI } from '../../config/schema';
+import { COL_DOCENTI } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type DocenteData = {

@@ -1,7 +1,6 @@
 import { StatoEmail } from '../value-objects/enums';
-import { COL_LOG_MAIL } from '../../config/schema';
+import { COL_LOG_MAIL } from '../schema';
 import { AldoEntity } from './AldoEntity';
-import { splitCsvValues } from '../value-objects/CsvScope';
 
 export type LogEmailData = {
   [COL_LOG_MAIL.PATTERN]?: string;
@@ -52,13 +51,11 @@ export class LogEmail extends AldoEntity {
   }
 
   getDestinatari(): string[] {
-    return splitCsvValues(this.destinatariRaw);
+    return splitCsvList(this.destinatariRaw);
   }
 
   getAllegati(): Record<string, unknown> {
-    return this.allegatiRaw === null
-      ? {}
-      : (JSON.parse(this.allegatiRaw) as Record<string, unknown>);
+    return CellValueCoercion.parseJson<Record<string, unknown>>(this.allegatiRaw, {});
   }
 
   override toData(): EntityData {

@@ -167,8 +167,6 @@ export const CONF_MAIL_JOBRUNNER = 'E2E_MAIL_JOBRUNNER';
 export const CONF_MAIL_STORICO = 'E2E_MAIL_STORICO';
 export const CONF_MAIL_ELENCO_MATERIE = 'ELENCO_MATERIE';
 
-export const JOBRUNNER_DOC = CONF_DOC_JOBRUNNER;
-
 export const EMAIL_TEST_SAFE = 'sgsa-onlinetests@onlinetest.aldo.local';
 
 export function e2eDocenteEmail(i: number): string {

@@ -3,7 +3,7 @@ import type {
   IReadableTable,
   Row,
   IndexedLookup
-} from '../../src/infrastructure/db/Database';
+} from '../../src/application/ports/IDatabase';
 import { createSelect, type EqualityQueryBuilder } from '../../src/infrastructure/db/Database';
 
 // Default primary-key column per table (ref 01_SCHEMA_DATABASE.md), used by the

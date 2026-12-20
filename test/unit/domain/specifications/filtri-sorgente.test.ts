@@ -1,4 +1,4 @@
-import { COL_LOG_DOCS, COL_LOG_FOLD } from '../../../../src/config/schema';
+import { COL_LOG_DOCS, COL_LOG_FOLD } from '../../../../src/domain/schema';
 import { LogCartella } from '../../../../src/domain/entities/LogCartella';
 import { LogDocumento } from '../../../../src/domain/entities/LogDocumento';
 import {

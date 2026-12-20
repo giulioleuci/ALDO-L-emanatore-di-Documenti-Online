@@ -1,4 +1,4 @@
-import { COL_CONF_IMP } from '../../config/schema';
+import { COL_CONF_IMP } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type ConfigurazioneImportData = {
@@ -31,7 +31,7 @@ export class ConfigurazioneImport extends AldoEntity {
   }
 
   getConfig(): Record<string, unknown> {
-    return this.configRaw === null ? {} : (JSON.parse(this.configRaw) as Record<string, unknown>);
+    return CellValueCoercion.parseJson<Record<string, unknown>>(this.configRaw, {});
   }
 
   override toData(): EntityData {

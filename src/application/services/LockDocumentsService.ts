@@ -1,5 +1,5 @@
 import type { ILogDocumentoRepository } from '../../domain/repositories/ILogDocumentoRepository';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../ports/IDriveFacade';
 
 // Only 'writer' is downgraded. 'owner'/'organizer' are deliberately left alone:
 // Drive rejects downgrading them and they keep full access regardless.
@@ -88,7 +88,7 @@ export class LockDocumentsService {
           );
         }
       } catch (error) {
-        const messaggio = error instanceof Error ? error.message : String(error);
+        const messaggio = BaseError.messageOf(error);
         esito.falliti.push({ fileId, permissionId: null, errore: messaggio });
         this.logger.warn(`Blocco documenti: ${fileId} non elaborato — ${messaggio}`);
       }

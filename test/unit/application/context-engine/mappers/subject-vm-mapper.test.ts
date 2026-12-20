@@ -2,7 +2,7 @@ import { buildMateriaVm } from '../../../../../src/application/context-engine/ma
 import { buildPersonaVm } from '../../../../../src/application/context-engine/mappers/personVmMapper';
 import { Materia } from '../../../../../src/domain/entities/Materia';
 import { IndirizzoId } from '../../../../../src/domain/value-objects/IndirizzoId';
-import { COL_MATERIE } from '../../../../../src/config/schema';
+import { COL_MATERIE } from '../../../../../src/domain/schema';
 
 const materia = Materia.fromData({
   [COL_MATERIE.ID]: 'ITA',

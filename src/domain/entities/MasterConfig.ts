@@ -1,4 +1,4 @@
-import { COL_MASTER } from '../../config/schema';
+import { COL_MASTER } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type MasterConfigData = {

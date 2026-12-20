@@ -22,8 +22,9 @@ export class ArticolazioneConfig {
 
   /** Parses the raw JSON cell; null/empty or an all-null object yields null (standard class). */
   static fromJson(raw: unknown): ArticolazioneConfig | null {
-    if (typeof raw !== 'string' || raw.trim() === '') return null;
-    const obj = JSON.parse(raw) as ArticolazioneJson;
+    if (typeof raw !== 'string') return null;
+    const obj = CellValueCoercion.parseJson<ArticolazioneJson | null>(raw, null);
+    if (obj === null) return null;
     const parent =
       typeof obj.parent === 'string' && obj.parent.trim() !== ''
         ? ClasseId.of(obj.parent.trim())

@@ -23,7 +23,7 @@ import {
 } from '../../../src/application/services/EmailRetryService';
 import { RisolutoreRuoliService } from '../../../src/application/services/RisolutoreRuoliService';
 import { AggregatoreDati } from '../../../src/application/services/AggregatoreDati';
-import { AlberoCartelle } from '../../../src/infrastructure/services/AlberoCartelle';
+import { AlberoCartelle } from '../../../src/application/services/AlberoCartelle';
 import { ConfigurationError } from '../../../src/domain/errors/DomainError';
 import { JOB_TYPE_INVIO_EMAIL } from '../../../src/application/services/EmailBatchService';
 import {
@@ -43,14 +43,12 @@ import type { ITeachingAssignmentResolver } from '../../../src/application/ports
 import type { DocumentStrategyFactory } from '../../../src/application/factories/DocumentStrategyFactory';
 import { DocumentoGenericoGeneratorStrategy } from '../../../src/application/strategies/DocumentoGenericoGeneratorStrategy';
 import { FoglioGenericoGeneratorStrategy } from '../../../src/application/strategies/FoglioGenericoGeneratorStrategy';
-import { COL_CONF_DOC } from '../../../src/config/schema';
+import { COL_CONF_DOC } from '../../../src/domain/schema';
 import { confDocFixture as strategyConfig } from '../../fixtures/confDoc';
 import { ContextEngineFactory } from '../../../src/application/context-engine/ContextEngineFactory';
 import type { ContextBuilder } from '../../../src/application/context-engine/ContextBuilder';
-import {
-  MasterStoricoDatabaseProvider,
-  type StoricoDatabaseProvider
-} from '../../../src/application/storico/StoricoDatabaseProvider';
+import { MasterStoricoDatabaseProvider } from '../../../src/infrastructure/storico/MasterStoricoDatabaseProvider';
+import type { StoricoDatabaseProvider } from '../../../src/application/storico/StoricoDatabaseProvider';
 import { StoricoDocumentiService } from '../../../src/application/storico/StoricoDocumentiService';
 
 const NOW = new Date('2026-07-01T09:00:00Z');

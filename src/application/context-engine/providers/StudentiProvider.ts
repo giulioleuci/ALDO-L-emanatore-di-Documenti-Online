@@ -8,7 +8,6 @@ import type { IOreASLRepository } from '../../../domain/repositories/IOreASLRepo
 import type { Alunno } from '../../../domain/entities/Alunno';
 import type { Classe } from '../../../domain/entities/Classe';
 import type { StoricoDatabaseProvider } from '../../storico/StoricoDatabaseProvider';
-import { AlunnoRepository } from '../../../infrastructure/repositories/AlunnoRepository';
 import { AnnoScolastico } from '../../../domain/value-objects/AnnoScolastico';
 import { TipoPiano } from '../../../domain/value-objects/enums';
 import { getClasseEntity } from '../techEntities';
@@ -240,6 +239,6 @@ export class StudentiProvider implements ContextProvider {
   private alunniAnnoPrecedente(options: RecipeOptions): IAlunnoRepository | null {
     if (!options.includiStorico) return null;
     const anno = this.storicoDb.anniStorici(1)[0];
-    return anno === undefined ? null : new AlunnoRepository(anno.db);
+    return anno?.repos.alunni ?? null;
   }
 }

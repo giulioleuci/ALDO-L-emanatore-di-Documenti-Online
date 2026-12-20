@@ -11,7 +11,7 @@ import {
   COL_LOG_FOLD,
   COL_MATERIE,
   TABLE
-} from '../../../src/config/schema';
+} from '../../../src/domain/schema';
 import { FakeDriveFacade } from '../../fakes/FakeDriveFacade';
 
 function fakeFactory() {

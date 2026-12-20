@@ -5,6 +5,8 @@ import type { Classe } from '../../domain/entities/Classe';
 import type { ITeachingAssignmentResolver } from '../ports/ITeachingAssignmentResolver';
 import type { GestioneArticolazione, TipoPiano } from '../../domain/value-objects/enums';
 
+const utils = new UtilsService();
+
 /**
  * Batch target enumeration per iteration axis (CONF_DOC.GENERATORE /
  * CONF_AZIONI.ASSE). Pure functions over repositories: DocumentBatchService
@@ -118,20 +120,12 @@ export function targetsClasseDocenteMateria(
   now: Date,
   gestione: GestioneArticolazione
 ): DocenteClasseMateriaBatchTarget[] {
-  const seen = new Set<string>();
-  const targets: DocenteClasseMateriaBatchTarget[] = [];
-  for (const { classeId, docenteEmail, materiaId } of perClasseConCattedre(
-    classi,
-    teachingAssignments,
-    now,
-    gestione
-  )) {
-    const key = `${classeId}:${materiaId}:${docenteEmail}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    targets.push({ classe: classeId, docenteEmail, materiaId });
-  }
-  return targets;
+  return utils.uniqBy(
+    [...perClasseConCattedre(classi, teachingAssignments, now, gestione)].map(
+      ({ classeId, docenteEmail, materiaId }) => ({ classe: classeId, docenteEmail, materiaId })
+    ),
+    (t) => `${t.classe}:${t.materiaId}:${t.docenteEmail}`
+  );
 }
 
 export function targetsClasseMateria(
@@ -140,20 +134,12 @@ export function targetsClasseMateria(
   now: Date,
   gestione: GestioneArticolazione
 ): ClasseMateriaBatchTarget[] {
-  const seen = new Set<string>();
-  const targets: ClasseMateriaBatchTarget[] = [];
-  for (const { classeId, materiaId } of perClasseConCattedre(
-    classi,
-    teachingAssignments,
-    now,
-    gestione
-  )) {
-    const key = `${classeId}:${materiaId}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    targets.push({ classe: classeId, materiaId });
-  }
-  return targets;
+  return utils.uniqBy(
+    [...perClasseConCattedre(classi, teachingAssignments, now, gestione)].map(
+      ({ classeId, materiaId }) => ({ classe: classeId, materiaId })
+    ),
+    (t) => `${t.classe}:${t.materiaId}`
+  );
 }
 
 export function targetsClasseDocente(
@@ -162,20 +148,12 @@ export function targetsClasseDocente(
   now: Date,
   gestione: GestioneArticolazione
 ): ClasseDocenteBatchTarget[] {
-  const seen = new Set<string>();
-  const targets: ClasseDocenteBatchTarget[] = [];
-  for (const { classeId, docenteEmail } of perClasseConCattedre(
-    classi,
-    teachingAssignments,
-    now,
-    gestione
-  )) {
-    const key = `${classeId}:${docenteEmail}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    targets.push({ classe: classeId, docenteEmail });
-  }
-  return targets;
+  return utils.uniqBy(
+    [...perClasseConCattedre(classi, teachingAssignments, now, gestione)].map(
+      ({ classeId, docenteEmail }) => ({ classe: classeId, docenteEmail })
+    ),
+    (t) => `${t.classe}:${t.docenteEmail}`
+  );
 }
 
 export function targetsDocenti(

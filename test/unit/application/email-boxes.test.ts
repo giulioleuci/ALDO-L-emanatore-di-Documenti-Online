@@ -1,3 +1,4 @@
+import { aggregatoreFor } from '../../fakes/aggregatoreFor';
 import {
   mapCarenzeFormatoB,
   createBoxComposer,
@@ -10,7 +11,7 @@ import { FakeDatabase } from '../../../test/fakes/FakeDatabase';
 import { fixtureTables } from '../../../test/fixtures/tables';
 import { FakeTemplateEngine } from '../../../test/fakes/FakeTemplateEngine';
 import { AggregatoreDati } from '../../../src/application/services/AggregatoreDati';
-import { COL_CONF_MAIL } from '../../../src/config/schema';
+import { COL_CONF_MAIL } from '../../../src/domain/schema';
 
 const logger = new LoggerService();
 
@@ -1181,7 +1182,7 @@ test('documenti box renders only the valid DATI_SORGENTE.filtri result and retur
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(tables)),
+    aggregatoreFor(new FakeDatabase(tables)),
     { classiCompetenza: ['5A'] },
     logger
   );
@@ -1228,7 +1229,7 @@ test('documenti box with DATI_SORGENTE and no filtri keeps every item in its sco
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(tables)),
+    aggregatoreFor(new FakeDatabase(tables)),
     { classiCompetenza: ['5A'] },
     logger
   );
@@ -1288,7 +1289,7 @@ test('source IDs are not recorded when a prerequisite hides source content and T
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(tables)),
+    aggregatoreFor(new FakeDatabase(tables)),
     { classiCompetenza: ['5A'] },
     logger
   );
@@ -1308,7 +1309,7 @@ test('a per-classe source without competence or focus class warns and skips its 
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(fixtureTables())),
+    aggregatoreFor(new FakeDatabase(fixtureTables())),
     {},
     logger
   );
@@ -1354,7 +1355,7 @@ test('cartelle box with DATI_SORGENTE.metodo=cartellePerClasse renders real LOG_
     }
   ];
   const db = new FakeDatabase(tables);
-  const aggregatoreDati = new AggregatoreDati(db);
+  const aggregatoreDati = aggregatoreFor(db);
   const templates = new FakeTemplateEngine();
   const composer = createBoxComposer(logger, templates);
 
@@ -1409,7 +1410,7 @@ test('cartellePerClasse includes folders for all competent classes and deduplica
       MATERIE: 'MATE,FISI'
     }
   ];
-  const aggregatoreDati = new AggregatoreDati(new FakeDatabase(tables));
+  const aggregatoreDati = aggregatoreFor(new FakeDatabase(tables));
   const templates = new FakeTemplateEngine();
   const composer = createBoxComposer(logger, templates);
 
@@ -1488,7 +1489,7 @@ test('cartelle boxes use validated class, user, and department sources with filt
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(tables)),
+    aggregatoreFor(new FakeDatabase(tables)),
     { classiCompetenza: ['5A', '3B'] },
     logger
   );
@@ -1503,7 +1504,7 @@ test('cartelle boxes use validated class, user, and department sources with filt
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(tables)),
+    aggregatoreFor(new FakeDatabase(tables)),
     { utenteEmail: 'a1@school.it' },
     logger
   );
@@ -1521,7 +1522,7 @@ test('cartelle boxes use validated class, user, and department sources with filt
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(tables)),
+    aggregatoreFor(new FakeDatabase(tables)),
     { dipartimentoId: 'SCIENTIFICO_DIP' },
     logger
   );
@@ -1548,7 +1549,7 @@ test('a cartelle box with a document-only filter is skipped without suppressing 
     cduRecord(),
     materie(),
     templates,
-    new AggregatoreDati(new FakeDatabase(fixtureTables())),
+    aggregatoreFor(new FakeDatabase(fixtureTables())),
     { classiCompetenza: ['5A'] },
     logger
   );

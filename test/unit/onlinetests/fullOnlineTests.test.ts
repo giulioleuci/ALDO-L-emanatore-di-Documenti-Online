@@ -28,8 +28,8 @@ import {
   buildMaterieRows,
   type SharedTestDatabase
 } from '../../../src/onlinetests/data/SharedTestDatabaseBuilder';
-import type { IPropertiesFacade } from '../../../src/infrastructure/facades/PropertiesFacade';
-import { COL_MATERIE, TABLE } from '../../../src/config/schema';
+import type { IPropertiesFacade } from '../../../src/application/ports/IPropertiesFacade';
+import { COL_MATERIE, TABLE } from '../../../src/domain/schema';
 import {
   registerEffectiveAssignmentMatrixChecks,
   registerRepositoryChecks
@@ -481,14 +481,20 @@ describe('executeFullOnlineTests', () => {
     expect(cacheCall?.[3].secondMasterSpreadsheetId).toBe('cache-master');
     expect({ passed: report.passed, failed: report.failed }).toEqual({
       passed: 16,
-      failed: 13
+      failed: 19
     });
     expect(report.results.map((result) => result.name)).toEqual([
       'repository',
       'context',
       'documenti',
       'email',
+      'E2E scenario 12: invia piano di lavoro (file) + cartella verbali (folder) ai coordinatori (TEST_MODE)',
+      'E2E scenario 13: invia allegato statico non rappresentato da box (TEST_MODE)',
+      'E2E scenario 4: invia verbale ai coordinatori (TEST_MODE)',
+      'E2E scenario 5: invia scheda condotta a tutto il CdC (TEST_MODE)',
+      'E2E scenario 6: invia comunicazione carenza alle famiglie (TEST_MODE, 2 studenti)',
       'jobrunner',
+      'E2E scenario 9: importa ore ASL/PCTO da sheet (3rd-year only)',
       'import',
       'import.cartelleClasse',
       'import.cercaDocumenti',
@@ -870,7 +876,7 @@ describe('online test batches', () => {
     expect(covered.slice().sort()).toEqual(ONLINE_TEST_GROUP_NAMES.slice().sort());
   });
 
-  it('locks the 105-scenario acceptance contract across all four batches', () => {
+  it('locks the 111-scenario acceptance contract across all four batches', () => {
     const batch1 = recordActualBatchScenarioNames(
       executeOnlineTestsBatch1,
       propertiesWithoutCacheFixture()
@@ -885,9 +891,9 @@ describe('online test batches', () => {
     );
     const batch4 = recordActualBatchScenarioNames(executeOnlineTestsBatch4, properties());
     const allNames = [...batch1, ...batch2, ...batch3, ...batch4];
-    expect([batch1.length, batch2.length, batch3.length, batch4.length]).toEqual([26, 17, 27, 35]);
-    expect(allNames).toHaveLength(105);
-    expect(new Set(allNames).size).toBe(105);
+    expect([batch1.length, batch2.length, batch3.length, batch4.length]).toEqual([26, 22, 28, 35]);
+    expect(allNames).toHaveLength(111);
+    expect(new Set(allNames).size).toBe(111);
     expect(allNames).toContain(
       'E2E scenario 10b: genera documento complesso classe articolata (3C)'
     );

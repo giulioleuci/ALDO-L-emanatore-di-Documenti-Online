@@ -1,5 +1,5 @@
 import { StatoJob } from '../value-objects/enums';
-import { COL_LOG_JOB } from '../../config/schema';
+import { COL_LOG_JOB } from '../schema';
 import { AldoEntity } from './AldoEntity';
 
 export type LogJobData = {

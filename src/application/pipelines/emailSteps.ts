@@ -8,13 +8,10 @@ import type {
 import type { ContextBuilder } from '../context-engine/ContextBuilder';
 import type { BuildParams, RecipeOptions } from '../context-engine/Recipe';
 import { emailTargetId, type EmailTarget } from '../email/saluto';
-import type { ITemplateEngine } from '../../infrastructure/facades/TemplateEngineFacade';
-import type { IExpressionEngine } from '../../infrastructure/facades/ExpressionEngineFacade';
-import type {
-  IGmailFacade,
-  EmailSendOptions
-} from '../../infrastructure/facades/GmailServiceFacade';
-import type { IDatabase, Row } from '../../infrastructure/db/Database';
+import type { ITemplateEngine } from '../ports/ITemplateEngine';
+import type { IExpressionEngine } from '../ports/IExpressionEngine';
+import type { IGmailFacade, EmailSendOptions } from '../ports/IGmailFacade';
+import type { IDatabase, Row } from '../ports/IDatabase';
 import type { IDocenteRepository } from '../../domain/repositories/IDocenteRepository';
 import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoRepository';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
@@ -27,7 +24,7 @@ import type {
 } from '../ports/ITeachingAssignmentResolver';
 import type { IMasterSheetRepository } from '../../domain/repositories/IMasterSheetRepository';
 import type { ILogEmailRepository } from '../../domain/repositories/ILogEmailRepository';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../ports/IDriveFacade';
 import type { ConfigurazioneEmail } from '../../domain/entities/ConfigurazioneEmail';
 import type { AggregatoreDati } from '../services/AggregatoreDati';
 import { getClasseEntity } from '../context-engine/techEntities';
@@ -35,7 +32,7 @@ import { recipe } from '../context-engine/Recipe';
 import { salutoPerTarget } from '../email/saluto';
 import { createBoxComposer, renderBoxes, type SourceScope } from '../email/boxes';
 import { eseguiAzioni, hasJsonValue, type PostProcessDb } from './standaloneActions';
-import { TABLE, COL_CARENZE, COL_CONF_MAIL, MATERIA_SOSTEGNO } from '../../config/schema';
+import { TABLE, COL_CARENZE, COL_CONF_MAIL, MATERIA_SOSTEGNO } from '../../domain/schema';
 import { ProcessoInvio, StatoEmail, DuplicazioneDocumento } from '../../domain/value-objects/enums';
 import { ClasseId } from '../../domain/value-objects/ClasseId';
 import { Email } from '../../domain/value-objects/Email';
@@ -368,7 +365,7 @@ export class BuildCDUStep extends Step {
         const assignments = this.resolveConsiglioCached(classe, when);
         materie = materieDocenteInClasse(this.materie, classe, assignments, docenteEmail).materieVm;
       } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
+        const msg = BaseError.messageOf(error);
         this.logger.warn(
           `BuildCDU.buildCattedre: risoluzione cattedra fallita per docente=${docenteEmail}, classe=${classeId} — classe esclusa (${msg})`
         );
@@ -467,9 +464,7 @@ export class CheckAlreadySentStep extends Step {
         .table(TABLE.CARENZE)
         .findAll()
         .filter((row) => row[COL_CARENZE.STUDENTE] === t.target);
-      const selected = rows.filter(
-        (row) => row[COL_CARENZE.PROGRESSIVO] === t.carenzaProgressivo
-      );
+      const selected = rows.filter((row) => row[COL_CARENZE.PROGRESSIVO] === t.carenzaProgressivo);
       const row = selected[0];
       const campaign = String(row?.[COL_CARENZE.ID_RILEVAZIONE] ?? '').trim();
       const notified = row?.[COL_CARENZE.NOTIFICATO];

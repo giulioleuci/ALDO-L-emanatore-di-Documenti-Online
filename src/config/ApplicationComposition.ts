@@ -1,7 +1,7 @@
 import type { IMasterSheetRepository } from '../domain/repositories/IMasterSheetRepository';
-import type { IGmailFacade } from '../infrastructure/facades/GmailServiceFacade';
-import type { IDriveFacade } from '../infrastructure/facades/DriveServiceFacade';
-import type { ITemplateEngine } from '../infrastructure/facades/TemplateEngineFacade';
+import type { IGmailFacade } from '../application/ports/IGmailFacade';
+import type { IDriveFacade } from '../application/ports/IDriveFacade';
+import type { ITemplateEngine } from '../application/ports/ITemplateEngine';
 import { ExpressionEngineFacade } from '../infrastructure/facades/ExpressionEngineFacade';
 import { AlunnoRepository } from '../infrastructure/repositories/AlunnoRepository';
 import { CarenzaRepository } from '../infrastructure/repositories/CarenzaRepository';
@@ -9,6 +9,7 @@ import { ClasseRepository } from '../infrastructure/repositories/ClasseRepositor
 import { ConfigurazioneEmailRepository } from '../infrastructure/repositories/ConfigurazioneEmailRepository';
 import { DipartimentoRepository } from '../infrastructure/repositories/DipartimentoRepository';
 import { DocenteRepository } from '../infrastructure/repositories/DocenteRepository';
+import { LogCartellaRepository } from '../infrastructure/repositories/LogCartellaRepository';
 import { LogDocumentoRepository } from '../infrastructure/repositories/LogDocumentoRepository';
 import { LogEmailRepository } from '../infrastructure/repositories/LogEmailRepository';
 import { MasterSheetRepository } from '../infrastructure/repositories/MasterSheetRepository';
@@ -36,6 +37,7 @@ import {
 } from '../application/services/EmailNotificationService';
 import { AggregatoreDati } from '../application/services/AggregatoreDati';
 import type { ITeachingAssignmentResolver } from '../application/ports/ITeachingAssignmentResolver';
+import { MasterStoricoDatabaseProvider } from '../infrastructure/storico/MasterStoricoDatabaseProvider';
 import type { StoricoDatabaseProvider } from '../application/storico/StoricoDatabaseProvider';
 
 function contextDependencies(
@@ -60,19 +62,15 @@ function contextDependencies(
     dipartimenti: new DipartimentoRepository(db),
     variazioni: new VariazioneCattedraRepository(db),
     supplenze: new SupplenzaRepository(db),
-    // exactOptionalPropertyTypes: only include the key when an override was
-    // actually given — an explicit `storicoDb: undefined` is a type error
-    // against ContextEngineDependencies's `storicoDb?: StoricoDatabaseProvider`.
-    ...(storicoDb !== undefined ? { storicoDb } : {})
+    storicoDb: storicoDb ?? new MasterStoricoDatabaseProvider(master, new LoggerService())
   };
 }
 
 /**
  * Convenience composition for isolated tests and online checks. Runtime
  * production wiring uses Bootstrap's container-owned singleton graph.
- * `storicoDb` is an optional override (undefined by default, matching current
- * behaviour exactly): `ContextEngineFactory.create` falls back to a real
- * `MasterStoricoDatabaseProvider` over `master` when it's omitted. Offline
+ * `storicoDb` is an optional override: a real `MasterStoricoDatabaseProvider`
+ * over `master` is built when it's omitted. Offline
  * unit tests that exercise `includiStorico: true` should pass a fake here
  * instead — this offline harness has no ambient Advanced Sheets API, so a
  * real `MasterStoricoDatabaseProvider` can never actually open a historical
@@ -123,6 +121,10 @@ export function composeEmailNotificationService(
   master: IMasterSheetRepository = new MasterSheetRepository(db)
 ): EmailNotificationService {
   const classi = new ClasseRepository(db);
+  const carenze = new CarenzaRepository(db);
+  const dipartimenti = new DipartimentoRepository(db);
+  const logDocs = new LogDocumentoRepository(db, new LazyRef(() => classi));
+  const materie = new MateriaRepository(db);
   const base: EmailNotificationDeps = {
     db,
     gmail,
@@ -133,15 +135,22 @@ export function composeEmailNotificationService(
     expressionEngine: new ExpressionEngineFacade(),
     docenti: new DocenteRepository(db),
     alunni: new AlunnoRepository(db),
-    dipartimenti: new DipartimentoRepository(db),
+    dipartimenti,
     classi,
-    carenze: new CarenzaRepository(db),
+    carenze,
     confMail: new ConfigurazioneEmailRepository(db),
     logMail: new LogEmailRepository(db),
-    logDocs: new LogDocumentoRepository(db, new LazyRef(() => classi)),
+    logDocs,
     master,
-    materie: new MateriaRepository(db),
-    aggregatoreDati: new AggregatoreDati(db),
+    materie,
+    aggregatoreDati: new AggregatoreDati({
+      classi,
+      carenze,
+      logDocs,
+      logFold: new LogCartellaRepository(db),
+      dipartimenti,
+      materie
+    }),
     teachingAssignments
   };
   if (logger !== undefined) base.logger = logger;

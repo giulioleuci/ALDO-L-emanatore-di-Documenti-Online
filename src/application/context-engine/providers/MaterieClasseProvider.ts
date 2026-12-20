@@ -3,7 +3,7 @@ import type { Cdu, DocenteCdcVM, MateriaVM } from '../Cdu';
 import type { BuildParams, RecipeOptions } from '../Recipe';
 import { buildMateriePerPrincipale } from '../mappers/materiePerPrincipaleMapper';
 import { buildContinuita } from '../mappers/continuitaMapper';
-import { descriviPersone, descriviPersoneEsteso } from '../mappers/personVmMapper';
+import { descriviPersone, descriviPersoneEsteso, personeDistinte } from '../mappers/personVmMapper';
 import { elencoVm } from '../mappers/elencoVm';
 import type { IMateriaRepository } from '../../../domain/repositories/IMateriaRepository';
 import type { IDocenteRepository } from '../../../domain/repositories/IDocenteRepository';
@@ -13,8 +13,7 @@ import type { IVariazioneCattedraRepository } from '../../../domain/repositories
 import type { StoricoDatabaseProvider } from '../../storico/StoricoDatabaseProvider';
 import { StoricoClassiService, buildCattedreTimeline } from '../../storico/StoricoClassiService';
 import { getClasseEntity } from '../techEntities';
-import { DocenteRepository } from '../../../infrastructure/repositories/DocenteRepository';
-import { MATERIA_SOSTEGNO } from '../../../config/schema';
+import { MATERIA_SOSTEGNO } from '../../../domain/schema';
 
 interface RuoliCorrente {
   titolare: string | null;
@@ -62,12 +61,7 @@ export class MaterieClasseProvider implements ContextProvider {
         // separate row per ITP/non-ITP split.
         const key = `${materia.sigla}::${materia.specificita ?? ''}`;
         const existing = byKey.get(key);
-        const docenti = [...(existing?.docenti ?? []), docente]
-          .filter(
-            (persona, index, persone) =>
-              persone.findIndex((x) => x.email === persona.email) === index
-          )
-          .sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto));
+        const docenti = personeDistinte([...(existing?.docenti ?? []), docente]);
         byKey.set(key, {
           ...materia,
           docenti,
@@ -111,7 +105,7 @@ export class MaterieClasseProvider implements ContextProvider {
     );
     const docentiStorici = this.storicoDb
       .anniStorici(options.profonditaAnniStorico)
-      .map(({ db }) => new DocenteRepository(db));
+      .map(({ repos }) => repos.docenti);
     const variazioniRepository = this.variazioni;
     const supplenzeRepository = this.supplenze;
     const cattedreCorrenti =

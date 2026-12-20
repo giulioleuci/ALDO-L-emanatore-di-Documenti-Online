@@ -1,6 +1,6 @@
-import type { IDriveFacade } from '../facades/DriveServiceFacade';
-import type { IDatabase, Row } from '../db/Database';
-import { TABLE, COL_LOG_FOLD } from '../../config/schema';
+import type { IDriveFacade } from '../ports/IDriveFacade';
+import type { IDatabase, Row } from '../ports/IDatabase';
+import { TABLE, COL_LOG_FOLD } from '../../domain/schema';
 
 interface FindOrCreateOptions {
   classi?: string;

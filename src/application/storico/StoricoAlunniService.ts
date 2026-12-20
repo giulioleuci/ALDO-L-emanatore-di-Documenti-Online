@@ -1,15 +1,7 @@
 import type { StoricoDatabaseProvider } from './StoricoDatabaseProvider';
-import { AlunnoRepository } from '../../infrastructure/repositories/AlunnoRepository';
-import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoRepository';
-import { ClasseRepository } from '../../infrastructure/repositories/ClasseRepository';
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
-import { CarenzaRepository } from '../../infrastructure/repositories/CarenzaRepository';
 import type { ICarenzaRepository } from '../../domain/repositories/ICarenzaRepository';
-import { PianoRepository } from '../../infrastructure/repositories/PianoRepository';
 import type { IPianoRepository } from '../../domain/repositories/IPianoRepository';
-import { MovimentoAlunnoRepository } from '../../infrastructure/repositories/MovimentoAlunnoRepository';
-import type { IMovimentoAlunnoRepository } from '../../domain/repositories/IMovimentoAlunnoRepository';
-import { MateriaRepository } from '../../infrastructure/repositories/MateriaRepository';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
 import type { Alunno } from '../../domain/entities/Alunno';
 import type { MovimentoAlunno } from '../../domain/entities/MovimentoAlunno';
@@ -78,18 +70,16 @@ export class StoricoAlunniService {
     profondita = 1,
     alunnoAnnoSuccessivo: Alunno | null = null
   ): AnnoAlunnoStorico[] {
-    const risolti: AnnoRisolto[] = this.provider.anniStorici(profondita).map(({ anno, db }) => {
-      const alunni: IAlunnoRepository = new AlunnoRepository(db);
-      const movimentiRepo: IMovimentoAlunnoRepository = new MovimentoAlunnoRepository(db);
-      const alunno = alunni.findById(alunnoEmail);
+    const risolti: AnnoRisolto[] = this.provider.anniStorici(profondita).map(({ anno, repos }) => {
+      const alunno = repos.alunni.findById(alunnoEmail);
       return {
         anno,
         alunno,
-        classi: new ClasseRepository(db),
-        carenze: new CarenzaRepository(db),
-        piani: new PianoRepository(db),
-        movimenti: alunno !== null ? movimentiRepo.findByAlunno(alunno) : [],
-        materie: new MateriaRepository(db)
+        classi: repos.classi,
+        carenze: repos.carenze,
+        piani: repos.piani,
+        movimenti: alunno !== null ? repos.movimenti.findByAlunno(alunno) : [],
+        materie: repos.materie
       };
     });
 

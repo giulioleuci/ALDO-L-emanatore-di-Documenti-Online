@@ -23,7 +23,7 @@ import {
   COL_MASTER,
   COL_MATERIE,
   TABLE
-} from '../../../src/config/schema';
+} from '../../../src/domain/schema';
 import {
   ANNI_PRECEDENTI,
   CONF_DOC_DUPLICAZIONE_PERMESSA,

@@ -1,5 +1,5 @@
 import type { ServiceContainer } from '../../config/ServiceContainer';
-import { COL_CONF_DOC, COL_LOG_DOCS, TABLE } from '../../config/schema';
+import { COL_CONF_DOC, COL_LOG_DOCS, TABLE } from '../../domain/schema';
 import { ContextBuilder } from '../../application/context-engine/ContextBuilder';
 import { recipe } from '../../application/context-engine/Recipe';
 import { DocumentBatchService } from '../../application/services/DocumentBatchService';
@@ -8,7 +8,7 @@ import { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDoc
 import { ValidationError } from '../../domain/errors/DomainError';
 import { ClasseId } from '../../domain/value-objects/ClasseId';
 import { GestioneSupplenti, TipoPiano } from '../../domain/value-objects/enums';
-import type { IDriveFacade } from '../../infrastructure/facades/DriveServiceFacade';
+import type { IDriveFacade } from '../../application/ports/IDriveFacade';
 import { tipoPianoLabel } from '../../application/context-engine/mappers/labels';
 import { ClasseRepository } from '../../infrastructure/repositories/ClasseRepository';
 import { groupName, type TestRunner } from '../report/OnlineTestReport';

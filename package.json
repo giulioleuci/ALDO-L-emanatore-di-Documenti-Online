@@ -35,10 +35,10 @@
     "npm": ">=9.0.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.28.5",
+    "@babel/core": "^7.29.20",
     "@babel/plugin-transform-class-properties": "^7.29.17",
-    "@babel/preset-env": "^7.29.2",
-    "@babel/preset-typescript": "^7.27.1",
+    "@babel/preset-env": "^7.29.20",
+    "@babel/preset-typescript": "^7.29.17",
     "@eslint/js": "^9.39.2",
     "@google/clasp": "^3.4.1",
     "@types/google-apps-script": "^1.0.99",

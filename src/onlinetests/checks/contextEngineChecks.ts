@@ -346,6 +346,144 @@ function assertSameRecipients(
   }
 }
 
+type MatrixCdu = ReturnType<typeof buildCdu>;
+type MatrixRoles = ReturnType<typeof composeRisolutoreRuoli>;
+
+/** Runs ApplyPermissionsStep against a capturing drive and returns the granted emails. */
+function documentAclRecipients(
+  roles: MatrixRoles,
+  cdu: MatrixCdu,
+  id: string,
+  newFileId: string
+): string[] {
+  const permissions: string[] = [];
+  const drive = {
+    setPermissions: (grants: Array<{ email: string }>): void => {
+      permissions.push(...grants.map((g) => g.email));
+    }
+  } as unknown as IDriveFacade;
+  const row = {
+    ID: id,
+    TIPO: 'MATRIX',
+    GENERATORE: 'CLASSE',
+    CONDIZIONE: null,
+    MODELLI: '{"templateId":"matrix"}',
+    FILE_NAME: 'matrix',
+    PATH_OUT: 'matrix',
+    DUPLICAZIONE: 'NEGATA',
+    PERMESSI: JSON.stringify({
+      file: [{ ruolo: 'CDC', permesso: 'SCRITTURA' }],
+      folder: [],
+      regolaSupplente: { file: 'ENTRAMBI' }
+    }),
+    POST_PROCESSO: null,
+    PARAMETRI: null,
+    GESTIONE_ARTICOLAZIONE: 'COMPLETA',
+    FORMATO: 'GDOC',
+    REGISTRA_DOC: '{}',
+    REGISTRA_FOLD: '{}'
+  };
+  const ctx = new PipelineContext();
+  ctx.set('config', row);
+  ctx.set('confDoc', ConfigurazioneDocumento.fromData(row));
+  ctx.set('cdu', cdu);
+  ctx.set('shouldGenerate', true);
+  ctx.set('newFileId', newFileId);
+  new ApplyPermissionsStep(new LoggerService(), drive, roles, new ExpressionEngineFacade()).execute(
+    ctx
+  );
+  return permissions;
+}
+
+/**
+ * Renders a SHEET_CON_MATERIE_E_PERMESSI against capturing sheet/template doubles and returns the
+ * column ACL requests plus the rendered column items. Pure resolution, independent of the
+ * synthetic-principal skip in `protectColumns` (2026-08-21 Task 9) — this verifies assignment
+ * routing reaches the ACL layer, not whether Sheets would accept the call, and every E2E
+ * teacher is a synthetic principal.
+ */
+function resolveSheetColumnRequests(
+  db: RepositoryDatabase,
+  roles: MatrixRoles,
+  cdu: MatrixCdu,
+  id: string,
+  spreadsheetId: string
+): {
+  requests: ReturnType<SheetMaterieConPermessiGeneratorStrategy['resolveColumnRequests']>;
+  columnItems: Array<Record<string, unknown>>;
+} {
+  const columnItems: Array<Record<string, unknown>> = [];
+  let capturedLayout: SheetColumnLayout[] = [];
+  const sheets = {
+    getSheetInfo: (): SpreadsheetSheetInfo[] => [
+      {
+        name: 'Sheet1',
+        sheetId: 0,
+        index: 0,
+        hidden: false,
+        gridProperties: { rowCount: 20, columnCount: 20 }
+      }
+    ],
+    protectRanges: (): SpreadsheetProtectResult => ({
+      spreadsheetId: 'matrix-sheet',
+      protectedCount: 0,
+      protectedRangeIds: [],
+      replies: []
+    })
+  } as unknown as SpreadsheetService;
+  const templates = {
+    processSheet: (
+      _spreadsheetId: string,
+      context: Record<string, unknown>
+    ): SheetColumnLayout[] => {
+      const items = materieColonneOf(context).gruppi.flatMap((group) => group.colonne);
+      columnItems.push(...items);
+      capturedLayout = items.map((item, index) => ({
+        sheetName: 'Sheet1',
+        column: index + 1,
+        header:
+          typeof item['header'] === 'string'
+            ? item['header']
+            : typeof item['sigla'] === 'string'
+              ? item['sigla']
+              : '',
+        isLabel: false,
+        item
+      }));
+      return capturedLayout;
+    }
+  } as unknown as ITemplateEngine;
+  const config = ConfigurazioneDocumento.fromData({
+    ID: id,
+    TIPO: 'MATRIX',
+    GENERATORE: 'CLASSE',
+    CONDIZIONE: null,
+    MODELLI: '{"templateId":"matrix"}',
+    FILE_NAME: 'matrix',
+    PATH_OUT: 'matrix',
+    DUPLICAZIONE: 'NEGATA',
+    PERMESSI: null,
+    POST_PROCESSO: null,
+    PARAMETRI: null,
+    GESTIONE_ARTICOLAZIONE: 'COMPLETA',
+    FORMATO: 'GSHEET'
+  });
+  const strategy = new SheetMaterieConPermessiGeneratorStrategy(
+    sheets,
+    new MateriaRepository(db),
+    templates,
+    roles
+  );
+  strategy.render(spreadsheetId, cdu, config);
+  const requests = strategy.resolveColumnRequests(
+    cdu,
+    'Sheet1',
+    capturedLayout,
+    protectionGestioneSupplenti(config)
+  );
+  return { requests, columnItems };
+}
+
 /**
  * Runs the complete matrix through real application consumers while recording
  * only their external side effects. This is deliberately part of OnlineTests:
@@ -530,45 +668,7 @@ export function registerEffectiveAssignmentConsumerChecks(
     'Effective assignment consumers: document ACL recipients',
     sample.sampleSpreadsheetUrl,
     () => {
-      const permissions: string[] = [];
-      const drive = {
-        setPermissions: (grants: Array<{ email: string }>): void => {
-          permissions.push(...grants.map((g) => g.email));
-        }
-      } as unknown as IDriveFacade;
-      const row = {
-        ID: 'MATRIX_DOCUMENT',
-        TIPO: 'MATRIX',
-        GENERATORE: 'CLASSE',
-        CONDIZIONE: null,
-        MODELLI: '{"templateId":"matrix"}',
-        FILE_NAME: 'matrix',
-        PATH_OUT: 'matrix',
-        DUPLICAZIONE: 'NEGATA',
-        PERMESSI: JSON.stringify({
-          file: [{ ruolo: 'CDC', permesso: 'SCRITTURA' }],
-          folder: [],
-          regolaSupplente: { file: 'ENTRAMBI' }
-        }),
-        POST_PROCESSO: null,
-        PARAMETRI: null,
-        GESTIONE_ARTICOLAZIONE: 'COMPLETA',
-        FORMATO: 'GDOC',
-        REGISTRA_DOC: '{}',
-        REGISTRA_FOLD: '{}'
-      };
-      const ctx = new PipelineContext();
-      ctx.set('config', row);
-      ctx.set('confDoc', ConfigurazioneDocumento.fromData(row));
-      ctx.set('cdu', cdu);
-      ctx.set('shouldGenerate', true);
-      ctx.set('newFileId', 'matrix-document');
-      new ApplyPermissionsStep(
-        new LoggerService(),
-        drive,
-        roles,
-        new ExpressionEngineFacade()
-      ).execute(ctx);
+      const permissions = documentAclRecipients(roles, cdu, 'MATRIX_DOCUMENT', 'matrix-document');
       assertSameRecipients('document ACL recipients', expected, permissions, assignments);
     }
   );
@@ -577,82 +677,12 @@ export function registerEffectiveAssignmentConsumerChecks(
     'Effective assignment consumers: spreadsheet column ACL recipients',
     sample.sampleSpreadsheetUrl,
     () => {
-      let capturedLayout: SheetColumnLayout[] = [];
-      const sheets = {
-        getSheetInfo: (): SpreadsheetSheetInfo[] => [
-          {
-            name: 'Sheet1',
-            sheetId: 0,
-            index: 0,
-            hidden: false,
-            gridProperties: { rowCount: 20, columnCount: 20 }
-          }
-        ],
-        protectRanges: (): SpreadsheetProtectResult => ({
-          spreadsheetId: 'matrix-sheet',
-          protectedCount: 0,
-          protectedRangeIds: [],
-          replies: []
-        })
-      } as unknown as SpreadsheetService;
-      const templates = {
-        processSheet: (
-          _spreadsheetId: string,
-          context: Record<string, unknown>
-        ): SheetColumnLayout[] => {
-          const groups = materieColonneOf(context);
-          const layout = groups.gruppi
-            .flatMap((group) => group.colonne)
-            .map((item, index) => {
-              const header =
-                typeof item['header'] === 'string'
-                  ? item['header']
-                  : typeof item['sigla'] === 'string'
-                    ? item['sigla']
-                    : '';
-              return {
-                sheetName: 'Sheet1',
-                column: index + 1,
-                header,
-                isLabel: false,
-                item
-              };
-            });
-          capturedLayout = layout;
-          return layout;
-        }
-      } as unknown as ITemplateEngine;
-      const config = ConfigurazioneDocumento.fromData({
-        ID: 'MATRIX_SHEET',
-        TIPO: 'MATRIX',
-        GENERATORE: 'CLASSE',
-        CONDIZIONE: null,
-        MODELLI: '{"templateId":"matrix"}',
-        FILE_NAME: 'matrix',
-        PATH_OUT: 'matrix',
-        DUPLICAZIONE: 'NEGATA',
-        PERMESSI: null,
-        POST_PROCESSO: null,
-        PARAMETRI: null,
-        GESTIONE_ARTICOLAZIONE: 'COMPLETA',
-        FORMATO: 'GSHEET'
-      });
-      const strategy = new SheetMaterieConPermessiGeneratorStrategy(
-        sheets,
-        new MateriaRepository(db),
-        templates,
-        roles
-      );
-      strategy.render('matrix-sheet', cdu, config);
-      // Pure resolution, independent of the synthetic-principal skip in `protectColumns`
-      // (2026-08-21 Task 9) — this check verifies assignment routing reaches the ACL layer
-      // correctly, not whether Sheets would accept the call, and every E2E teacher is a
-      // synthetic principal.
-      const requests = strategy.resolveColumnRequests(
+      const { requests } = resolveSheetColumnRequests(
+        db,
+        roles,
         cdu,
-        'Sheet1',
-        capturedLayout,
-        protectionGestioneSupplenti(config)
+        'MATRIX_SHEET',
+        'matrix-sheet'
       );
       const coordinatori = new Set(
         classi.getCoordinatori(classe).map((docente) => docente.id ?? '')
@@ -770,45 +800,12 @@ export function registerEffectiveAssignmentConsumerChecks(
           partnerAssignments
         );
 
-        const permissions: string[] = [];
-        const drive = {
-          setPermissions: (grants: Array<{ email: string }>): void => {
-            permissions.push(...grants.map((g) => g.email));
-          }
-        } as unknown as IDriveFacade;
-        const row = {
-          ID: 'MATRIX_PARTNER_DOCUMENT',
-          TIPO: 'MATRIX',
-          GENERATORE: 'CLASSE',
-          CONDIZIONE: null,
-          MODELLI: '{"templateId":"matrix"}',
-          FILE_NAME: 'matrix',
-          PATH_OUT: 'matrix',
-          DUPLICAZIONE: 'NEGATA',
-          PERMESSI: JSON.stringify({
-            file: [{ ruolo: 'CDC', permesso: 'SCRITTURA' }],
-            folder: [],
-            regolaSupplente: { file: 'ENTRAMBI' }
-          }),
-          POST_PROCESSO: null,
-          PARAMETRI: null,
-          GESTIONE_ARTICOLAZIONE: 'COMPLETA',
-          FORMATO: 'GDOC',
-          REGISTRA_DOC: '{}',
-          REGISTRA_FOLD: '{}'
-        };
-        const documentCtx = new PipelineContext();
-        documentCtx.set('config', row);
-        documentCtx.set('confDoc', ConfigurazioneDocumento.fromData(row));
-        documentCtx.set('cdu', partnerCdu);
-        documentCtx.set('shouldGenerate', true);
-        documentCtx.set('newFileId', `matrix-document-${classeId}`);
-        new ApplyPermissionsStep(
-          new LoggerService(),
-          drive,
+        const permissions = documentAclRecipients(
           roles,
-          new ExpressionEngineFacade()
-        ).execute(documentCtx);
+          partnerCdu,
+          'MATRIX_PARTNER_DOCUMENT',
+          `matrix-document-${classeId}`
+        );
         assertSameRecipients(
           `document ACL recipients ${classeId}`,
           expectedRecipients,
@@ -816,80 +813,12 @@ export function registerEffectiveAssignmentConsumerChecks(
           partnerAssignments
         );
 
-        const columnItems: Array<Record<string, unknown>> = [];
-        let capturedLayout: SheetColumnLayout[] = [];
-        const sheets = {
-          getSheetInfo: (): SpreadsheetSheetInfo[] => [
-            {
-              name: 'Sheet1',
-              sheetId: 0,
-              index: 0,
-              hidden: false,
-              gridProperties: { rowCount: 20, columnCount: 20 }
-            }
-          ],
-          protectRanges: (): SpreadsheetProtectResult => ({
-            spreadsheetId: 'matrix-sheet',
-            protectedCount: 0,
-            protectedRangeIds: [],
-            replies: []
-          })
-        } as unknown as SpreadsheetService;
-        const templates = {
-          processSheet: (
-            _spreadsheetId: string,
-            context: Record<string, unknown>
-          ): SheetColumnLayout[] => {
-            const groups = materieColonneOf(context);
-            const items = groups.gruppi.flatMap((group) => group.colonne);
-            columnItems.push(...items);
-            const layout = items.map((item, index) => ({
-              sheetName: 'Sheet1',
-              column: index + 1,
-              header:
-                typeof item['header'] === 'string'
-                  ? item['header']
-                  : typeof item['sigla'] === 'string'
-                    ? item['sigla']
-                    : '',
-              isLabel: false,
-              item
-            }));
-            capturedLayout = layout;
-            return layout;
-          }
-        } as unknown as ITemplateEngine;
-        const sheetConfig = ConfigurazioneDocumento.fromData({
-          ID: 'MATRIX_PARTNER_SHEET',
-          TIPO: 'MATRIX',
-          GENERATORE: 'CLASSE',
-          CONDIZIONE: null,
-          MODELLI: '{"templateId":"matrix"}',
-          FILE_NAME: 'matrix',
-          PATH_OUT: 'matrix',
-          DUPLICAZIONE: 'NEGATA',
-          PERMESSI: null,
-          POST_PROCESSO: null,
-          PARAMETRI: null,
-          GESTIONE_ARTICOLAZIONE: 'COMPLETA',
-          FORMATO: 'GSHEET'
-        });
-        const partnerStrategy = new SheetMaterieConPermessiGeneratorStrategy(
-          sheets,
-          new MateriaRepository(db),
-          templates,
-          roles
-        );
-        partnerStrategy.render(`matrix-sheet-${classeId}`, partnerCdu, sheetConfig);
-        // Pure resolution, independent of the synthetic-principal skip in `protectColumns`
-        // (2026-08-21 Task 9) — this check verifies assignment routing reaches the ACL layer
-        // correctly, not whether Sheets would accept the call, and every E2E teacher is a
-        // synthetic principal.
-        const requests = partnerStrategy.resolveColumnRequests(
+        const { requests, columnItems } = resolveSheetColumnRequests(
+          db,
+          roles,
           partnerCdu,
-          'Sheet1',
-          capturedLayout,
-          protectionGestioneSupplenti(sheetConfig)
+          'MATRIX_PARTNER_SHEET',
+          `matrix-sheet-${classeId}`
         );
         const coordinators = classi
           .getCoordinatori(partner)

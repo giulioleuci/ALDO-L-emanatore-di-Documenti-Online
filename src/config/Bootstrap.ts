@@ -6,6 +6,7 @@ import type { IPropertiesFacade } from '../application/ports/IPropertiesFacade';
 import type { IMasterSheetRepository } from '../domain/repositories/IMasterSheetRepository';
 import type { EmailDb } from '../application/services/EmailNotificationService';
 import { ServiceContainer } from './ServiceContainer';
+import { registerRepositories } from './Repositories';
 import { DocumentGenerationService } from '../application/services/DocumentGenerationService';
 import { DocumentBatchService } from '../application/services/DocumentBatchService';
 import { EmailNotificationService } from '../application/services/EmailNotificationService';
@@ -57,7 +58,7 @@ import {
   createCercaCartelleClasseStrategy,
   createCercaDocumentiStrategy
 } from '../application/import/CustomSourceStrategies';
-import { SheetDbAdapter } from '../infrastructure/db/SheetDbAdapter';
+import { openSheetDb } from '../infrastructure/db/openSheetDb';
 import { DriveServiceFacade } from '../infrastructure/facades/DriveServiceFacade';
 import { GmailServiceFacade } from '../infrastructure/facades/GmailServiceFacade';
 import { TemplateEngineFacade } from '../infrastructure/facades/TemplateEngineFacade';
@@ -65,7 +66,6 @@ import { ExpressionEngineFacade } from '../infrastructure/facades/ExpressionEngi
 import { ScriptPropertiesFacade } from '../infrastructure/facades/PropertiesFacade';
 import { ConfigurationError } from '../domain/errors/DomainError';
 import type { ITeachingAssignmentResolver } from '../application/ports/ITeachingAssignmentResolver';
-import { AldoTeachingAssignmentResolver } from '../infrastructure/role-resolution/AldoTeachingAssignmentResolver';
 import {
   DatabaseValidationService,
   type ValidationReport
@@ -147,40 +147,11 @@ export function buildAldoContainer(deps: BootstrapDeps): ServiceContainer {
     'storicoDocumenti',
     (container) => new StoricoDocumentiService(container.get<StoricoDatabaseProvider>('storicoDb'))
   );
-  registerRepositories(c, deps);
+  registerRepositories(c, deps.db);
   registerContextEngine(c, deps, logger);
   registerServices(c, deps, logger, activeUser);
   registerBatchServices(c, deps, logger, activeUser);
   return c;
-}
-
-/** Domain repositories, one shared instance per table. */
-function registerRepositories(c: ServiceContainer, deps: BootstrapDeps): void {
-  c.register('classi', () => new ClasseRepository(deps.db));
-  c.register('docenti', () => new DocenteRepository(deps.db));
-  c.register('alunni', () => new AlunnoRepository(deps.db));
-  c.register('piani', () => new PianoRepository(deps.db));
-  c.register('materie', () => new MateriaRepository(deps.db));
-  c.register('variazioni', () => new VariazioneCattedraRepository(deps.db));
-  c.register('supplenze', () => new SupplenzaRepository(deps.db));
-  c.register('ruoliSpeciali', () => new RuoloSpecialeRepository(deps.db));
-  c.register('dipartimenti', () => new DipartimentoRepository(deps.db));
-  c.register('oreAsl', () => new OreASLRepository(deps.db));
-  c.register('movimenti', () => new MovimentoAlunnoRepository(deps.db));
-  c.register('carenze', () => new CarenzaRepository(deps.db));
-  c.register(
-    'logDocumenti',
-    (container) =>
-      new LogDocumentoRepository(
-        deps.db,
-        new LazyRef(() => container.get<ClasseRepository>('classi'))
-      )
-  );
-  c.register('progetti', () => new ProgettoRepository(deps.db));
-  c.register('logEmail', () => new LogEmailRepository(deps.db));
-  c.register('logJob', () => new LogJobRepository(deps.db));
-  c.register('configurazioniEmail', () => new ConfigurazioneEmailRepository(deps.db));
-  c.register('teachingAssignmentResolver', () => new AldoTeachingAssignmentResolver(deps.db));
 }
 
 /** Context builder, role resolver and document-generation strategies. */
@@ -400,7 +371,7 @@ function registerServices(
         classi: container.get<ClasseRepository>('classi'),
         carenze: container.get<CarenzaRepository>('carenze'),
         logDocs: container.get<LogDocumentoRepository>('logDocumenti'),
-        logFold: new LogCartellaRepository(deps.db),
+        logFold: container.get<LogCartellaRepository>('logCartelle'),
         dipartimenti: container.get<DipartimentoRepository>('dipartimenti'),
         materie: container.get<MateriaRepository>('materie')
       })
@@ -673,20 +644,13 @@ export function initAldo(
   const properties = props ?? new ScriptPropertiesFacade();
   const spreadsheetService = ServiceFactory.getSpreadsheetService();
   const masterId = masterSpreadsheetId ?? spreadsheetService.getActiveStandard().getId();
-  const utils = ServiceFactory.getUtils();
-  const cache = ServiceFactory.getCacheService().getScriptCache();
-  const exceptionService = ServiceFactory.getExceptionService();
-  const masterDb = new SheetDbAdapter(
-    new DatabaseService(masterId, logger, utils, cache, exceptionService, {
-      verifyTables: [TABLE.MASTER]
-    })
-  );
+  const masterDb = openSheetDb(masterId, [TABLE.MASTER], logger);
   const masterRepo = new MasterSheetRepository(masterDb);
   const annoCorrente = masterRepo.findConfigAnnoCorrente();
-  const db = new SheetDbAdapter(
-    new DatabaseService(annoCorrente.idSpreadsheet, logger, utils, cache, exceptionService, {
-      verifyTables: Object.values(TABLE).filter((t) => t !== TABLE.MASTER)
-    })
+  const db = openSheetDb(
+    annoCorrente.idSpreadsheet,
+    Object.values(TABLE).filter((t) => t !== TABLE.MASTER),
+    logger
   );
 
   const driveService = ServiceFactory.getDriveService();
@@ -738,7 +702,7 @@ export function initAldo(
     'CERCA_CARTELLE_CLASSE',
     createCercaCartelleClasseStrategy(
       container.get<ClasseRepository>('classi'),
-      new LogCartellaRepository(db),
+      container.get<LogCartellaRepository>('logCartelle'),
       driveService,
       spreadsheetService
     )

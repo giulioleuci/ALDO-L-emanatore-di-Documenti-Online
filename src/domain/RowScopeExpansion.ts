@@ -27,6 +27,20 @@ export interface ConcretePair {
   specifica: string;
 }
 
+/** Slot held by the anchor, within the optional materia list and slot kind/specifica restriction. */
+function slotMatches(
+  slot: TeachingSlotDescriptor,
+  anchorEmail: string,
+  materiaFilter: string[] | null,
+  kindFilter: { kind: string; specifica: string } | null
+): boolean {
+  if (!slot.actorEmails.includes(anchorEmail)) return false;
+  if (materiaFilter !== null && !materiaFilter.includes(slot.materia.value)) return false;
+  if (kindFilter === null || kindFilter.kind === ANY) return true;
+  if (slot.kind !== kindFilter.kind) return false;
+  return kindFilter.kind !== 'SPECIFICA' || slot.specifica === kindFilter.specifica;
+}
+
 /**
  * (classe, materia) pairs the anchor teacher nominally holds — via
  * `ClasseRepository.getTeachingSlots`, never the resolver's own effective
@@ -54,12 +68,7 @@ function nominalPairsForAnchor(
   for (const classe of candidateClasses) {
     const classeId = classe.id ?? '';
     for (const slot of classi.getTeachingSlots(classe)) {
-      if (!slot.actorEmails.includes(anchorEmail)) continue;
-      if (materiaFilter !== null && !materiaFilter.includes(slot.materia.value)) continue;
-      if (kindFilter !== null && kindFilter.kind !== ANY) {
-        if (slot.kind !== kindFilter.kind) continue;
-        if (kindFilter.kind === 'SPECIFICA' && slot.specifica !== kindFilter.specifica) continue;
-      }
+      if (!slotMatches(slot, anchorEmail, materiaFilter, kindFilter)) continue;
       const key = `${classeId} ${slot.materia.value}`;
       if (seen.has(key)) continue;
       seen.add(key);

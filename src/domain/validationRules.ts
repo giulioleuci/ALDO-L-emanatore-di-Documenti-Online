@@ -82,6 +82,16 @@ function enumRule(
 /** The complete SGSA rule table (design doc Feature 2 §Checks). */
 export function regoleValidazione(): DatasetValidationRule[] {
   return [
+    ...regoleForeignKey(),
+    ...regoleJson(),
+    ...regoleRequired(),
+    ...regoleEnum(),
+    ...regoleStruttura()
+  ];
+}
+
+function regoleForeignKey(): DatasetValidationRule[] {
+  return [
     // --- 1. Foreign keys ---
     fk('FK_ALUNNI_CLASSE', TABLE.ALUNNI, COL_ALUNNI.CLASSE, TABLE.CLASSI, COL_CLASSI.ID),
     fk(
@@ -227,8 +237,12 @@ export function regoleValidazione(): DatasetValidationRule[] {
         );
         return matches.length > 1 ? { column: COL_CARENZE.ID_RILEVAZIONE, value: campaign } : null;
       }
-    },
+    }
+  ];
+}
 
+function regoleJson(): DatasetValidationRule[] {
+  return [
     // --- 2. JSON fields ---
     json(TABLE.ALUNNI, COL_ALUNNI.CURRICULUM),
     json(TABLE.CLASSI, COL_CLASSI.RUOLI),
@@ -246,8 +260,12 @@ export function regoleValidazione(): DatasetValidationRule[] {
     json(TABLE.CONF_MAIL, COL_CONF_MAIL.ALLEGATI_STATICI),
     json(TABLE.CONF_IMP, COL_CONF_IMP.CONFIG),
     json(TABLE.CONF_AZIONI, COL_CONF_AZIONI.AZIONI),
-    json(TABLE.LOG_MAIL, COL_LOG_MAIL.ALLEGATI),
+    json(TABLE.LOG_MAIL, COL_LOG_MAIL.ALLEGATI)
+  ];
+}
 
+function regoleRequired(): DatasetValidationRule[] {
+  return [
     // --- 3. Required fields ---
     required(TABLE.ALUNNI, [COL_ALUNNI.EMAIL]),
     required(TABLE.DOCENTI, [COL_DOCENTI.EMAIL, COL_DOCENTI.COGNOME, COL_DOCENTI.NOME]),
@@ -269,8 +287,12 @@ export function regoleValidazione(): DatasetValidationRule[] {
       COL_CONF_AZIONI.ASSE,
       COL_CONF_AZIONI.ATTIVO
     ]),
-    required(TABLE.LOG_DOCS, [COL_LOG_DOCS.ID]),
+    required(TABLE.LOG_DOCS, [COL_LOG_DOCS.ID])
+  ];
+}
 
+function regoleEnum(): DatasetValidationRule[] {
+  return [
     // --- 4. ENUM values ---
     enumRule(
       'ENUM_ALUNNI_RELIGIONE',
@@ -336,8 +358,13 @@ export function regoleValidazione(): DatasetValidationRule[] {
       COL_MOV_ALUNNI.TIPO,
       Object.values(TipoMovimento)
     ),
-    enumRule('ENUM_CONF_AZIONI_ASSE', TABLE.CONF_AZIONI, COL_CONF_AZIONI.ASSE, ASSI_AZIONE),
+    enumRule('ENUM_CONF_AZIONI_ASSE', TABLE.CONF_AZIONI, COL_CONF_AZIONI.ASSE, ASSI_AZIONE)
+  ];
+}
 
+/** Dynamic columns, ITP invariant, MATERIE composite rows, curriculum coverage. */
+function regoleStruttura(): DatasetValidationRule[] {
+  return [
     // --- 5. Dynamic column integrity ---
     {
       id: 'DYN_CLASSI',
@@ -444,34 +471,31 @@ export function regoleValidazione(): DatasetValidationRule[] {
   ];
 }
 
+type Messaggio = (v: DatasetViolation) => string;
+
+const MESSAGGI_TIPO: Record<string, Messaggio> = {
+  foreignKey: (v) =>
+    `FK violata: ${v.column} "${v.value}" non esiste in ${String(v.details['targetTable'])}.${String(v.details['targetColumn'])}`,
+  json: (v) => `JSON non valido nel campo ${v.column}`,
+  required: (v) => `Campo obbligatorio vuoto: ${v.column}`,
+  enum: (v) =>
+    `Valore non ammesso per ${v.column}: "${v.value}" (ammessi: ${(v.details['values'] as string[]).join(', ')})`,
+  columnName: (v) =>
+    `Colonna dinamica ${v.column} non corrisponde a nessun ${String(v.details['targetTable'])}.${String(v.details['targetColumn'])}`
+};
+
+const MESSAGGI_REGOLA: Record<string, Messaggio> = {
+  FK_CLASSI_CATTEDRE: (v) =>
+    `FK violata: colonna dinamica ${v.column} "${v.value}" non esiste in DOCENTI.EMAIL`,
+  ITP_CLASSI: (v) => `Colonna ITP ${v.column}: il docente "${v.value}" non ha DOCENTI.ITP = true`,
+  MATERIE_COMPOSITE_PRINCIPALE: (v) => `Materia composita "${v.value}": PRINCIPALE è obbligatorio`,
+  MATERIE_NOME_MANCANTE: (v) => `Campo obbligatorio vuoto: ${v.column}`,
+  CURRICULUM_COVERAGE: (v) =>
+    `Materia "${v.value}" obbligatoria per l'indirizzo ${String(v.details['indirizzo'])} anno ${String(v.details['anno'])}: colonna assente in CLASSI`
+};
+
 /** Italian ERRORE text for the report sheet (design doc Feature 2 §Output Format). */
 export function messaggioErrore(v: DatasetViolation): string {
-  switch (v.type) {
-    case 'foreignKey':
-      return `FK violata: ${v.column} "${v.value}" non esiste in ${String(v.details['targetTable'])}.${String(v.details['targetColumn'])}`;
-    case 'json':
-      return `JSON non valido nel campo ${v.column}`;
-    case 'required':
-      return `Campo obbligatorio vuoto: ${v.column}`;
-    case 'enum':
-      return `Valore non ammesso per ${v.column}: "${v.value}" (ammessi: ${(v.details['values'] as string[]).join(', ')})`;
-    case 'columnName':
-      return `Colonna dinamica ${v.column} non corrisponde a nessun ${String(v.details['targetTable'])}.${String(v.details['targetColumn'])}`;
-    default:
-      break;
-  }
-  switch (v.ruleId) {
-    case 'FK_CLASSI_CATTEDRE':
-      return `FK violata: colonna dinamica ${v.column} "${v.value}" non esiste in DOCENTI.EMAIL`;
-    case 'ITP_CLASSI':
-      return `Colonna ITP ${v.column}: il docente "${v.value}" non ha DOCENTI.ITP = true`;
-    case 'MATERIE_COMPOSITE_PRINCIPALE':
-      return `Materia composita "${v.value}": PRINCIPALE è obbligatorio`;
-    case 'MATERIE_NOME_MANCANTE':
-      return `Campo obbligatorio vuoto: ${v.column}`;
-    case 'CURRICULUM_COVERAGE':
-      return `Materia "${v.value}" obbligatoria per l'indirizzo ${String(v.details['indirizzo'])} anno ${String(v.details['anno'])}: colonna assente in CLASSI`;
-    default:
-      return `Violazione ${v.ruleId} sul campo ${v.column}`;
-  }
+  const messaggio = MESSAGGI_TIPO[v.type] ?? MESSAGGI_REGOLA[v.ruleId];
+  return messaggio === undefined ? `Violazione ${v.ruleId} sul campo ${v.column}` : messaggio(v);
 }

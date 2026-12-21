@@ -22,9 +22,9 @@ ALDO **non reimplementa** funzionalità infrastrutturali generiche: si appoggia 
 L'integrazione avviene tramite un bundle **vendorizzato**, non tramite import diretti dei sorgenti TypeScript della libreria:
 
 1. `GasLibraryFactory` viene compilato in modalità testing con il proprio build pipeline, producendo `GasLibraryFactory/dist/Code.js`.
-2. `npm run refresh:vendor` (script `scripts/refresh-vendor.cjs`) richiede la versione **TypeScript** di GLF (`src/index.ts`), esegue `build:types` e la build testing senza test online, quindi copia il bundle in `vendor/gaslibs.Code.js`, le dichiarazioni generate in `vendor/types/` e gli alias TypeScript in `vendor/tsconfig.json`, insieme a `CHECKSUM` (sha256) e `VERSION`.
+2. `npm run refresh:vendor` (script `scripts/refresh-vendor.cjs`) richiede la versione **TypeScript** di GLF (`src/index.ts`), esegue `build:types` e la build testing senza test online, quindi copia i due bundle in `vendor/` (`gaslibs.Code.js` completo, per test e online-test; `gaslibs.production.Code.js` senza GasOnlineTestFramework, per la produzione), le dichiarazioni generate in `vendor/types/` e gli alias TypeScript in `vendor/tsconfig.json`, insieme a `CHECKSUM` (sha256) e `VERSION`.
 3. `npm run verify:vendor` (`scripts/verify-vendor.cjs`) verifica che il bundle vendorizzato sia coerente con il checksum registrato, così da evitare drift silenziosi tra il codice testato e quello effettivamente pacchettizzato.
-4. La build applicativa di ALDO (`scripts/build-and-prepare.cjs`) unisce il webpack bundle di `src/` con `vendor/gaslibs.Code.js` in un unico `dist/Code.js`, oltre a generare `dist/EntryPoints.js` da `src/entrypoints/EntryPoints.ts`. Il risultato è un singolo script Apps Script che espone sia le API delle librerie sia il codice applicativo di ALDO nello stesso namespace globale GAS.
+4. La build applicativa di ALDO (`scripts/build-and-prepare.cjs`) unisce il webpack bundle di `src/` con `vendor/gaslibs.Code.js` (`vendor/gaslibs.production.Code.js` in `--mode=production`) in un unico `dist/Code.js`, oltre a generare `dist/EntryPoints.js` da `src/entrypoints/EntryPoints.ts`. Il risultato è un singolo script Apps Script che espone sia le API delle librerie sia il codice applicativo di ALDO nello stesso namespace globale GAS.
 
 Tutte le chiamate ai servizi nativi GAS (`DriveApp`, `SpreadsheetApp`, `DocumentApp`, `MailApp`, `PropertiesService`, `UrlFetchApp`, ecc.) sono confinate dentro `GoogleApiWrapper` (L2 di GasLibraryFactory); il resto del codice applicativo vi accede solo tramite le facade infrastrutturali di ALDO. Questo vincolo è imposto anche a livello di lint (`no-restricted-globals`).
 
@@ -214,7 +214,7 @@ Eseguire un singolo file di test: `npx jest --config jest.config.cjs path/al/Fil
 
 ### Modalità di build
 
-`scripts/build-and-prepare.cjs --mode=<production|testing|testoffline|online>` compila `src/` (via webpack) insieme al bundle precompilato `vendor/gaslibs.Code.js` in `dist/Code.js`, più `dist/EntryPoints.js` da `src/entrypoints/EntryPoints.ts`.
+`scripts/build-and-prepare.cjs --mode=<production|testing|testoffline|online>` compila `src/` (via webpack) insieme al bundle precompilato `vendor/gaslibs.Code.js` (in `production`: `vendor/gaslibs.production.Code.js`) in `dist/Code.js`, più `dist/EntryPoints.js` da `src/entrypoints/EntryPoints.ts`.
 
 - `testing`/`testoffline`/`production` compilano solo l'entry point webpack principale; `online` compila in aggiunta l'entry `onlinetests` in `OnlineTests.js`, applica le patch di compatibilità V8 e poi lo scarta per ogni altra modalità.
 - `online` genera anche `gas-source-map.json` (mappa le righe minificate di `Code.js`/`OnlineTests.js` ai sorgenti TS originali) e fa girare l'intera suite di test offline come gate pre-push (`push:online` fallisce se i test offline falliscono).

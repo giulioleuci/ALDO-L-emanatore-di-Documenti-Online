@@ -2,8 +2,6 @@
 // production as EntryPoints_User_2_Email.gs (see EntryPoints_User_1_Doc.ts
 // for the filename-ordinal note).
 
-declare function menu_avvioComunicazioniChunked(patternId: string): void;
-
 /** Example: start resumable CONF_MAIL recipe "CDC_OTTOBRE_COORDINATORI". */
 function inviaCdcOttobreCoordinatori(): void {
   menu_avvioComunicazioniChunked('CDC_OTTOBRE_COORDINATORI');
@@ -109,26 +107,26 @@ function inviaDatiInizioAnno(): void {
   menu_avvioComunicazioniChunked('DATI_INIZIO_ANNO');
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
-(globalThis as any).inviaCdcOttobreCoordinatori = inviaCdcOttobreCoordinatori;
-(globalThis as any).inviaCdcNovembreCoordinatori = inviaCdcNovembreCoordinatori;
-(globalThis as any).inviaCdcFebbraioCoordinatori = inviaCdcFebbraioCoordinatori;
-(globalThis as any).inviaCdcMarzoCoordinatori = inviaCdcMarzoCoordinatori;
-(globalThis as any).inviaCdcAprileCoordinatori = inviaCdcAprileCoordinatori;
-(globalThis as any).inviaCdcMaggioCoordinatori = inviaCdcMaggioCoordinatori;
-(globalThis as any).inviaDocPersonalizzatiCoordinatori = inviaDocPersonalizzatiCoordinatori;
-(globalThis as any).inviaFslDocentiElencoValutatori = inviaFslDocentiElencoValutatori;
-(globalThis as any).inviaRiepilogoFslAlunno = inviaRiepilogoFslAlunno;
-(globalThis as any).inviaCarenzeNovembre = inviaCarenzeNovembre;
-(globalThis as any).inviaCarenzeFebbraio = inviaCarenzeFebbraio;
-(globalThis as any).inviaCarenzeSegnalatoreNovembre = inviaCarenzeSegnalatoreNovembre;
-(globalThis as any).inviaCarenzeSegnalatoreFebbraio = inviaCarenzeSegnalatoreFebbraio;
-(globalThis as any).inviaCarenzeSegnalatoreAprile = inviaCarenzeSegnalatoreAprile;
-(globalThis as any).notificaCarenzeFamiglieFebbraio = notificaCarenzeFamiglieFebbraio;
-(globalThis as any).notificaCarenzeFamiglieMarzo = notificaCarenzeFamiglieMarzo;
-(globalThis as any).notificaCarenzeFamiglieAprile = notificaCarenzeFamiglieAprile;
-(globalThis as any).inviaCartelle15Mag = inviaCartelle15Mag;
-(globalThis as any).inviaDocsFineAnno = inviaDocsFineAnno;
-(globalThis as any).inviaComposizioneCattedreDocenti = inviaComposizioneCattedreDocenti;
-(globalThis as any).inviaDatiInizioAnno = inviaDatiInizioAnno;
-/* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
+Object.assign(globalThis, {
+  inviaCdcOttobreCoordinatori,
+  inviaCdcNovembreCoordinatori,
+  inviaCdcFebbraioCoordinatori,
+  inviaCdcMarzoCoordinatori,
+  inviaCdcAprileCoordinatori,
+  inviaCdcMaggioCoordinatori,
+  inviaDocPersonalizzatiCoordinatori,
+  inviaFslDocentiElencoValutatori,
+  inviaRiepilogoFslAlunno,
+  inviaCarenzeNovembre,
+  inviaCarenzeFebbraio,
+  inviaCarenzeSegnalatoreNovembre,
+  inviaCarenzeSegnalatoreFebbraio,
+  inviaCarenzeSegnalatoreAprile,
+  notificaCarenzeFamiglieFebbraio,
+  notificaCarenzeFamiglieMarzo,
+  notificaCarenzeFamiglieAprile,
+  inviaCartelle15Mag,
+  inviaDocsFineAnno,
+  inviaComposizioneCattedreDocenti,
+  inviaDatiInizioAnno
+});

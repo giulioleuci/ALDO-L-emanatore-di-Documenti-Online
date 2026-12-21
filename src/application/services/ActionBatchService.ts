@@ -90,7 +90,7 @@ export interface ActionBatchDeps {
   storico?: StoricoDocumentiService;
   validator?: ValidatoreDb;
   bounces?: { riconcilia(f: BounceFilters): BounceSummary };
-  logger?: LoggerService;
+  logger: LoggerService;
   logJob?: ILogJobRepository;
   activeUser?: IActiveUserFacade;
 }
@@ -194,38 +194,9 @@ export class ActionBatchService {
     try {
       config = this.findAzione(azioneId);
       if (config === null) throw new ConfigurationError(`CONF_AZIONI ${azioneId} non trovata`);
-      const cduBase = this.cduBase(azioneId);
-      // Whole-action gate: a false (or unevaluable) CONDIZIONE skips the action
-      // entirely and, by design, writes no LOG_JOB row at all.
-      if (
-        config.condizione.trim() !== '' &&
-        !this.deps.expressionEngine.evaluateBoolean(
-          config.condizione,
-          cduBase as unknown as Record<string, unknown>
-        )
-      ) {
-        logger?.info(`Azione ${azioneId} saltata: CONDIZIONE falsa`);
-        return true;
-      }
-      const azioniRaw = config.getAzioniRaw();
-      if (azioniRaw === null) {
-        logger?.info(`Azione ${azioneId}: nessuna azione elementare configurata`);
-        return true;
-      }
-      // Broken-configuration check, same as the unknown-ASSE/missing-id cases
-      // above: parse AZIONI once, before any target is touched, so a malformed
-      // JSON cell fails fast with a single FALLITO row instead of throwing once
-      // per target inside eseguiAzioni (which parses it again, per target, when
-      // actually run). Keep the action names for the per-target log summary.
-      let actions: Array<{ tipo?: unknown }>;
-      try {
-        actions = JSON.parse(azioniRaw) as Array<{ tipo?: unknown }>;
-      } catch (e) {
-        const reason = BaseError.messageOf(e);
-        throw new ConfigurationError(
-          `CONF_AZIONI ${azioneId}: AZIONI non è JSON valido: ${reason}`
-        );
-      }
+      const prepared = this.prepara(azioneId, config);
+      if (prepared === null) return true;
+      const { azioniRaw, actions } = prepared;
 
       const targets = resume === null ? this.targetsPerAsse(config) : resume.targets;
       const processed = resume === null ? [] : resume.processed.slice();
@@ -240,40 +211,7 @@ export class ActionBatchService {
         logger?.logItemStart(i + 1, targets.length, 'Target', target.id, 'DOCUMENT');
         const itemStartedAt = Date.now();
         try {
-          const cdu = this.deps.contextBuilder.build(
-            {
-              ...target.params,
-              now: this.deps.now,
-              configurazioneId: azioneId,
-              esecuzioneId: jobId,
-              tipoOperazione: 'ESECUZIONE_AZIONE'
-            },
-            recipe(target.recipe)
-          );
-          const updated = eseguiAzioni({
-            azioni: azioniRaw,
-            cdu: cdu as unknown as Record<string, unknown>,
-            db: this.deps.db,
-            templates: this.deps.templates,
-            now: this.deps.now,
-            logger: logger ?? new LoggerService(),
-            handlers: creaHandlersInfra({
-              db: this.deps.db,
-              drive: this.deps.drive,
-              roles: this.deps.roles,
-              engine: this.deps.expressionEngine,
-              cdu,
-              logger: logger ?? new LoggerService(),
-              // exactOptionalPropertyTypes: AzioniInfraDeps.storico/validator/bounces are
-              // optional without `| undefined` — only include the key when set.
-              ...(this.deps.storico !== undefined ? { storico: this.deps.storico } : {}),
-              ...(this.deps.validator !== undefined ? { validator: this.deps.validator } : {}),
-              ...(this.deps.bounces !== undefined ? { bounces: this.deps.bounces } : {})
-            })
-          });
-          // Actions write through the same IDatabase seam the pipelines use;
-          // outside a pipeline transaction nothing commits them, so persist per target.
-          this.deps.db.save();
+          const updated = this.applicaAzioni(target, azioniRaw, azioneId, jobId);
           logger?.logSummary(
             '✅ Actions completed',
             Math.max(0, Date.now() - itemStartedAt),
@@ -347,6 +285,87 @@ export class ActionBatchService {
       });
       throw error;
     }
+  }
+
+  /**
+   * Whole-action gate + parse. Null means "nothing to do": a false (or
+   * unevaluable) CONDIZIONE skips the action and, by design, writes no LOG_JOB
+   * row at all. AZIONI is parsed once, before any target is touched, so a
+   * malformed JSON cell fails fast with a single FALLITO row instead of
+   * throwing once per target inside eseguiAzioni.
+   */
+  private prepara(
+    azioneId: string,
+    config: ConfigurazioneAzione
+  ): { azioniRaw: string; actions: Array<{ tipo?: unknown }> } | null {
+    const logger = this.deps.logger;
+    if (
+      config.condizione.trim() !== '' &&
+      !this.deps.expressionEngine.evaluateBoolean(
+        config.condizione,
+        this.cduBase(azioneId) as unknown as Record<string, unknown>
+      )
+    ) {
+      logger?.info(`Azione ${azioneId} saltata: CONDIZIONE falsa`);
+      return null;
+    }
+    const azioniRaw = config.getAzioniRaw();
+    if (azioniRaw === null) {
+      logger?.info(`Azione ${azioneId}: nessuna azione elementare configurata`);
+      return null;
+    }
+    try {
+      return { azioniRaw, actions: JSON.parse(azioniRaw) as Array<{ tipo?: unknown }> };
+    } catch (e) {
+      throw new ConfigurationError(
+        `CONF_AZIONI ${azioneId}: AZIONI non è JSON valido: ${BaseError.messageOf(e)}`
+      );
+    }
+  }
+
+  /** Builds the target's CDU and runs the action array on it; returns the updated count. */
+  private applicaAzioni(
+    target: AzioneTarget,
+    azioniRaw: string,
+    azioneId: string,
+    jobId: string
+  ): number {
+    const logger = this.deps.logger;
+    const cdu = this.deps.contextBuilder.build(
+      {
+        ...target.params,
+        now: this.deps.now,
+        configurazioneId: azioneId,
+        esecuzioneId: jobId,
+        tipoOperazione: 'ESECUZIONE_AZIONE'
+      },
+      recipe(target.recipe)
+    );
+    const updated = eseguiAzioni({
+      azioni: azioniRaw,
+      cdu: cdu as unknown as Record<string, unknown>,
+      db: this.deps.db,
+      templates: this.deps.templates,
+      now: this.deps.now,
+      logger,
+      handlers: creaHandlersInfra({
+        db: this.deps.db,
+        drive: this.deps.drive,
+        roles: this.deps.roles,
+        engine: this.deps.expressionEngine,
+        cdu,
+        logger,
+        // exactOptionalPropertyTypes: AzioniInfraDeps.storico/validator/bounces are
+        // optional without `| undefined` — only include the key when set.
+        ...(this.deps.storico !== undefined ? { storico: this.deps.storico } : {}),
+        ...(this.deps.validator !== undefined ? { validator: this.deps.validator } : {}),
+        ...(this.deps.bounces !== undefined ? { bounces: this.deps.bounces } : {})
+      })
+    });
+    // Actions write through the same IDatabase seam the pipelines use;
+    // outside a pipeline transaction nothing commits them, so persist per target.
+    this.deps.db.save();
+    return updated;
   }
 
   /** Institute-level CDU used for the CONDIZIONE gate and for ASSE=SINGOLA. */

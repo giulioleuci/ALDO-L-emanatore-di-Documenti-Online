@@ -144,7 +144,11 @@ test('executeImport runs extract -> transform -> ghost-filter -> load and report
       total: data.length
     })
   );
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
 
   const result = service.executeImport('IMPORT_ALUNNI');
 
@@ -159,7 +163,11 @@ test('ghost rows never reach the loader', () => {
     loadedCount = data.length;
     return { success: true, inserted: 0, updated: 0, skipped: 0, deleted: 0, total: 0 };
   });
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
   const result = service.executeImport('IMPORT_ALUNNI');
   expect(loadedCount).toBe(0);
   expect(result.ghost).toBe(1);
@@ -170,7 +178,11 @@ test('skip immediately when ATTIVO is false (12 §3 step 2)', () => {
   const { engine, calls } = fakeEngine([], () => {
     throw new Error('should not load');
   });
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
   const result = service.executeImport('IMPORT_ALUNNI');
   expect(calls).toEqual([]);
   expect(result).toEqual({
@@ -192,7 +204,11 @@ test('unknown CONF_IMP id throws', () => {
     deleted: 0,
     total: 0
   }));
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
   expect(() => service.executeImport('NOPE')).toThrow();
 });
 
@@ -220,7 +236,11 @@ test('rejects an invalid import configuration before the loader can write rows',
       total: rows.length
     };
   });
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
 
   expect(() => service.executeImport('IMPORT_ALUNNI')).toThrow('CERCA_DOCUMENTI');
   expect(database.table('ALUNNI').findAll()).toEqual([]);
@@ -250,7 +270,11 @@ test('executeImport passes a stable imp_<configId> jobId to runImport (15 §9)',
       };
     }
   } as unknown as ImportEngine;
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
 
   service.executeImport('IMPORT_ALUNNI');
 
@@ -291,7 +315,11 @@ test('executeImportChunked yields one checkpoint per stage transition and resolv
       };
     }
   } as unknown as ImportEngine;
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
 
   const gen = service.executeImportChunked('IMPORT_ALUNNI');
   const checkpoints: ImportCheckpoint[] = [];
@@ -316,7 +344,11 @@ test('executeImportChunked skips immediately when ATTIVO is false, same as execu
       throw new Error('should not run a chunk');
     }
   } as unknown as ImportEngine;
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
 
   const gen = service.executeImportChunked('IMPORT_ALUNNI');
   const checkpoints: ImportCheckpoint[] = [];
@@ -365,7 +397,11 @@ test('registered import handler resumes a raw wrapper checkpoint without top-lev
           };
     }
   } as unknown as ImportEngine;
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
   const registered = new Map<string, unknown>();
   service.registerJobHandlers({
     registerJobHandler: (type, handler) => registered.set(type, handler)
@@ -474,7 +510,11 @@ test('registered import handler rejects a resume wrapper without configId before
       throw new Error('unexpected chunk');
     }
   } as unknown as ImportEngine;
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
   const registered = new Map<string, unknown>();
   service.registerJobHandlers({
     registerJobHandler: (type, handler) => registered.set(type, handler)
@@ -508,7 +548,11 @@ test('top-level import configId overrides a conflicting resume configId', () => 
       };
     }
   } as unknown as ImportEngine;
-  const service = new ImportService(engine, new ConfigurazioneImportRepository(database));
+  const service = new ImportService(
+    engine,
+    new ConfigurazioneImportRepository(database),
+    new LoggerService()
+  );
   const checkpoint = {
     recipeName: 'IMPORT_ALUNNI',
     stage: 'LOAD',

@@ -99,50 +99,54 @@ export class ClasseRepository extends Repository<Classe> implements IClasseRepos
 
   getTeachingSlots(classe: Classe): TeachingSlotDescriptor[] {
     const row = this.rowOf(classe);
-    const descriptors: TeachingSlotDescriptor[] = [];
-    for (const materia of this.materieColumns.keys()) {
-      const main = materia;
-      const itp = `${materia}.itp`;
-      const prefix = `${materia}.`;
-      const add = (
-        column: string,
-        kind: TeachingSlotDescriptor['kind'],
-        specifica: string | null
-      ): void => {
-        const actorEmails = this.csvEmails(row[column]);
-        if (actorEmails.length > 0) {
-          descriptors.push({
-            column,
-            materia: MateriaId.of(materia),
-            kind,
-            specifica,
-            actorEmails
-          });
+    return [...this.materieColumns.keys()].flatMap((materia) => this.slotsPerMateria(row, materia));
+  }
+
+  /** MAIN, ITP and every populated dotted (specifica) column of one materia, in that order. */
+  private slotsPerMateria(row: Record<string, unknown>, materia: string): TeachingSlotDescriptor[] {
+    const itp = `${materia}.itp`;
+    const prefix = `${materia}.`;
+    const specifiche = Object.keys(row)
+      .filter((column) => column.startsWith(prefix) && column !== itp)
+      .flatMap((column) => {
+        // An empty dotted column is just a header the sheet carries (every E2E and
+        // storico sheet gets the full CLASSI header): nobody is assigned, so there is
+        // nothing to resolve and nothing to validate. Only a populated column must
+        // exist in the MATERIE catalog (2026-07-30 specifica-catalog design).
+        if (this.csvEmails(row[column]).length === 0) return [];
+        const isSpecificaItp = column.endsWith('.itp');
+        const catalogColumn = isSpecificaItp ? column.slice(0, -'.itp'.length) : column;
+        if (!this.materieIds.has(catalogColumn)) {
+          throw new MateriaNotFoundError(
+            `Specifica ${catalogColumn} non registrata in MATERIE (materia ${materia})`
+          );
         }
-      };
-      add(main, 'MAIN', null);
-      add(itp, 'ITP', null);
-      for (const column of Object.keys(row)) {
-        if (column.startsWith(prefix) && column !== itp) {
-          const actorEmails = this.csvEmails(row[column]);
-          // An empty dotted column is just a header the sheet carries (every E2E and
-          // storico sheet gets the full CLASSI header): nobody is assigned, so there is
-          // nothing to resolve and nothing to validate. Only a populated column must
-          // exist in the MATERIE catalog (2026-07-30 specifica-catalog design).
-          if (actorEmails.length === 0) continue;
-          const isSpecificaItp = column.endsWith('.itp');
-          const catalogColumn = isSpecificaItp ? column.slice(0, -'.itp'.length) : column;
-          const specifica = catalogColumn.slice(prefix.length);
-          if (!this.materieIds.has(catalogColumn)) {
-            throw new MateriaNotFoundError(
-              `Specifica ${catalogColumn} non registrata in MATERIE (materia ${materia})`
-            );
-          }
-          add(column, isSpecificaItp ? 'ITP' : 'SPECIFICA', specifica);
-        }
-      }
-    }
-    return descriptors;
+        return this.slot(
+          row,
+          column,
+          materia,
+          isSpecificaItp ? 'ITP' : 'SPECIFICA',
+          catalogColumn.slice(prefix.length)
+        );
+      });
+    return [
+      ...this.slot(row, materia, materia, 'MAIN', null),
+      ...this.slot(row, itp, materia, 'ITP', null),
+      ...specifiche
+    ];
+  }
+
+  private slot(
+    row: Record<string, unknown>,
+    column: string,
+    materia: string,
+    kind: TeachingSlotDescriptor['kind'],
+    specifica: string | null
+  ): TeachingSlotDescriptor[] {
+    const actorEmails = this.csvEmails(row[column]);
+    return actorEmails.length === 0
+      ? []
+      : [{ column, materia: MateriaId.of(materia), kind, specifica, actorEmails }];
   }
 
   /** Classes where the docente holds any teaching slot (MAIN/ITP/SPECIFICA), across all subjects. */

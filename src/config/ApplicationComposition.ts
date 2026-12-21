@@ -39,29 +39,37 @@ import { AggregatoreDati } from '../application/services/AggregatoreDati';
 import type { ITeachingAssignmentResolver } from '../application/ports/ITeachingAssignmentResolver';
 import { MasterStoricoDatabaseProvider } from '../infrastructure/storico/MasterStoricoDatabaseProvider';
 import type { StoricoDatabaseProvider } from '../application/storico/StoricoDatabaseProvider';
+import { registerRepositories } from './Repositories';
+import { ServiceContainer } from './ServiceContainer';
+
+/** One container per composition: each repository is built once and shared by every dependent below. */
+function repositories(db: RepositoryDatabase): ServiceContainer {
+  const c = new ServiceContainer();
+  registerRepositories(c, db as EmailDb);
+  return c;
+}
 
 function contextDependencies(
-  db: RepositoryDatabase,
+  c: ServiceContainer,
   master: IMasterSheetRepository,
   teachingAssignments: ITeachingAssignmentResolver,
   storicoDb?: StoricoDatabaseProvider
 ): ContextEngineDependencies {
-  const classi = new ClasseRepository(db);
   return {
     master,
     teachingAssignments,
-    ruoli: new RuoloSpecialeRepository(db),
-    docenti: new DocenteRepository(db),
-    classi,
-    alunni: new AlunnoRepository(db),
-    materie: new MateriaRepository(db),
-    oreAsl: new OreASLRepository(db),
-    movimenti: new MovimentoAlunnoRepository(db),
-    logDocs: new LogDocumentoRepository(db, new LazyRef(() => classi)),
-    progetti: new ProgettoRepository(db),
-    dipartimenti: new DipartimentoRepository(db),
-    variazioni: new VariazioneCattedraRepository(db),
-    supplenze: new SupplenzaRepository(db),
+    ruoli: c.get<RuoloSpecialeRepository>('ruoliSpeciali'),
+    docenti: c.get<DocenteRepository>('docenti'),
+    classi: c.get<ClasseRepository>('classi'),
+    alunni: c.get<AlunnoRepository>('alunni'),
+    materie: c.get<MateriaRepository>('materie'),
+    oreAsl: c.get<OreASLRepository>('oreAsl'),
+    movimenti: c.get<MovimentoAlunnoRepository>('movimenti'),
+    logDocs: c.get<LogDocumentoRepository>('logDocumenti'),
+    progetti: c.get<ProgettoRepository>('progetti'),
+    dipartimenti: c.get<DipartimentoRepository>('dipartimenti'),
+    variazioni: c.get<VariazioneCattedraRepository>('variazioni'),
+    supplenze: c.get<SupplenzaRepository>('supplenze'),
     storicoDb: storicoDb ?? new MasterStoricoDatabaseProvider(master, new LoggerService())
   };
 }
@@ -84,23 +92,30 @@ export function composeContextBuilder(
   storicoDb?: StoricoDatabaseProvider
 ): ContextBuilder {
   return ContextEngineFactory.create(
-    contextDependencies(db, master, teachingAssignments, storicoDb)
+    contextDependencies(repositories(db), master, teachingAssignments, storicoDb)
   );
+}
+
+function risolutoreDependencies(
+  c: ServiceContainer,
+  teachingAssignments: ITeachingAssignmentResolver
+): RisolutoreRuoliDependencies {
+  return {
+    classi: c.get<ClasseRepository>('classi'),
+    docenti: c.get<DocenteRepository>('docenti'),
+    alunni: c.get<AlunnoRepository>('alunni'),
+    dipartimenti: c.get<DipartimentoRepository>('dipartimenti'),
+    materie: c.get<MateriaRepository>('materie'),
+    ruoli: c.get<RuoloSpecialeRepository>('ruoliSpeciali'),
+    teachingAssignments
+  };
 }
 
 export function composeRisolutoreRuoliDependencies(
   db: RepositoryDatabase,
   teachingAssignments: ITeachingAssignmentResolver = new AldoTeachingAssignmentResolver(db)
 ): RisolutoreRuoliDependencies {
-  return {
-    classi: new ClasseRepository(db),
-    docenti: new DocenteRepository(db),
-    alunni: new AlunnoRepository(db),
-    dipartimenti: new DipartimentoRepository(db),
-    materie: new MateriaRepository(db),
-    ruoli: new RuoloSpecialeRepository(db),
-    teachingAssignments
-  };
+  return risolutoreDependencies(repositories(db), teachingAssignments);
 }
 
 export function composeRisolutoreRuoli(
@@ -120,26 +135,29 @@ export function composeEmailNotificationService(
   logger?: LoggerService,
   master: IMasterSheetRepository = new MasterSheetRepository(db)
 ): EmailNotificationService {
-  const classi = new ClasseRepository(db);
-  const carenze = new CarenzaRepository(db);
-  const dipartimenti = new DipartimentoRepository(db);
-  const logDocs = new LogDocumentoRepository(db, new LazyRef(() => classi));
-  const materie = new MateriaRepository(db);
+  const c = repositories(db);
+  const classi = c.get<ClasseRepository>('classi');
+  const carenze = c.get<CarenzaRepository>('carenze');
+  const dipartimenti = c.get<DipartimentoRepository>('dipartimenti');
+  const logDocs = c.get<LogDocumentoRepository>('logDocumenti');
+  const materie = c.get<MateriaRepository>('materie');
   const base: EmailNotificationDeps = {
     db,
     gmail,
     drive,
     templates,
     now,
-    contextBuilder: composeContextBuilder(db, master, teachingAssignments),
+    contextBuilder: ContextEngineFactory.create(
+      contextDependencies(c, master, teachingAssignments)
+    ),
     expressionEngine: new ExpressionEngineFacade(),
-    docenti: new DocenteRepository(db),
-    alunni: new AlunnoRepository(db),
+    docenti: c.get<DocenteRepository>('docenti'),
+    alunni: c.get<AlunnoRepository>('alunni'),
     dipartimenti,
     classi,
     carenze,
-    confMail: new ConfigurazioneEmailRepository(db),
-    logMail: new LogEmailRepository(db),
+    confMail: c.get<ConfigurazioneEmailRepository>('configurazioniEmail'),
+    logMail: c.get<LogEmailRepository>('logEmail'),
     logDocs,
     master,
     materie,
@@ -147,12 +165,12 @@ export function composeEmailNotificationService(
       classi,
       carenze,
       logDocs,
-      logFold: new LogCartellaRepository(db),
+      logFold: c.get<LogCartellaRepository>('logCartelle'),
       dipartimenti,
       materie
     }),
-    teachingAssignments
+    teachingAssignments,
+    logger: logger ?? new LoggerService()
   };
-  if (logger !== undefined) base.logger = logger;
   return new EmailNotificationService(base);
 }

@@ -73,7 +73,7 @@ export class ImportService {
   constructor(
     private readonly engine: ImportEngine,
     private readonly configs: IConfigurazioneImportRepository,
-    private readonly logger: LoggerService = new LoggerService(),
+    private readonly logger: LoggerService,
     private readonly logJob?: ILogJobRepository,
     private readonly activeUser?: IActiveUserFacade,
     private readonly alunni?: IAlunnoRepository

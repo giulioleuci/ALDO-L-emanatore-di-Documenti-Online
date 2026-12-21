@@ -71,9 +71,10 @@ export class ConfigurazioneDocumento extends AldoEntity {
 
   constructor(data: ConfigurazioneDocumentoData = {}) {
     super(data);
-    this.id = typeof data[COL_CONF_DOC.ID] === 'string' ? (data[COL_CONF_DOC.ID] as string) : null;
-    this.tipo =
-      typeof data[COL_CONF_DOC.TIPO] === 'string' ? (data[COL_CONF_DOC.TIPO] as string) : '';
+    const text = (column: keyof ConfigurazioneDocumentoData): string | null =>
+      typeof data[column] === 'string' ? data[column] : null;
+    this.id = text(COL_CONF_DOC.ID);
+    this.tipo = text(COL_CONF_DOC.TIPO) ?? '';
     const generatoreRaw = data[COL_CONF_DOC.GENERATORE];
     if (!Object.values(GeneratoreAxis).includes(generatoreRaw as GeneratoreAxis)) {
       throw new ConfigurationError(
@@ -93,24 +94,15 @@ export class ConfigurazioneDocumento extends AldoEntity {
         ? GestioneArticolazione.ARTICOLATA
         : GestioneArticolazione.COMPLETA;
     this.duplicazionePermessa = data[COL_CONF_DOC.DUPLICAZIONE] === DuplicazioneDocumento.PERMESSA;
-    this.modelliRaw =
-      typeof data[COL_CONF_DOC.MODELLI] === 'string'
-        ? (data[COL_CONF_DOC.MODELLI] as string)
-        : null;
-    this.condizioneRaw =
-      typeof data[COL_CONF_DOC.CONDIZIONE] === 'string'
-        ? (data[COL_CONF_DOC.CONDIZIONE] as string)
-        : '';
-    this.parametriRaw =
-      typeof data[COL_CONF_DOC.PARAMETRI] === 'string'
-        ? (data[COL_CONF_DOC.PARAMETRI] as string)
-        : null;
-    this.permessiRaw =
-      typeof data[COL_CONF_DOC.PERMESSI] === 'string'
-        ? (data[COL_CONF_DOC.PERMESSI] as string)
-        : null;
+    this.modelliRaw = text(COL_CONF_DOC.MODELLI);
+    this.condizioneRaw = text(COL_CONF_DOC.CONDIZIONE) ?? '';
+    this.parametriRaw = text(COL_CONF_DOC.PARAMETRI);
+    this.permessiRaw = text(COL_CONF_DOC.PERMESSI);
+    this.assertParametriCoerenti(this.getParametri());
+  }
 
-    const parametri = this.getParametri() as DocumentoParametriFlags;
+  /** PARAMETRI flags must fit the FORMATO and the GENERATORE axis; combinations that cannot work fail at load. */
+  private assertParametriCoerenti(parametri: DocumentoParametriFlags): void {
     const aggiungiMaterie = Boolean(parametri.aggiungiMaterie);
     const aggiungiMaterieConPermessi = Boolean(parametri.aggiungiMaterieConPermessi);
     if (

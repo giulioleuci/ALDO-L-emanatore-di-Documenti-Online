@@ -48,9 +48,8 @@ class EffectiveResultSource extends EffectiveAssignmentSource {
     super();
   }
 
-  override getAssignments(context: Record<string, unknown>, asOfDate: Date): AssignmentCandidate[] {
-    void context;
-    void asOfDate;
+  // The effective results are precomputed: context and date are irrelevant (fewer params is a valid override).
+  override getAssignments(): AssignmentCandidate[] {
     return this.results.map(
       (result, index) =>
         new AssignmentCandidate({
@@ -93,7 +92,7 @@ class ArticulatedResolutionConfiguration {
       ],
       mergeMetadata: (left) => left
     }).getAssignments({}, asOfDate);
-    return resolved.map((candidate) => candidate.metadata.result as EffectiveAssignmentResult);
+    return resolved.map((candidate) => candidate.metadata?.['result'] as EffectiveAssignmentResult);
   }
 }
 

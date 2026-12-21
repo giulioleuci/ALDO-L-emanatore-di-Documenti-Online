@@ -1,3 +1,4 @@
+import { projectionDeps } from './projectionDeps';
 import type { DocenteCdcVM } from './Cdu';
 
 /** One column of `focus.classe.elencoMaterieConPermessi` (MAT_NON_STANDARD §1/§2.A). */
@@ -49,8 +50,7 @@ export function buildElencoMaterieConPermessi(
   );
   const projector = new CollectionProjector({
     registry,
-    expressionEngine: new ExpressionEngineService({ logger: new LoggerService() }),
-    logger: new LoggerService()
+    ...projectionDeps
   });
   return projector.project(
     consiglioDiClasse,

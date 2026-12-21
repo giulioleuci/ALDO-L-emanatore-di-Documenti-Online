@@ -12,7 +12,8 @@ import { AnnoScolastico } from '../../../domain/value-objects/AnnoScolastico';
 import { TipoPiano } from '../../../domain/value-objects/enums';
 import { getClasseEntity } from '../techEntities';
 import { buildElencoCarenzeVm, curriculumArray } from '../mappers/carenzeMapper';
-import { tipoPianoLabel, religioneLabel, indirizzoTipoLabel } from '../mappers/labels';
+import { tipoPianoLabel } from '../mappers/labels';
+import { buildAlunnoVmBase } from '../mappers/alunnoVmMapper';
 import { buildPerSpecificita } from '../mappers/specificitaAlunniMapper';
 import { elencoVm } from '../mappers/elencoVm';
 
@@ -168,52 +169,16 @@ export class StudentiProvider implements ContextProvider {
       .sort((a, b) => a.tipo.localeCompare(b.tipo));
     const anno = cdu.istituto?.annoScolastico;
     return {
-      nomeCompleto: alunno.cognomeNome,
-      email: alunno.email.value,
-      classe: {
-        nome: classe.nome,
-        indirizzo: {
-          sigla: classe.indirizzo,
-          nome: indirizzo.nome,
-          nomeSintetico: indirizzo.nomeSintetico,
-          tipo: indirizzo.tipo,
-          tipoLabel: indirizzoTipoLabel(indirizzo.tipo)
-        }
-      },
-      religione: alunno.religione,
-      religioneLabel: religioneLabel(alunno.religione),
-      isIrc: String(alunno.religione) === 'IRC',
-      isAlt: String(alunno.religione) === 'ALT',
-      isSenzaReligione: String(alunno.religione) === 'NO',
+      ...buildAlunnoVmBase(alunno, classe, indirizzo, curriculum, {
+        isCalcolato: storico !== null,
+        isPresente: storico !== null && storico.findById(alunno.email.value) !== null
+      }),
       isBes: piani.some((piano) => piano.isBes),
       isDsa: piani.some((piano) => piano.tipo === String(TipoPiano.PDP_DSA)),
       isAltroBes: piani.some((piano) => piano.tipo === String(TipoPiano.PDP_BES)),
       isPei: piani.some((piano) => piano.tipo === String(TipoPiano.PEI)),
       isPfp: piani.some((piano) => piano.tipo === String(TipoPiano.PFP)),
       isStranieri: piani.some((piano) => piano.tipo === String(TipoPiano.PDP_STRANIERI)),
-      isRipetente: alunno.isRipetente(),
-      isRappresentante: alunno.isRappresentante() || alunno.isRappresentanteGenitore(),
-      isRappresentanteStudente: alunno.isRappresentante(),
-      isRappresentanteGenitore: alunno.isRappresentanteGenitore(),
-      presenza: {
-        annoPrecedente: {
-          isCalcolato: storico !== null,
-          isPresente: storico !== null && storico.findById(alunno.email.value) !== null
-        },
-        isPresenteTuttoAnno: true,
-        hasCambiatoClasse: false,
-        classePrecedente: null,
-        hasClassePrecedente: false
-      },
-      movimenti: elencoVm([]),
-      curriculum,
-      hasCurriculum: curriculum.length > 0,
-      curriculumDescrizione: curriculum
-        .map(
-          (item) =>
-            `${item.materiaNome}${item.hasSpecifiche ? ` (${item.specificheDescrizione})` : ''}`
-        )
-        .join(', '),
       carenze: buildElencoCarenzeVm(
         this.alunni.getCarenze(alunno),
         this.materie.findAllSigle(),

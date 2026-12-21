@@ -51,7 +51,7 @@ export interface DocumentGenerationDeps {
   piani: IPianoRepository;
   /** Injected clock — the CDU dates must be deterministic (09 §2). */
   now: Date;
-  logger?: LoggerService;
+  logger: LoggerService;
 }
 
 /**
@@ -122,7 +122,7 @@ export class DocumentGenerationService {
     this.storicoDocumenti = deps.storicoDocumenti;
     this.piani = deps.piani;
     this.now = deps.now;
-    this.logger = deps.logger ?? new LoggerService();
+    this.logger = deps.logger;
   }
 
   generateForClasse(target: ClasseId, confDocId: string): DocumentGenerationResult {
@@ -171,9 +171,7 @@ export class DocumentGenerationService {
     extraParams: Partial<BuildParams>
   ): DocumentGenerationResult {
     const startedAt = Date.now();
-    const row = this.db.table(TABLE.CONF_DOC).find((r) => r[COL_CONF_DOC.ID] === confDocId);
-    if (!row) throw new PipelineError(`CONF_DOC ${confDocId} non trovato`);
-    const config = ConfigurazioneDocumento.fromData(row);
+    const conf = this.loadConfDoc(confDocId);
 
     const classe = this.classi.findById(target);
     if (classe === null) throw new PipelineError(`Classe ${target.value} non trovata`);
@@ -184,25 +182,17 @@ export class DocumentGenerationService {
         : [classe]
     ).map((c) => c.id ?? '');
 
-    const cdu = this.contextBuilder.build(
-      {
-        target: target.value,
-        tipoTarget: 'classe',
-        now: this.now,
-        configurazioneId: confDocId,
-        esecuzioneId: '',
-        tipoOperazione: 'GENERAZIONE_DOCUMENTO',
-        classiCompetenza,
-        ...extraParams
-      },
-      recipe(cduRecipe, recipeOptionsFromParametri(config))
-    );
-
     // SheetDBLib transaction boundary (10 §11): every sheet mutation performed
     // by the steps (LOG_FOLD, LOG_DOCS) is committed only when the pipeline ran
     // to completion; a critical failure reverts the DB alongside the Drive
     // rollback performed in the onError hook.
-    return this.runTransactionalPipeline(row, config, cdu, startedAt);
+    return this.buildAndRun(
+      conf,
+      confDocId,
+      cduRecipe,
+      { target: target.value, tipoTarget: 'classe', classiCompetenza, ...extraParams },
+      startedAt
+    );
   }
 
   /**
@@ -213,23 +203,15 @@ export class DocumentGenerationService {
    */
   generateForDipartimento(dipartimentoId: string, confDocId: string): DocumentGenerationResult {
     const startedAt = Date.now();
-    const row = this.db.table(TABLE.CONF_DOC).find((r) => r[COL_CONF_DOC.ID] === confDocId);
-    if (!row) throw new PipelineError(`CONF_DOC ${confDocId} non trovato`);
-    const config = ConfigurazioneDocumento.fromData(row);
+    const conf = this.loadConfDoc(confDocId);
 
-    const cdu = this.contextBuilder.build(
-      {
-        target: dipartimentoId,
-        tipoTarget: 'dipartimento',
-        now: this.now,
-        configurazioneId: confDocId,
-        esecuzioneId: '',
-        tipoOperazione: 'GENERAZIONE_DOCUMENTO'
-      },
-      recipe('DIPARTIMENTO_COMPLETO', recipeOptionsFromParametri(config))
+    return this.buildAndRun(
+      conf,
+      confDocId,
+      'DIPARTIMENTO_COMPLETO',
+      { target: dipartimentoId, tipoTarget: 'dipartimento' },
+      startedAt
     );
-
-    return this.runTransactionalPipeline(row, config, cdu, startedAt);
   }
 
   /**
@@ -243,25 +225,20 @@ export class DocumentGenerationService {
     confDocId: string
   ): DocumentGenerationResult {
     const startedAt = Date.now();
-    const row = this.db.table(TABLE.CONF_DOC).find((r) => r[COL_CONF_DOC.ID] === confDocId);
-    if (!row) throw new PipelineError(`CONF_DOC ${confDocId} non trovato`);
-    const config = ConfigurazioneDocumento.fromData(row);
+    const conf = this.loadConfDoc(confDocId);
 
-    const cdu = this.contextBuilder.build(
+    return this.buildAndRun(
+      conf,
+      confDocId,
+      'DOCENTE_AGGREGATO',
       {
         target: docenteEmail,
         tipoTarget: 'docente',
-        now: this.now,
-        configurazioneId: confDocId,
-        esecuzioneId: '',
-        tipoOperazione: 'GENERAZIONE_DOCUMENTO',
         classiCompetenza,
         docenteCorrente: docenteEmail
       },
-      recipe('DOCENTE_AGGREGATO', recipeOptionsFromParametri(config))
+      startedAt
     );
-
-    return this.runTransactionalPipeline(row, config, cdu, startedAt);
   }
 
   /** Alunno-targeted mirror of {@link generateForClasse} (e.g. DOC_PERSONALIZZATO, one file per student). */
@@ -292,27 +269,45 @@ export class DocumentGenerationService {
     expectedConfDocTipo?: string
   ): DocumentGenerationResult {
     const startedAt = Date.now();
-    const row = this.db.table(TABLE.CONF_DOC).find((r) => r[COL_CONF_DOC.ID] === confDocId);
-    if (!row) throw new PipelineError(`CONF_DOC ${confDocId} non trovato`);
-    const config = ConfigurazioneDocumento.fromData(row);
-    if (expectedConfDocTipo !== undefined && config.tipo !== expectedConfDocTipo) {
+    const conf = this.loadConfDoc(confDocId);
+    if (expectedConfDocTipo !== undefined && conf.config.tipo !== expectedConfDocTipo) {
       throw new PipelineError(`CONF_DOC ${confDocId} deve avere TIPO ${expectedConfDocTipo}`);
     }
 
+    return this.buildAndRun(
+      conf,
+      confDocId,
+      cduRecipe,
+      { target, tipoTarget: 'alunno', ...(pianoTipo === undefined ? {} : { pianoTipo }) },
+      startedAt
+    );
+  }
+
+  private loadConfDoc(confDocId: string): { row: Row; config: ConfigurazioneDocumento } {
+    const row = this.db.table(TABLE.CONF_DOC).find((r) => r[COL_CONF_DOC.ID] === confDocId);
+    if (!row) throw new PipelineError(`CONF_DOC ${confDocId} non trovato`);
+    return { row, config: ConfigurazioneDocumento.fromData(row) };
+  }
+
+  /** Builds the CDU for `params` (target + per-axis extras) and runs the transactional pipeline. */
+  private buildAndRun(
+    conf: { row: Row; config: ConfigurazioneDocumento },
+    confDocId: string,
+    cduRecipe: string,
+    params: Pick<BuildParams, 'target' | 'tipoTarget'> & Partial<BuildParams>,
+    startedAt: number
+  ): DocumentGenerationResult {
     const cdu = this.contextBuilder.build(
       {
-        target,
-        tipoTarget: 'alunno',
         now: this.now,
         configurazioneId: confDocId,
         esecuzioneId: '',
         tipoOperazione: 'GENERAZIONE_DOCUMENTO',
-        ...(pianoTipo === undefined ? {} : { pianoTipo })
+        ...params
       },
-      recipe(cduRecipe, recipeOptionsFromParametri(config))
+      recipe(cduRecipe, recipeOptionsFromParametri(conf.config))
     );
-
-    return this.runTransactionalPipeline(row, config, cdu, startedAt);
+    return this.runTransactionalPipeline(conf.row, conf.config, cdu, startedAt);
   }
 
   /**
@@ -422,13 +417,13 @@ export class DocumentGenerationService {
         // The document is kept, but the caller must hear about it (e.g. permissions not applied).
         ctx.set('warnings', [
           ...(ctx.get<string[]>('warnings') ?? []),
-          `${step.getName()}: ${error.message}`
+          `${step.getName()}: ${BaseError.messageOf(error)}`
         ]);
         return;
       }
       const orphan = ctx.get<string>('newFileId');
       if (orphan !== null) this.drive.deleteFile(orphan); // rollback of the clone (10 §8)
-      ctx.set('criticalError', `${step.getName()}: ${error.message}`);
+      ctx.set('criticalError', `${step.getName()}: ${BaseError.messageOf(error)}`);
       ctx.requestStop(`critical step failed: ${step.getName()}`);
     });
     return pipeline;

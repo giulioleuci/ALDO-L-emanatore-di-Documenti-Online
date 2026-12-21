@@ -4,7 +4,7 @@ import type { IPropertiesFacade } from '../ports/IPropertiesFacade';
 import type { ILogJobRepository } from '../../domain/repositories/ILogJobRepository';
 import type { IActiveUserFacade } from '../ports/IActiveUserFacade';
 import { StatoJob } from '../../domain/value-objects/enums';
-import { emailTargetId } from '../email/saluto';
+import { emailTargetId, type EmailTarget } from '../email/saluto';
 import { dettagliSaltati, totaleSaltati, type Saltati } from './saltati';
 
 /** Job type under which the batch send handler is registered in JobRunnerLib. */
@@ -64,6 +64,10 @@ interface EmailBatchResult {
   errors: string[];
   failedTargets: string[];
 }
+
+/** Gmail's quota counts recipients, not messages: TO + CC + the supervisor BCC (1 in test mode). */
+const quotaNeeded = (target: EmailTarget, testRecipient: string | undefined): number =>
+  testRecipient === undefined ? target.emails.length + (target.cc?.length ?? 0) + 1 : 1;
 
 /**
  * Mass email sending over JobRunnerLib (11 §14): for volumes beyond the Gmail
@@ -320,16 +324,7 @@ export class EmailBatchService {
         testRecipient
       );
       const classiFiltro = params.classiFiltro ?? resume?.classiFiltro;
-      const enumerati = this.email.enumerateTargets(config);
-      const targets = enumerati.filter((target) => {
-        const id = emailTargetId(target);
-        return (
-          !doneIds.has(id) &&
-          !successfulIds.has(id) &&
-          (classiFiltro === undefined ||
-            target.classiCompetenza.some((classe) => classiFiltro.includes(classe)))
-        );
-      });
+      const targets = this.pendingTargets(config, doneIds, successfulIds, classiFiltro);
       const totale = doneIds.size + targets.length;
 
       const processed = resume === null ? [] : resume.processed.slice();
@@ -346,10 +341,7 @@ export class EmailBatchService {
 
       for (; i < targets.length; i++) {
         const target = targets[i]!;
-        // Gmail's quota counts recipients, not messages: TO + CC + the supervisor BCC.
-        const needed =
-          testRecipient === undefined ? target.emails.length + (target.cc?.length ?? 0) + 1 : 1;
-        if (this.email.getGmailFacade().getRemainingQuota() < needed) {
+        if (this.email.getGmailFacade().getRemainingQuota() < quotaNeeded(target, testRecipient)) {
           const checkpoint = this.suspendForQuota(
             patternId,
             jobId,
@@ -372,22 +364,7 @@ export class EmailBatchService {
         const esito = this.email.sendToTarget(patternId, target, jobId, testRecipient);
         sent += esito.sent;
         errors.push(...esito.errors);
-        const recipients = esito.recipients.length > 0 ? esito.recipients : target.emails;
-        const subject = esito.subject === '' ? patternId : esito.subject;
-        const outcome =
-          esito.sent > 0 ? '✅ Email sent' : esito.skipped ? '✔️ Email skipped' : '❌ Email failed';
-        if (esito.sent === 0 && !esito.skipped) failedTargets.push(target.target);
-        if (esito.skipReason !== undefined) {
-          this.saltati[esito.skipReason] = (this.saltati[esito.skipReason] ?? 0) + 1;
-        }
-        const detail =
-          `${subject} -> ${recipients.join(',')}` +
-          (esito.skipReason === undefined ? '' : ` — ${esito.skipReason}`);
-        this.logger?.logSummary(outcome, esito.durationMs, detail, {
-          depth: 1,
-          isLast: true,
-          ancestorHasNext: [i + 1 < targets.length]
-        });
+        this.logOutcome(esito, target, patternId, i, targets.length, failedTargets);
         processed.push(target.target);
         processedIds.push(emailTargetId(target));
 
@@ -411,28 +388,9 @@ export class EmailBatchService {
         };
       }
 
-      const success = errors.length === 0;
-      this.clearPersistedResume(patternId);
-      this.clearPersistedTestRecipient(patternId);
-      this.logJobSummary(totale, failedTargets);
-      this.logJob?.append({
-        idJob: jobId,
-        ...this.run.window(),
-        tipo: JOB_TYPE_INVIO_EMAIL,
-        idConfig: patternId,
-        nomeConfig: this.nomeConfig,
-        stato: success ? StatoJob.COMPLETATO : StatoJob.COMPLETATO_CON_ERRORI,
-        totaleTask: totale,
-        completatiOk: Math.max(
-          0,
-          processed.length - failedTargets.length - totaleSaltati(this.saltati)
-        ),
-        falliti: failedTargets.length,
-        listaFallimenti: failedTargets
-      });
+      const success = this.complete(patternId, jobId, totale, processed, errors, failedTargets);
       return { success, totale, processed, sent, errors, failedTargets };
     } catch (error) {
-      const reason = BaseError.messageOf(error);
       this.logJob?.append({
         idJob: jobId,
         ...this.run.window(),
@@ -443,10 +401,85 @@ export class EmailBatchService {
         totaleTask: 0,
         completatiOk: 0,
         falliti: 0,
-        listaFallimenti: [reason]
+        listaFallimenti: [BaseError.messageOf(error)]
       });
       throw error;
     }
+  }
+
+  /** Targets still to send: not already done or successfully sent in an earlier run, within `classiFiltro`. */
+  private pendingTargets(
+    config: ReturnType<EmailNotificationService['getConfigurazione']>,
+    doneIds: ReadonlySet<string>,
+    successfulIds: ReadonlySet<string>,
+    classiFiltro: string[] | undefined
+  ): EmailTarget[] {
+    return this.email.enumerateTargets(config).filter((target) => {
+      const id = emailTargetId(target);
+      if (doneIds.has(id) || successfulIds.has(id)) return false;
+      return (
+        classiFiltro === undefined ||
+        target.classiCompetenza.some((classe) => classiFiltro.includes(classe))
+      );
+    });
+  }
+
+  /** Logs one target's result, counting skips per reason and collecting failed targets. */
+  private logOutcome(
+    esito: ReturnType<EmailNotificationService['sendToTarget']>,
+    target: EmailTarget,
+    patternId: string,
+    i: number,
+    total: number,
+    failedTargets: string[]
+  ): void {
+    const recipients = esito.recipients.length > 0 ? esito.recipients : target.emails;
+    const subject = esito.subject === '' ? patternId : esito.subject;
+    const outcome =
+      esito.sent > 0 ? '✅ Email sent' : esito.skipped ? '✔️ Email skipped' : '❌ Email failed';
+    if (esito.sent === 0 && !esito.skipped) failedTargets.push(target.target);
+    if (esito.skipReason !== undefined) {
+      this.saltati[esito.skipReason] = (this.saltati[esito.skipReason] ?? 0) + 1;
+    }
+    const detail =
+      `${subject} -> ${recipients.join(',')}` +
+      (esito.skipReason === undefined ? '' : ` — ${esito.skipReason}`);
+    this.logger?.logSummary(outcome, esito.durationMs, detail, {
+      depth: 1,
+      isLast: true,
+      ancestorHasNext: [i + 1 < total]
+    });
+  }
+
+  /** End-of-job bookkeeping: drops the persisted resume state, logs the report and the final LOG_JOB row. */
+  private complete(
+    patternId: string,
+    jobId: string,
+    totale: number,
+    processed: string[],
+    errors: string[],
+    failedTargets: string[]
+  ): boolean {
+    const success = errors.length === 0;
+    this.clearPersistedResume(patternId);
+    this.clearPersistedTestRecipient(patternId);
+    this.logJobSummary(totale, failedTargets);
+    this.logJob?.append({
+      idJob: jobId,
+      ...this.run.window(),
+      tipo: JOB_TYPE_INVIO_EMAIL,
+      idConfig: patternId,
+      nomeConfig: this.nomeConfig,
+      stato: success ? StatoJob.COMPLETATO : StatoJob.COMPLETATO_CON_ERRORI,
+      totaleTask: totale,
+      completatiOk: Math.max(
+        0,
+        processed.length - failedTargets.length - totaleSaltati(this.saltati)
+      ),
+      falliti: failedTargets.length,
+      listaFallimenti: failedTargets
+    });
+    return success;
   }
 
   /** JobRunnerLib registry callback (passed to run/resume). */

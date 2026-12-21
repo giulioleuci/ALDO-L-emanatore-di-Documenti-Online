@@ -23,7 +23,7 @@ export interface LockOutcome {
 export interface LockDocumentsDeps {
   logDocs: ILogDocumentoRepository;
   drive: IDriveFacade;
-  logger?: LoggerService;
+  logger: LoggerService;
 }
 
 /**
@@ -40,7 +40,7 @@ export class LockDocumentsService {
   private readonly logger: LoggerService;
 
   constructor(private readonly deps: LockDocumentsDeps) {
-    this.logger = deps.logger ?? new LoggerService();
+    this.logger = deps.logger;
   }
 
   bloccaTutti(): LockOutcome {

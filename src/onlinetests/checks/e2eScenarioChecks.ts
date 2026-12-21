@@ -59,6 +59,7 @@ import {
   type SharedTestDatabase
 } from '../data/SharedTestDatabaseBuilder';
 import { ALL_CLASSI } from '../data/fixtures';
+import { parseMateriaColumnId } from '../../application/strategies/SheetMaterieGeneratorStrategy';
 
 type ProtectedRangeEvidence = ReturnType<SpreadsheetService['getProtectedRanges']>[number];
 interface ProtectedColumnMetadata {
@@ -150,14 +151,8 @@ function assertRenderedProtectedRanges(
 type UnindexedProtectedColumn = Omit<ProtectedColumnMetadata, 'column'>;
 type ProtectedColumnInput = Omit<UnindexedProtectedColumn, 'header'>;
 
-function columnFromId(id: string, classeId?: string): ProtectedColumnInput {
-  const separator = id.indexOf('.');
-  return {
-    sigla: separator === -1 ? id : id.slice(0, separator),
-    ...(separator === -1 ? {} : { specificita: id.slice(separator + 1), kind: 'SPECIFICA' }),
-    ...(classeId === undefined ? {} : { classeId })
-  };
-}
+const columnFromId = (id: string, classeId?: string): ProtectedColumnInput =>
+  parseMateriaColumnId(id, classeId);
 
 function columnCatalogId(column: ProtectedColumnInput): string {
   return `${column.sigla}${column.specificita === undefined ? '' : `.${column.specificita}`}`;
@@ -260,6 +255,51 @@ function emailDiagnostics(result: SendPatternResult): string {
   ].join(', ');
 }
 
+function assertHeadersRendered(classe: string, headers: string[]): void {
+  if (headers.length === 0) {
+    throw new ValidationError(`Sheet permessi per ${classe}: intestazioni non renderizzate`);
+  }
+  if (headers.some((header) => header.includes('{{') || header.includes('}}'))) {
+    throw new ValidationError(
+      `Sheet permessi per ${classe}: placeholder residuo nelle intestazioni`
+    );
+  }
+}
+
+interface ProtectedEvidence {
+  classe: string;
+  headers: string[];
+  protections: ProtectedRangeEvidence[];
+  expectations: ProtectedRangeExpectations | undefined;
+}
+
+function assertProtections({
+  classe,
+  headers,
+  protections,
+  expectations
+}: ProtectedEvidence): void {
+  if (protections.length === 0) {
+    throw new ValidationError(`Sheet permessi per ${classe}: nessun range protetto trovato`);
+  }
+  if (expectations !== undefined) {
+    assertRenderedProtectedRanges(classe, headers, protections, expectations);
+    return;
+  }
+  for (const protection of protections) {
+    if (protection.warningOnly === true) {
+      throw new ValidationError(
+        `Sheet permessi per ${classe}: range protetto "${protection.description}" e solo warningOnly`
+      );
+    }
+    if ((protection.editors.users ?? []).length === 0) {
+      throw new ValidationError(
+        `Sheet permessi per ${classe}: range protetto "${protection.description}" senza editors`
+      );
+    }
+  }
+}
+
 /**
  * Verifies SHEET_CON_MATERIE_E_PERMESSI end to end: the sheet is generated, its
  * dynamic headers are rendered, and each column is protected with its own editors.
@@ -283,12 +323,7 @@ export function verifyProtectedRangeScenario(
   const expectedFixtureEditors = Array.from({ length: DOCENTE_COUNT }, (_, index) =>
     e2eDocenteEmail(index + 1)
   );
-  const evidence: Array<{
-    classe: string;
-    headers: string[];
-    protections: ReturnType<SpreadsheetService['getProtectedRanges']>;
-    expectations: ProtectedRangeExpectations | undefined;
-  }> = [];
+  const evidence: ProtectedEvidence[] = [];
   for (const classe of ALL_CLASSI_E2E) {
     const { fileId, status } = documents.generateForClasse(
       ClasseId.of(classe),
@@ -303,16 +338,7 @@ export function verifyProtectedRangeScenario(
       .getRanges(fileId, 'A1:ZZ1')
       .flat()
       .map((value) => String(value).trim());
-    if (testMode) {
-      if (headers.length === 0) {
-        throw new ValidationError(`Sheet permessi per ${classe}: intestazioni non renderizzate`);
-      }
-      if (headers.some((header) => header.includes('{{') || header.includes('}}'))) {
-        throw new ValidationError(
-          `Sheet permessi per ${classe}: placeholder residuo nelle intestazioni`
-        );
-      }
-    }
+    if (testMode) assertHeadersRendered(classe, headers);
     const expectations = expectationProvider?.(classe);
     if (expectations !== undefined) assertRenderedProtectedHeaders(headers, expectations);
     const protections = spreadsheets.getProtectedRanges(fileId);
@@ -331,27 +357,7 @@ export function verifyProtectedRangeScenario(
     expectationProvider === undefined ? expectedFixtureEditors : resolvedExpectedEditors
   );
   if (outcome !== undefined) return outcome;
-  for (const { classe, headers, protections, expectations } of evidence) {
-    if (protections.length === 0) {
-      throw new ValidationError(`Sheet permessi per ${classe}: nessun range protetto trovato`);
-    }
-    if (expectations !== undefined) {
-      assertRenderedProtectedRanges(classe, headers, protections, expectations);
-      continue;
-    }
-    for (const protection of protections) {
-      if (protection.warningOnly === true) {
-        throw new ValidationError(
-          `Sheet permessi per ${classe}: range protetto "${protection.description}" e solo warningOnly`
-        );
-      }
-      if ((protection.editors.users ?? []).length === 0) {
-        throw new ValidationError(
-          `Sheet permessi per ${classe}: range protetto "${protection.description}" senza editors`
-        );
-      }
-    }
-  }
+  for (const item of evidence) assertProtections(item);
 }
 
 /**
@@ -361,31 +367,11 @@ export function verifyProtectedRangeScenario(
  * sample's MASTER row isn't TEST_MODE, so a misconfigured fixture can never risk a real send
  * (design spec "Error handling").
  */
-export function registerE2eScenarioChecks(
-  runner: TestRunner,
+function buildScenarioContext(
+  add: ScenarioAdd,
   container: ServiceContainer,
-  sample: SharedTestDatabase & { testMode: boolean },
-  selected?: Set<string>
-): void {
-  const add = (
-    name: string,
-    artifactUrl: string | undefined,
-    callback: () => void | OnlineTestSkippedOutcome
-  ): void => {
-    if (selected === undefined || selected.size === 0 || selected.has(name)) {
-      runner.add(name, artifactUrl, callback);
-    }
-  };
-
-  if (!sample.testMode) {
-    add('E2E scenarios: MASTER.TEST_MODE guard', sample.sampleSpreadsheetUrl, () => {
-      throw new ValidationError(
-        'E2E scenario checks refuse to run: sample MASTER.TEST_MODE is not true (would risk sending real emails).'
-      );
-    });
-    return;
-  }
-
+  sample: SharedTestDatabase & { testMode: boolean }
+) {
   const documents = container.get<DocumentGenerationService>('documentGenerationService');
   const db = container.get<EmailDb>('db');
   let emailService: EmailNotificationService | null = null;
@@ -509,102 +495,226 @@ export function registerE2eScenarioChecks(
     }
   };
 
+  return {
+    add,
+    container,
+    sample,
+    documents,
+    db,
+    getEmailService,
+    persistedPlanFileId,
+    assertNoAttachedFiles,
+    assertPersistedLinks,
+    assertArticolata3CResults,
+    assertPianiVerbalizzati,
+    assertVerbaleRegistrationMetadata
+  };
+}
+
+type ScenarioContext = ReturnType<typeof buildScenarioContext>;
+type ScenarioAdd = (
+  name: string,
+  artifactUrl: string | undefined,
+  callback: () => void | OnlineTestSkippedOutcome
+) => void;
+
+type LogRow = ReturnType<ReturnType<EmailDb['table']>['findAll']>[number];
+
+function pianoRows(db: EmailDb): LogRow[] {
+  return db
+    .table(TABLE.LOG_DOCS)
+    .findAll()
+    .filter((row) => row[COL_LOG_DOCS.ID_GEN] === CONF_DOC_PIANI);
+}
+
+function generateAllPiani({
+  documents,
+  persistedPlanFileId
+}: Pick<ScenarioContext, 'documents' | 'persistedPlanFileId'>): Map<string, string> {
+  const generated = new Map<string, string>();
+  for (const tipo of TIPI_PIANO) {
+    for (const studente of PIANO_STUDENTE[tipo]) {
+      const { fileId, status } = documents.generateForPiano(
+        studente,
+        tipo as TipoPiano,
+        CONF_DOC_PIANI
+      );
+      // `documenti.duplicazione::NEGATA` owns the same dedupe identity
+      // (PDP_BES_3C + PDP_BES + CONF_DOC_PIANI) and is registered earlier in
+      // `registerDocumentiChecks`, so it legitimately generates that plan
+      // first: CheckDuplicates then SKIPs this call. What this scenario
+      // asserts is the persisted end state, not who created the file — so
+      // reuse the already-registered document instead of failing.
+      const persistedId = fileId ?? persistedPlanFileId(studente, tipo);
+      if (persistedId === null) {
+        throw new ValidationError(
+          `Generazione piano ${tipo} per ${studente} non ha prodotto un fileId (status=${status})`
+        );
+      }
+      generated.set(`${studente}::${tipo}`, persistedId);
+    }
+  }
+  return generated;
+}
+
+function assertPianoLogRows(rows: LogRow[]): void {
+  const expectedPlanCount = TIPI_PIANO.reduce(
+    (total, tipo) => total + PIANO_STUDENTE[tipo].length,
+    0
+  );
+  if (rows.length !== expectedPlanCount) {
+    throw new ValidationError(
+      `Piani: attese ${expectedPlanCount} righe LOG_DOCS, ricevute ${rows.length}`
+    );
+  }
+  if (
+    rows.some(
+      (row) =>
+        row[COL_LOG_DOCS.TIPO] !== 'PIANO_PERS' ||
+        !TIPI_PIANO.includes(row[COL_LOG_DOCS.SOTTOTIPO] as (typeof TIPI_PIANO)[number])
+    )
+  ) {
+    throw new ValidationError(
+      'Piani: LOG_DOCS deve usare ID_GEN unico, TIPO=PIANO_PERS e SOTTOTIPO da PIANI.TIPO'
+    );
+  }
+  const dualRows = rows.filter((row) => row[COL_LOG_DOCS.UTENTI] === PIANO_DOPPIO_STUDENTE);
+  const dualSubtypes = dualRows
+    .map((row) => String(row[COL_LOG_DOCS.SOTTOTIPO]))
+    .sort()
+    .join(',');
+  if (dualRows.length !== 2 || dualSubtypes !== 'PDP_BES,PEI') {
+    throw new ValidationError(
+      `Piani: ${PIANO_DOPPIO_STUDENTE} deve avere due LOG_DOCS distinti PDP_BES,PEI; ricevuti ${dualSubtypes}`
+    );
+  }
+}
+
+function assertDualPianiRendered(drive: IDriveFacade, generated: Map<string, string>): void {
+  for (const tipo of [TipoPiano.PEI, TipoPiano.PDP_BES]) {
+    const fileId = generated.get(`${PIANO_DOPPIO_STUDENTE}::${tipo}`);
+    if (fileId === undefined) {
+      throw new ValidationError(`Piani: file ${tipo} mancante per ${PIANO_DOPPIO_STUDENTE}`);
+    }
+    const text = drive.getFileText(fileId);
+    for (const expected of [
+      `Modello E2E ${tipo}`,
+      `Tipo piano: ${tipoPianoLabel(tipo)}`,
+      `Note: Piano E2E ${tipo}`
+    ]) {
+      if (!text.includes(expected)) {
+        throw new ValidationError(
+          `Piani: il documento ${tipo} non contiene il testo renderizzato atteso "${expected}"`
+        );
+      }
+    }
+  }
+}
+
+function collectPianoEmails(db: EmailDb): Map<string, string> {
+  const byLogicalTarget = new Map<string, string>();
+  const mailRows = db
+    .table(TABLE.LOG_MAIL)
+    .findAll()
+    .filter((row) => row[COL_LOG_MAIL.PATTERN] === CONF_MAIL_PIANI);
+  for (const row of mailRows) {
+    const allegati = JSON.parse(String(row[COL_LOG_MAIL.ALLEGATI] ?? '{}')) as {
+      logicalTargetId?: unknown;
+    };
+    const logicalTargetId = allegati.logicalTargetId;
+    if (typeof logicalTargetId !== 'string' || logicalTargetId.trim() === '') {
+      throw new ValidationError('Invio piani: LOG_MAIL.ALLEGATI.logicalTargetId mancante');
+    }
+    const text = String(row[COL_LOG_MAIL.TESTO] ?? '');
+    byLogicalTarget.set(logicalTargetId, `${byLogicalTarget.get(logicalTargetId) ?? ''}\n${text}`);
+  }
+  return byLogicalTarget;
+}
+
+function assertPartnerPlanRouting(
+  db: EmailDb,
+  rows: LogRow[],
+  emailsByTarget: Map<string, string>
+): void {
+  const partnerPlan = rows.find(
+    (row) =>
+      row[COL_LOG_DOCS.UTENTI] === PDP_BES_3C && row[COL_LOG_DOCS.SOTTOTIPO] === TipoPiano.PDP_BES
+  );
+  const partnerPlanName = String(partnerPlan?.[COL_LOG_DOCS.NOME] ?? '').trim();
+  const partnerAlunno = db
+    .table(TABLE.ALUNNI)
+    .findAll()
+    .find((row) => row[COL_ALUNNI.EMAIL] === PDP_BES_3C);
+  const partnerAlunnoNome = String(partnerAlunno?.[COL_ALUNNI.COGNOMENOME] ?? '').trim();
+  const partnerPlanFragment = `${partnerAlunnoNome} - ${tipoPianoLabel(TipoPiano.PDP_BES)}`;
+  const scientificoEmail = emailsByTarget.get(`docente:${e2eDocenteEmail(3)}`) ?? '';
+  const classicoEmail = emailsByTarget.get(`docente:${e2eDocenteEmail(4)}`) ?? '';
+  if (
+    partnerPlanName === '' ||
+    partnerAlunnoNome === '' ||
+    !scientificoEmail.includes(partnerPlanFragment)
+  ) {
+    throw new ValidationError(
+      "Invio piani: il piano PDP_BES della classe articolata 3C-S non è presente nell'email del coordinatore scientifico"
+    );
+  }
+  if (classicoEmail.includes(partnerPlanFragment)) {
+    throw new ValidationError(
+      "Invio piani: il piano PDP_BES della classe articolata 3C-S è presente nell'email del coordinatore classico"
+    );
+  }
+}
+
+function assertPianoHistoryBySubtype(emailText: string): void {
+  const correctHistory = [
+    "Ricci Martina - PEI Disponibile anche il piano dell'anno precedente: E2E_Piano_PEI_2025_2026",
+    "Ricci Martina - PDP (BES) Disponibile anche il piano dell'anno precedente: E2E_Piano_PDP_BES_2025_2026"
+  ];
+  const crossedHistory = [
+    "Ricci Martina - PEI Disponibile anche il piano dell'anno precedente: E2E_Piano_PDP_BES_2025_2026",
+    "Ricci Martina - PDP (BES) Disponibile anche il piano dell'anno precedente: E2E_Piano_PEI_2025_2026"
+  ];
+  if (
+    correctHistory.some((fragment) => !emailText.includes(fragment)) ||
+    crossedHistory.some((fragment) => emailText.includes(fragment))
+  ) {
+    throw new ValidationError(
+      'Invio piani: lo storico deve essere associato solo al SOTTOTIPO corrispondente'
+    );
+  }
+}
+
+function assertDualPianiNotified(db: EmailDb): void {
+  const notifiedDualRows = pianoRows(db).filter(
+    (row) => row[COL_LOG_DOCS.UTENTI] === PIANO_DOPPIO_STUDENTE
+  );
+  if (
+    notifiedDualRows.length !== 2 ||
+    notifiedDualRows.some((row) => String(row[COL_LOG_DOCS.NOTIFICATO] ?? '').trim() === '')
+  ) {
+    throw new ValidationError(
+      'Invio piani: entrambi i sottotipi del piano doppio devono risultare notificati'
+    );
+  }
+}
+
+function registerScenario3(c: ScenarioContext): void {
+  const { add, container, sample, documents, db, getEmailService } = c;
   add(
     'E2E scenario 3: piani personalizzati con modello condizionale, dedupe e storico per sottotipo',
     sample.sampleSpreadsheetUrl,
     () => {
-      const drive = container.get<IDriveFacade>('drive');
-      const expectedPlanCount = TIPI_PIANO.reduce(
-        (total, tipo) => total + PIANO_STUDENTE[tipo].length,
-        0
-      );
-      const generated = new Map<string, string>();
-
-      for (const tipo of TIPI_PIANO) {
-        for (const studente of PIANO_STUDENTE[tipo]) {
-          const { fileId, status } = documents.generateForPiano(
-            studente,
-            tipo as TipoPiano,
-            CONF_DOC_PIANI
-          );
-          // `documenti.duplicazione::NEGATA` owns the same dedupe identity
-          // (PDP_BES_3C + PDP_BES + CONF_DOC_PIANI) and is registered earlier in
-          // `registerDocumentiChecks`, so it legitimately generates that plan
-          // first: CheckDuplicates then SKIPs this call. What this scenario
-          // asserts is the persisted end state, not who created the file — so
-          // reuse the already-registered document instead of failing.
-          const persistedId = fileId ?? persistedPlanFileId(studente, tipo);
-          if (persistedId === null) {
-            throw new ValidationError(
-              `Generazione piano ${tipo} per ${studente} non ha prodotto un fileId (status=${status})`
-            );
-          }
-          generated.set(`${studente}::${tipo}`, persistedId);
-        }
-      }
-
-      const rowsAfterFirstRun = db
-        .table(TABLE.LOG_DOCS)
-        .findAll()
-        .filter((row) => row[COL_LOG_DOCS.ID_GEN] === CONF_DOC_PIANI);
-      if (rowsAfterFirstRun.length !== expectedPlanCount) {
-        throw new ValidationError(
-          `Piani: attese ${expectedPlanCount} righe LOG_DOCS, ricevute ${rowsAfterFirstRun.length}`
-        );
-      }
-      if (
-        rowsAfterFirstRun.some(
-          (row) =>
-            row[COL_LOG_DOCS.TIPO] !== 'PIANO_PERS' ||
-            !TIPI_PIANO.includes(row[COL_LOG_DOCS.SOTTOTIPO] as (typeof TIPI_PIANO)[number])
-        )
-      ) {
-        throw new ValidationError(
-          'Piani: LOG_DOCS deve usare ID_GEN unico, TIPO=PIANO_PERS e SOTTOTIPO da PIANI.TIPO'
-        );
-      }
-
-      const dualRows = rowsAfterFirstRun.filter(
-        (row) => row[COL_LOG_DOCS.UTENTI] === PIANO_DOPPIO_STUDENTE
-      );
-      const dualSubtypes = dualRows
-        .map((row) => String(row[COL_LOG_DOCS.SOTTOTIPO]))
-        .sort()
-        .join(',');
-      if (dualRows.length !== 2 || dualSubtypes !== 'PDP_BES,PEI') {
-        throw new ValidationError(
-          `Piani: ${PIANO_DOPPIO_STUDENTE} deve avere due LOG_DOCS distinti PDP_BES,PEI; ricevuti ${dualSubtypes}`
-        );
-      }
-
-      for (const tipo of [TipoPiano.PEI, TipoPiano.PDP_BES]) {
-        const fileId = generated.get(`${PIANO_DOPPIO_STUDENTE}::${tipo}`);
-        if (fileId === undefined) {
-          throw new ValidationError(`Piani: file ${tipo} mancante per ${PIANO_DOPPIO_STUDENTE}`);
-        }
-        const text = drive.getFileText(fileId);
-        for (const expected of [
-          `Modello E2E ${tipo}`,
-          `Tipo piano: ${tipoPianoLabel(tipo)}`,
-          `Note: Piano E2E ${tipo}`
-        ]) {
-          if (!text.includes(expected)) {
-            throw new ValidationError(
-              `Piani: il documento ${tipo} non contiene il testo renderizzato atteso "${expected}"`
-            );
-          }
-        }
-      }
+      const generated = generateAllPiani(c);
+      const rowsAfterFirstRun = pianoRows(db);
+      assertPianoLogRows(rowsAfterFirstRun);
+      assertDualPianiRendered(container.get<IDriveFacade>('drive'), generated);
 
       for (const tipo of TIPI_PIANO) {
         for (const studente of PIANO_STUDENTE[tipo]) {
           documents.generateForPiano(studente, tipo as TipoPiano, CONF_DOC_PIANI);
         }
       }
-      const rowsAfterRetry = db
-        .table(TABLE.LOG_DOCS)
-        .findAll()
-        .filter((row) => row[COL_LOG_DOCS.ID_GEN] === CONF_DOC_PIANI);
+      const rowsAfterRetry = pianoRows(db);
       if (rowsAfterRetry.length !== rowsAfterFirstRun.length) {
         throw new ValidationError(
           `Piani: il retry ha creato duplicati (${rowsAfterFirstRun.length} -> ${rowsAfterRetry.length})`
@@ -615,95 +725,28 @@ export function registerE2eScenarioChecks(
       if (sendResult.sent === 0 || sendResult.errors.length > 0) {
         throw new ValidationError(`Invio piani fallito: ${emailDiagnostics(sendResult)}`);
       }
-      const planEmailsByLogicalTarget = new Map<string, string>();
-      const planMailRows = db
-        .table(TABLE.LOG_MAIL)
-        .findAll()
-        .filter((row) => row[COL_LOG_MAIL.PATTERN] === CONF_MAIL_PIANI);
-      for (const row of planMailRows) {
-        const allegati = JSON.parse(String(row[COL_LOG_MAIL.ALLEGATI] ?? '{}')) as {
-          logicalTargetId?: unknown;
-        };
-        const logicalTargetId = allegati.logicalTargetId;
-        if (typeof logicalTargetId !== 'string' || logicalTargetId.trim() === '') {
-          throw new ValidationError('Invio piani: LOG_MAIL.ALLEGATI.logicalTargetId mancante');
-        }
-        const text = String(row[COL_LOG_MAIL.TESTO] ?? '');
-        planEmailsByLogicalTarget.set(
-          logicalTargetId,
-          `${planEmailsByLogicalTarget.get(logicalTargetId) ?? ''}\n${text}`
-        );
-      }
-      const emailText = Array.from(planEmailsByLogicalTarget.values())
-        .join('\n')
-        .replace(/\s+/g, ' ')
-        .trim();
-      const partnerPlan = rowsAfterFirstRun.find(
-        (row) =>
-          row[COL_LOG_DOCS.UTENTI] === PDP_BES_3C &&
-          row[COL_LOG_DOCS.SOTTOTIPO] === TipoPiano.PDP_BES
+      const emailsByTarget = collectPianoEmails(db);
+      assertPartnerPlanRouting(db, rowsAfterFirstRun, emailsByTarget);
+      assertPianoHistoryBySubtype(
+        Array.from(emailsByTarget.values()).join('\n').replace(/\s+/g, ' ').trim()
       );
-      const partnerPlanName = String(partnerPlan?.[COL_LOG_DOCS.NOME] ?? '').trim();
-      const partnerAlunno = db
-        .table(TABLE.ALUNNI)
-        .findAll()
-        .find((row) => row[COL_ALUNNI.EMAIL] === PDP_BES_3C);
-      const partnerAlunnoNome = String(partnerAlunno?.[COL_ALUNNI.COGNOMENOME] ?? '').trim();
-      const partnerPlanFragment = `${partnerAlunnoNome} - ${tipoPianoLabel(TipoPiano.PDP_BES)}`;
-      const scientificoEmail = planEmailsByLogicalTarget.get(`docente:${e2eDocenteEmail(3)}`) ?? '';
-      const classicoEmail = planEmailsByLogicalTarget.get(`docente:${e2eDocenteEmail(4)}`) ?? '';
-      if (
-        partnerPlanName === '' ||
-        partnerAlunnoNome === '' ||
-        !scientificoEmail.includes(partnerPlanFragment)
-      ) {
-        throw new ValidationError(
-          "Invio piani: il piano PDP_BES della classe articolata 3C-S non è presente nell'email del coordinatore scientifico"
-        );
-      }
-      if (classicoEmail.includes(partnerPlanFragment)) {
-        throw new ValidationError(
-          "Invio piani: il piano PDP_BES della classe articolata 3C-S è presente nell'email del coordinatore classico"
-        );
-      }
-      const correctHistory = [
-        "Ricci Martina - PEI Disponibile anche il piano dell'anno precedente: E2E_Piano_PEI_2025_2026",
-        "Ricci Martina - PDP (BES) Disponibile anche il piano dell'anno precedente: E2E_Piano_PDP_BES_2025_2026"
-      ];
-      const crossedHistory = [
-        "Ricci Martina - PEI Disponibile anche il piano dell'anno precedente: E2E_Piano_PDP_BES_2025_2026",
-        "Ricci Martina - PDP (BES) Disponibile anche il piano dell'anno precedente: E2E_Piano_PEI_2025_2026"
-      ];
-      if (
-        correctHistory.some((fragment) => !emailText.includes(fragment)) ||
-        crossedHistory.some((fragment) => emailText.includes(fragment))
-      ) {
-        throw new ValidationError(
-          'Invio piani: lo storico deve essere associato solo al SOTTOTIPO corrispondente'
-        );
-      }
-      const notifiedDualRows = db
-        .table(TABLE.LOG_DOCS)
-        .findAll()
-        .filter(
-          (row) =>
-            row[COL_LOG_DOCS.ID_GEN] === CONF_DOC_PIANI &&
-            row[COL_LOG_DOCS.UTENTI] === PIANO_DOPPIO_STUDENTE
-        );
-      if (
-        notifiedDualRows.length !== 2 ||
-        notifiedDualRows.some((row) => String(row[COL_LOG_DOCS.NOTIFICATO] ?? '').trim() === '')
-      ) {
-        throw new ValidationError(
-          'Invio piani: entrambi i sottotipi del piano doppio devono risultare notificati'
-        );
-      }
+      assertDualPianiNotified(db);
     }
   );
 
   // Every entry-point class needs both doc types (ALL_CLASSI_E2E doc comment):
   // each of the 4 coordinatori and each of the 6 CdC gets its own email
   // (scenari 4/5), so a class missing a doc gets an email with an empty box.
+}
+
+function registerScenario1({
+  add,
+  sample,
+  documents,
+  assertPersistedLinks,
+  assertPianiVerbalizzati,
+  assertVerbaleRegistrationMetadata
+}: ScenarioContext): void {
   add(
     'E2E scenario 1: genera verbale consiglio di classe (tutte le classi)',
     sample.sampleSpreadsheetUrl,
@@ -724,7 +767,14 @@ export function registerE2eScenarioChecks(
       assertPianiVerbalizzati();
     }
   );
+}
 
+function registerScenario2({
+  add,
+  sample,
+  documents,
+  assertPersistedLinks
+}: ScenarioContext): void {
   add(
     'E2E scenario 2: genera foglio valutazione condotta (tutte le classi)',
     sample.sampleSpreadsheetUrl,
@@ -743,7 +793,15 @@ export function registerE2eScenarioChecks(
       assertPersistedLinks(CONF_DOC_CONDOTTA, 'Condotta');
     }
   );
+}
 
+function registerScenario8({
+  add,
+  sample,
+  documents,
+  db,
+  assertPersistedLinks
+}: ScenarioContext): void {
   add(
     'E2E scenario 8: genera riepilogo classe (tutte le classi)',
     sample.sampleSpreadsheetUrl,
@@ -771,7 +829,9 @@ export function registerE2eScenarioChecks(
       assertPersistedLinks(CONF_DOC_RIEPILOGO, 'Riepilogo');
     }
   );
+}
 
+function registerScenario9({ add, container, sample, db }: ScenarioContext): void {
   add(
     'E2E scenario 9: importa ore ASL/PCTO da sheet (3rd-year only)',
     sample.sampleSpreadsheetUrl,
@@ -804,7 +864,30 @@ export function registerE2eScenarioChecks(
       }
     }
   );
+}
 
+function assertSpecificita1A(text: string): void {
+  for (const expected of ['LAB: GRUPPO_A (', 'INTERPRET: CHITARRA (']) {
+    if (!text.includes(expected)) {
+      throw new ValidationError(
+        `Documento complesso per 1A: specificita renderizzata mancante "${expected}"`
+      );
+    }
+  }
+  if (text.includes('{{#focus.classe.studenti.perSpecificita}}')) {
+    throw new ValidationError(
+      'Documento complesso per 1A: loop perSpecificita non risolto nel testo generato'
+    );
+  }
+}
+
+function registerScenario10({
+  add,
+  container,
+  sample,
+  documents,
+  assertPersistedLinks
+}: ScenarioContext): void {
   add(
     'E2E scenario 10: genera documento complesso (placeholder loops/filtri, tutte le classi)',
     sample.sampleSpreadsheetUrl,
@@ -826,25 +909,21 @@ export function registerE2eScenarioChecks(
             `Documento complesso per ${classe}: placeholder non risolto trovato nel testo generato`
           );
         }
-        if (classe === '1A') {
-          for (const expected of ['LAB: GRUPPO_A (', 'INTERPRET: CHITARRA (']) {
-            if (!text.includes(expected)) {
-              throw new ValidationError(
-                `Documento complesso per 1A: specificita renderizzata mancante "${expected}"`
-              );
-            }
-          }
-          if (text.includes('{{#focus.classe.studenti.perSpecificita}}')) {
-            throw new ValidationError(
-              'Documento complesso per 1A: loop perSpecificita non risolto nel testo generato'
-            );
-          }
-        }
+        if (classe === '1A') assertSpecificita1A(text);
       }
       assertPersistedLinks(CONF_DOC_COMPLESSO, 'Documento complesso');
     }
   );
+}
 
+function registerScenario10B({
+  add,
+  container,
+  sample,
+  documents,
+  db,
+  assertArticolata3CResults
+}: ScenarioContext): void {
   add(
     'E2E scenario 10b: genera documento complesso classe articolata (3C)',
     sample.sampleSpreadsheetUrl,
@@ -897,7 +976,9 @@ export function registerE2eScenarioChecks(
       }
     }
   );
+}
 
+function registerScenario10C({ add, container, sample, documents, db }: ScenarioContext): void {
   add(
     'E2E scenario 10c: genera riepiloghi firme CDC per classi ARTICOLATA',
     sample.sampleSpreadsheetUrl,
@@ -953,7 +1034,9 @@ export function registerE2eScenarioChecks(
       }
     }
   );
+}
 
+function registerScenario11({ add, container, sample, documents }: ScenarioContext): void {
   add(
     'E2E scenario 11: verifica protezione colonne materie (SHEET_CON_MATERIE_E_PERMESSI)',
     sample.sampleSpreadsheetUrl,
@@ -1002,7 +1085,9 @@ export function registerE2eScenarioChecks(
       );
     }
   );
+}
 
+function registerScenarioPianoLavoro({ add, sample, documents }: ScenarioContext): void {
   add(
     'E2E prerequisite: genera piano di lavoro per gli invii ai coordinatori',
     sample.sampleSpreadsheetUrl,
@@ -1020,7 +1105,9 @@ export function registerE2eScenarioChecks(
       }
     }
   );
+}
 
+function registerScenario12({ add, sample, db, getEmailService }: ScenarioContext): void {
   add(
     'E2E scenario 12: invia piano di lavoro (file) + cartella verbali (folder) ai coordinatori (TEST_MODE)',
     sample.sampleSpreadsheetUrl,
@@ -1090,7 +1177,9 @@ export function registerE2eScenarioChecks(
       }
     }
   );
+}
 
+function registerScenario13({ add, sample, db, getEmailService }: ScenarioContext): void {
   add(
     'E2E scenario 13: invia allegato statico non rappresentato da box (TEST_MODE)',
     sample.sampleSpreadsheetUrl,
@@ -1129,7 +1218,15 @@ export function registerE2eScenarioChecks(
       }
     }
   );
+}
 
+function registerScenario4({
+  add,
+  sample,
+  getEmailService,
+  assertNoAttachedFiles,
+  assertArticolata3CResults
+}: ScenarioContext): void {
   add(
     'E2E scenario 4: invia verbale ai coordinatori (TEST_MODE)',
     sample.sampleSpreadsheetUrl,
@@ -1146,7 +1243,14 @@ export function registerE2eScenarioChecks(
       assertNoAttachedFiles(CONF_MAIL_VERBALE, 'Invio verbale');
     }
   );
+}
 
+function registerScenario5({
+  add,
+  sample,
+  getEmailService,
+  assertNoAttachedFiles
+}: ScenarioContext): void {
   add(
     'E2E scenario 5: invia scheda condotta a tutto il CdC (TEST_MODE)',
     sample.sampleSpreadsheetUrl,
@@ -1158,7 +1262,9 @@ export function registerE2eScenarioChecks(
       assertNoAttachedFiles(CONF_MAIL_CONDOTTA, 'Invio condotta');
     }
   );
+}
 
+function registerScenario6({ add, sample, getEmailService }: ScenarioContext): void {
   add(
     'E2E scenario 6: invia comunicazione carenza alle famiglie (TEST_MODE, 2 studenti)',
     sample.sampleSpreadsheetUrl,
@@ -1172,6 +1278,53 @@ export function registerE2eScenarioChecks(
       }
     }
   );
+}
+
+export function registerE2eScenarioChecks(
+  runner: TestRunner,
+  container: ServiceContainer,
+  sample: SharedTestDatabase & { testMode: boolean },
+  selected?: Set<string>
+): void {
+  const add = (
+    name: string,
+    artifactUrl: string | undefined,
+    callback: () => void | OnlineTestSkippedOutcome
+  ): void => {
+    if (selected === undefined || selected.size === 0 || selected.has(name)) {
+      runner.add(name, artifactUrl, callback);
+    }
+  };
+
+  if (!sample.testMode) {
+    add('E2E scenarios: MASTER.TEST_MODE guard', sample.sampleSpreadsheetUrl, () => {
+      throw new ValidationError(
+        'E2E scenario checks refuse to run: sample MASTER.TEST_MODE is not true (would risk sending real emails).'
+      );
+    });
+    return;
+  }
+
+  const context = buildScenarioContext(add, container, sample);
+  for (const register of [
+    registerScenario3,
+    registerScenario1,
+    registerScenario2,
+    registerScenario8,
+    registerScenario9,
+    registerScenario10,
+    registerScenario10B,
+    registerScenario10C,
+    registerScenario11,
+    registerScenarioPianoLavoro,
+    registerScenario12,
+    registerScenario13,
+    registerScenario4,
+    registerScenario5,
+    registerScenario6
+  ]) {
+    register(context);
+  }
 }
 
 export type E2eDocumentScenarioScope = 'standard' | 'articolati';

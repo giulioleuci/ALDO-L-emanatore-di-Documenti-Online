@@ -11,7 +11,7 @@ import { emailTargetId, type EmailTarget } from '../email/saluto';
 import type { ITemplateEngine } from '../ports/ITemplateEngine';
 import type { IExpressionEngine } from '../ports/IExpressionEngine';
 import type { IGmailFacade, EmailSendOptions } from '../ports/IGmailFacade';
-import type { IDatabase, Row } from '../ports/IDatabase';
+import type { IDatabase } from '../ports/IDatabase';
 import type { IDocenteRepository } from '../../domain/repositories/IDocenteRepository';
 import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoRepository';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
@@ -31,7 +31,9 @@ import { getClasseEntity } from '../context-engine/techEntities';
 import { recipe } from '../context-engine/Recipe';
 import { salutoPerTarget } from '../email/saluto';
 import { createBoxComposer, renderBoxes, type SourceScope } from '../email/boxes';
-import { eseguiAzioni, hasJsonValue, type PostProcessDb } from './standaloneActions';
+import { hasJsonValue, type PostProcessDb } from './standaloneActions';
+import { cdu, cduRecord, cfg, gate } from './ctx';
+import { PostProcessBase } from './PostProcessBase';
 import { TABLE, COL_CARENZE, COL_CONF_MAIL, MATERIA_SOSTEGNO } from '../../domain/schema';
 import { ProcessoInvio, StatoEmail, DuplicazioneDocumento } from '../../domain/value-objects/enums';
 import { ClasseId } from '../../domain/value-objects/ClasseId';
@@ -97,22 +99,13 @@ function storicoOptionsFor(conf: ConfigurazioneEmail): Partial<RecipeOptions> {
   return wants ? { includiStorico: true, profonditaAnniDocumenti: 1 } : {};
 }
 
-const sendGate = (ctx: PipelineContext): boolean => ctx.get('shouldSend') === true;
+const sendGate = gate('shouldSend');
 
-function cfg(ctx: PipelineContext): Row {
-  return ctx.get<Row>('config')!;
-}
 function confMail(ctx: PipelineContext): ConfigurazioneEmail {
   return ctx.get<ConfigurazioneEmail>('confMail')!;
 }
 function target(ctx: PipelineContext): EmailTarget {
   return ctx.get<EmailTarget>('emailTarget')!;
-}
-function cdu(ctx: PipelineContext): Cdu {
-  return ctx.get<Cdu>('cdu')!;
-}
-function cduRecord(ctx: PipelineContext): Record<string, unknown> {
-  return cdu(ctx) as unknown as Record<string, unknown>;
 }
 function now(ctx: PipelineContext): Date {
   return ctx.get<Date>('now')!;
@@ -137,7 +130,7 @@ function sourceScopeFor(built: Cdu, emailTarget: EmailTarget): SourceScope {
   return {
     ...(classeIds === undefined ? {} : { classiCompetenza: classeIds }),
     ...(focusClasseId === undefined ? {} : { classeId: focusClasseId }),
-    ...(utenteEmail === undefined || utenteEmail === null ? {} : { utenteEmail }),
+    ...(utenteEmail === undefined ? {} : { utenteEmail }),
     ...(isDocente ? { isDocente: true } : {}),
     ...(built.focus.dipartimento === undefined
       ? {}
@@ -533,9 +526,11 @@ export class RenderBoxesStep extends Step {
       cduRecord(ctx),
       this.materie,
       this.templates,
-      this.aggregatoreDati,
-      sourceScope,
-      this.logger
+      {
+        ...(this.aggregatoreDati === undefined ? {} : { aggregatoreDati: this.aggregatoreDati }),
+        sourceScope,
+        logger: this.logger
+      }
     );
     built.render = { boxes: result.boxes, body: { htmlCompleto: '', htmlSoloContenuto: '' } };
     const oggetto = this.templates.processString(confMail(ctx).oggetto, cduRecord(ctx));
@@ -755,6 +750,10 @@ export class ResolveRecipientsStep extends Step {
   }
 }
 
+const addUnique = (list: string[], items: readonly string[]): void => {
+  for (const item of items) if (!list.includes(item)) list.push(item);
+};
+
 /** Step 7 (11 §8): physical send; supervisore BCC hardcoded (11 §6); failures collected, never thrown. */
 export class SendEmailStep extends Step {
   constructor(
@@ -769,8 +768,8 @@ export class SendEmailStep extends Step {
   }
   protected _executeLogic(ctx: PipelineContext): void {
     const supervisore = this.findSupervisore();
-    const testEmail = ctx.get<string>('testEmail');
-    const replyTo = ctx.get<string>('replyTo');
+    const testEmail = ctx.get<string | null>('testEmail');
+    const replyTo = ctx.get<string | null>('replyTo');
     const destinazioni = ctx.get<Destinazione[]>('destinatariFinali')!;
     const errors: string[] = [];
     const attempted: string[] = [];
@@ -779,31 +778,17 @@ export class SendEmailStep extends Step {
     let sent = 0;
 
     for (const dest of destinazioni) {
-      const to = testEmail !== null ? [testEmail] : dest.emails;
-      for (const e of to) if (!attempted.includes(e)) attempted.push(e);
-      const opts: EmailSendOptions = {
-        to,
-        subject: ctx.get<string>('oggettoRisolto') ?? '',
-        htmlBody: ctx.get<string>('corpoHtml') ?? '',
-        noReply: confMail(ctx).isNoreply(),
-        attachments: ctx.get<unknown[]>('allegati') ?? []
-      };
-      // Test-send mode redirects `to` to the tester; real cc/bcc recipients must not leak alongside it (11 §15).
-      if (supervisore !== null && testEmail === null) opts.bcc = [supervisore];
-      if (dest.cc !== undefined && testEmail === null) opts.cc = dest.cc;
-      for (const email of opts.cc ?? []) if (!resolvedCc.includes(email)) resolvedCc.push(email);
-      for (const email of opts.bcc ?? []) if (!resolvedBcc.includes(email)) resolvedBcc.push(email);
-      // Unlike cc/bcc above, replyTo is not suppressed in test-send mode: it's a header
-      // annotation, not a delivery target, so no mail reaches the real coordinator and
-      // keeping it lets a test send actually exercise the RISPONDI_A feature.
-      if (replyTo !== null) opts.replyTo = replyTo;
+      const opts = this.buildOptions(ctx, dest, supervisore, testEmail, replyTo);
+      addUnique(attempted, opts.to);
+      addUnique(resolvedCc, opts.cc ?? []);
+      addUnique(resolvedBcc, opts.bcc ?? []);
       const result = this.gmail.sendEmail(opts);
       if (result.success) {
         sent += 1;
       } else {
         // MUST log, collect and continue (11 §8).
         const msg = result.error ?? 'errore di invio sconosciuto';
-        this.logger.error(`SendEmail: invio fallito a ${to.join(',')}: ${msg}`);
+        this.logger.error(`SendEmail: invio fallito a ${opts.to.join(',')}: ${msg}`);
         errors.push(msg);
       }
     }
@@ -813,6 +798,32 @@ export class SendEmailStep extends Step {
     this.setResult(ctx, 'sentTo', attempted);
     this.setResult(ctx, 'sentCc', resolvedCc);
     this.setResult(ctx, 'sentBcc', resolvedBcc);
+  }
+
+  private buildOptions(
+    ctx: PipelineContext,
+    dest: Destinazione,
+    supervisore: string | null,
+    testEmail: string | null,
+    replyTo: string | null
+  ): EmailSendOptions {
+    const opts: EmailSendOptions = {
+      to: testEmail !== null ? [testEmail] : dest.emails,
+      subject: ctx.get<string>('oggettoRisolto') ?? '',
+      htmlBody: ctx.get<string>('corpoHtml') ?? '',
+      noReply: confMail(ctx).isNoreply(),
+      attachments: ctx.get<unknown[]>('allegati') ?? []
+    };
+    // Test-send mode redirects `to` to the tester; real cc/bcc recipients must not leak alongside it (11 §15).
+    if (testEmail === null) {
+      if (supervisore !== null) opts.bcc = [supervisore];
+      if (dest.cc !== undefined) opts.cc = dest.cc;
+    }
+    // Unlike cc/bcc above, replyTo is not suppressed in test-send mode: it's a header
+    // annotation, not a delivery target, so no mail reaches the real coordinator and
+    // keeping it lets a test send actually exercise the RISPONDI_A feature.
+    if (replyTo !== null) opts.replyTo = replyTo;
+    return opts;
   }
 
   protected override _getLogDetails(
@@ -859,8 +870,8 @@ export class LogEmailStep extends Step {
     // A test-mode preview redirects delivery to the tester (SendEmailStep) but
     // retains the real target identity for audit traceability. History loading
     // ignores records marked testMode, so previews never suppress a real send.
-    const testEmail = ctx.get<string>('testEmail');
-    const isTestSend = testEmail !== null && testEmail !== undefined;
+    const testEmail = ctx.get<string | null>('testEmail');
+    const isTestSend = testEmail !== null;
     const allegatiInfo = {
       docs: ctx.get<string[]>('documentIds') ?? [],
       folders: ctx.get<string[]>('cartelleFolderIds') ?? [],
@@ -885,47 +896,28 @@ export class LogEmailStep extends Step {
 }
 
 /** Step 9 (11 §10): POST_PROCESSO actions, only when at least one send succeeded; explicit save(). */
-export class PostProcessEmailStep extends Step {
-  constructor(
-    logger: LoggerService,
-    private readonly db: IDatabase & PostProcessDb,
-    private readonly templates: ITemplateEngine
-  ) {
-    super('PostProcessEmail', logger, {
-      shouldExecuteCondition: (ctx) =>
+export class PostProcessEmailStep extends PostProcessBase {
+  constructor(logger: LoggerService, db: IDatabase & PostProcessDb, templates: ITemplateEngine) {
+    super(
+      'PostProcessEmail',
+      logger,
+      (ctx) =>
         sendGate(ctx) &&
         (ctx.get('testEmail') === null ||
           !String(cfg(ctx)[COL_CONF_MAIL.PROCESSO]).startsWith('PER_CARENZA_GENITORI')) &&
         (ctx.get<number>('sentCount') ?? 0) > 0 &&
-        hasJsonValue(cfg(ctx)[COL_CONF_MAIL.POST_PROCESSO])
-    });
-  }
-  protected _executeLogic(ctx: PipelineContext): void {
-    const actions = JSON.parse(String(cfg(ctx)[COL_CONF_MAIL.POST_PROCESSO])) as Array<{
-      tipo?: unknown;
-    }>;
-    const updated = eseguiAzioni({
-      azioni: String(cfg(ctx)[COL_CONF_MAIL.POST_PROCESSO]),
-      cdu: cduRecord(ctx),
-      db: this.db,
-      templates: this.templates,
-      now: now(ctx),
-      logger: this.logger
-    });
-    // These mutations land after LogEmailStep's save — persist explicitly (11 §10).
-    this.db.save();
-    this.setResult(ctx, 'postProcessUpdated', updated);
-    this.setResult(
-      ctx,
-      'postProcessActions',
-      actions.flatMap((action) => (typeof action.tipo === 'string' ? [action.tipo] : []))
+        hasJsonValue(cfg(ctx)[COL_CONF_MAIL.POST_PROCESSO]),
+      db,
+      templates,
+      COL_CONF_MAIL.POST_PROCESSO
     );
   }
+  protected _executeLogic(ctx: PipelineContext): void {
+    this.runPostProcess(ctx, now(ctx));
+  }
 
-  protected override _getLogDetails(ctx: PipelineContext): { Actions: string[]; Updated: number } {
-    return {
-      Actions: ctx.get<string[]>('postProcessActions') ?? [],
-      Updated: ctx.get<number>('postProcessUpdated') ?? 0
-    };
+  // These mutations land after LogEmailStep's save — persist explicitly (11 §10).
+  protected override afterRun(): void {
+    this.db.save();
   }
 }

@@ -1,3 +1,4 @@
+import { projectionDeps } from '../context-engine/projectionDeps';
 import type { IDatabase, Row } from '../ports/IDatabase';
 import type { IGmailFacade } from '../ports/IGmailFacade';
 import type { IDriveFacade } from '../ports/IDriveFacade';
@@ -73,7 +74,7 @@ export interface EmailNotificationDeps {
   teachingAssignments: ITeachingAssignmentResolver;
   /** Injected clock — deterministic CDU dates and supplenza windows (09 §2). */
   now: Date;
-  logger?: LoggerService;
+  logger: LoggerService;
 }
 
 interface SendPatternOptions {
@@ -113,7 +114,7 @@ export class EmailNotificationService {
   private readonly deps: Required<Omit<EmailNotificationDeps, 'logger'>>;
   private readonly logger: LoggerService;
   private testEmail: string | null = null;
-  private readonly projector = new CollectionProjector({ logger: new LoggerService() });
+  private readonly projector = new CollectionProjector({ logger: projectionDeps.logger });
   private cachedPipeline: Pipeline | undefined;
   private readonly enumeratedTargets = new Map<string, EmailTarget[]>();
   private cachedSuccessfulLogicalTargetIds:

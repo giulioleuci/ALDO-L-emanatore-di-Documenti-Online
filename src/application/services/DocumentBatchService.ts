@@ -1,6 +1,5 @@
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
 import { JobRunTracker } from './JobRunTracker';
-import type { Classe } from '../../domain/entities/Classe';
 import type { IAlunnoRepository } from '../../domain/repositories/IAlunnoRepository';
 import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
 import type { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
@@ -89,6 +88,31 @@ interface GeneratedDocument {
   warnings?: string[];
 }
 
+/** Identity and accumulators shared by every axis of one batch job launch. */
+interface BatchRun {
+  jobId: string;
+  confDocId: string;
+  resume: BatchResumeState | null;
+  processed: string[];
+  errori: string[];
+}
+
+/** What distinguishes one `GeneratoreAxis` from another: target enumeration, id, generation call. */
+interface AxisSpec<T> {
+  /** Checkpoint field holding the frozen target snapshot. */
+  resumeKey: keyof BatchResumeState;
+  /** Historical checkpoint key still accepted on resume. */
+  legacyResumeKey?: keyof BatchResumeState;
+  /** Names the targets in the "missing persisted targets" error. */
+  label: string;
+  compute(config: ConfigurazioneDocumento): T[];
+  key(target: T): string;
+  generate(target: T, confDocId: string): GeneratedDocument;
+}
+
+/** Type-erases the target type so every axis fits one `Record`. */
+const axis = <T>(spec: AxisSpec<T>): AxisSpec<unknown> => spec;
+
 /**
  * Batch document generation over all active classes, or over every plan owned
  * by an active student for the dedicated PIANI config (ref 10, 12). GAS caps
@@ -162,50 +186,20 @@ export class DocumentBatchService {
           `CONF_DOC ${confDocId} ha TIPO PIANO_PERS ma GENERATORE ${config.generatore} (atteso PIANO_PERSONALIZZATO)`
         );
       }
-      if (config.generatore === GeneratoreAxis.PIANO_PERSONALIZZATO) {
-        if (config.tipo !== 'PIANO_PERS') {
-          throw new ConfigurationError(`CONF_DOC ${confDocId} deve avere TIPO PIANO_PERS`);
-        }
-        return yield* this.generatePiani(config, confDocId, jobId, resume, processed, errori);
+      if (
+        config.generatore === GeneratoreAxis.PIANO_PERSONALIZZATO &&
+        config.tipo !== 'PIANO_PERS'
+      ) {
+        throw new ConfigurationError(`CONF_DOC ${confDocId} deve avere TIPO PIANO_PERS`);
       }
-      switch (config.generatore) {
-        case GeneratoreAxis.CLASSE_DOCENTE_MATERIA:
-          return yield* this.generateDocentiClasseMateria(
-            config,
-            confDocId,
-            jobId,
-            resume,
-            processed,
-            errori
-          );
-        case GeneratoreAxis.CLASSE_MATERIA:
-          return yield* this.generateClassiMateria(
-            config,
-            confDocId,
-            jobId,
-            resume,
-            processed,
-            errori
-          );
-        case GeneratoreAxis.CLASSE_DOCENTE:
-          return yield* this.generateClasseDocente(
-            config,
-            confDocId,
-            jobId,
-            resume,
-            processed,
-            errori
-          );
-        case GeneratoreAxis.DOCENTE:
-          return yield* this.generateDocenti(config, confDocId, jobId, resume, processed, errori);
-        case GeneratoreAxis.DIPARTIMENTO:
-          return yield* this.generateDipartimenti(confDocId, jobId, resume, processed, errori);
-        case GeneratoreAxis.ALUNNO:
-          return yield* this.generateAlunni(confDocId, jobId, resume, processed, errori);
-        case GeneratoreAxis.CLASSE:
-        default:
-          return yield* this.generateClassi(config, confDocId, jobId, resume, processed, errori);
-      }
+      const axisSpec = this.axes[config.generatore];
+      return yield* this.generateAxis(axisSpec, config, {
+        jobId,
+        confDocId,
+        resume,
+        processed,
+        errori
+      });
     } catch (error) {
       const reason = BaseError.messageOf(error);
       this.logJob?.append({
@@ -258,14 +252,11 @@ export class DocumentBatchService {
   }
 
   private *runBatchJob(
-    jobId: string,
-    confDocId: string,
-    resume: BatchResumeState | null,
+    job: BatchRun,
     totale: number,
-    processed: string[],
-    errori: string[],
     body: (this: DocumentBatchService) => Generator<BatchCheckpoint, void, void>
   ): Generator<BatchCheckpoint, BatchResult, void> {
+    const { jobId, confDocId, resume, processed, errori } = job;
     if (resume !== null && this.run.runCount >= 2) {
       this.backfillSospesoTempo(jobId, confDocId, totale, resume);
     }
@@ -304,19 +295,16 @@ export class DocumentBatchService {
    * generate try/catch with per-element error isolation (15 §8), progress
    * update and the resumable checkpoint. Axis-specific parts are injected —
    * the target snapshot (`targets`), its persistent checkpoint field (`extra`),
-   * the target id, the generation call and the progress error message.
+   * the target id and the generation call.
    */
   private *iterateTargets<T>(
-    jobId: string,
-    confDocId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[],
+    job: BatchRun,
     targets: readonly T[],
     targetId: (target: T) => string,
     generate: (target: T) => GeneratedDocument,
     extra: Partial<BatchResumeState>
   ): Generator<BatchCheckpoint, void, void> {
+    const { jobId, confDocId, resume, processed, errori } = job;
     for (let i = resume?.nextIndex ?? 0; i < targets.length; i++) {
       const target = targets[i]!;
       const id = targetId(target);
@@ -364,395 +352,133 @@ export class DocumentBatchService {
     }
   }
 
-  private *generatePiani(
+  private readonly axes: Record<GeneratoreAxis, AxisSpec<unknown>> = {
+    [GeneratoreAxis.PIANO_PERSONALIZZATO]: axis<PianoBatchTarget>({
+      resumeKey: 'planTargets',
+      label: 'piano',
+      compute: (c) => targetsPiani(this.alunni, !c.duplicazionePermessa),
+      key: (t) => `${t.studente}:${t.tipo}`,
+      generate: (t, id) => this.documenti.generateForPiano(t.studente, t.tipo, id)
+    }),
+    /** One document per (docente, materia) cattedra of every active class's council. */
+    [GeneratoreAxis.CLASSE_DOCENTE_MATERIA]: axis<DocenteClasseMateriaBatchTarget>({
+      resumeKey: 'docenteClasseMateriaTargets',
+      legacyResumeKey: 'docenteMateriaTargets',
+      label: 'docente/materia',
+      compute: (c) =>
+        targetsClasseDocenteMateria(
+          this.classi,
+          this.teachingAssignments,
+          this.now,
+          c.gestioneArticolazione
+        ),
+      key: (t) => `${t.classe}:${t.materiaId}:${t.docenteEmail}`,
+      generate: (t, id) =>
+        this.documenti.generateForDocenteClasseMateria(
+          ClasseId.of(t.classe),
+          t.docenteEmail,
+          t.materiaId,
+          id
+        )
+    }),
+    /** One document per (classe, materia), regardless of how many teachers hold that slot. */
+    [GeneratoreAxis.CLASSE_MATERIA]: axis<ClasseMateriaBatchTarget>({
+      resumeKey: 'classeMateriaTargets',
+      label: 'classe/materia',
+      compute: (c) =>
+        targetsClasseMateria(
+          this.classi,
+          this.teachingAssignments,
+          this.now,
+          c.gestioneArticolazione
+        ),
+      key: (t) => `${t.classe}:${t.materiaId}`,
+      generate: (t, id) =>
+        this.documenti.generateForClasseMateria(ClasseId.of(t.classe), t.materiaId, id)
+    }),
+    [GeneratoreAxis.CLASSE_DOCENTE]: axis<ClasseDocenteBatchTarget>({
+      resumeKey: 'classeDocenteTargets',
+      label: 'classe/docente',
+      compute: (c) =>
+        targetsClasseDocente(
+          this.classi,
+          this.teachingAssignments,
+          this.now,
+          c.gestioneArticolazione
+        ),
+      key: (t) => `${t.classe}:${t.docenteEmail}`,
+      generate: (t, id) =>
+        this.documenti.generateForClasseDocente(ClasseId.of(t.classe), t.docenteEmail, id)
+    }),
+    [GeneratoreAxis.DOCENTE]: axis<DocenteBatchTarget>({
+      resumeKey: 'docenteTargets',
+      label: 'docente',
+      compute: (c) =>
+        targetsDocenti(this.classi, this.teachingAssignments, this.now, c.gestioneArticolazione),
+      key: (t) => t.docenteEmail,
+      generate: (t, id) => this.documenti.generateForDocente(t.docenteEmail, t.classiCompetenza, id)
+    }),
+    [GeneratoreAxis.ALUNNO]: axis<AlunnoBatchTarget>({
+      resumeKey: 'alunnoTargets',
+      label: 'alunno',
+      compute: () => targetsAlunni(this.alunni),
+      key: (t) => t.email,
+      generate: (t, id) => this.documenti.generateForAlunno(t.email, id)
+    }),
+    /** One document per department — no gestioneArticolazione, a department has no class dimension. */
+    [GeneratoreAxis.DIPARTIMENTO]: axis<string>({
+      resumeKey: 'dipartimentoTargets',
+      label: 'dipartimento',
+      compute: () => targetsDipartimenti(this.dipartimenti),
+      key: (id) => id,
+      generate: (id, confId) => this.documenti.generateForDipartimento(id, confId)
+    }),
+    [GeneratoreAxis.CLASSE]: axis<string>({
+      resumeKey: 'classeTargets',
+      label: 'classe',
+      compute: (c) =>
+        targetsClasse(this.classi, c.gestioneArticolazione).map((classe) => classe.id ?? ''),
+      key: (id) => id,
+      generate: (id, confId) => {
+        const classe = this.classi.findById(ClasseId.of(id));
+        if (classe === null) {
+          throw new EntityNotFoundError('classe non più presente in CLASSI — saltata');
+        }
+        return this.documenti.generateForClasse(classe.classeId, confId);
+      }
+    })
+  };
+
+  private *generateAxis(
+    spec: AxisSpec<unknown>,
     config: ConfigurazioneDocumento,
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
+    job: BatchRun
   ): Generator<BatchCheckpoint, BatchResult, void> {
-    if (config.tipo !== 'PIANO_PERS') {
-      throw new ConfigurationError(`CONF_DOC ${confDocId} deve avere TIPO PIANO_PERS`);
-    }
-
-    let targets: PianoBatchTarget[];
+    const { confDocId, resume } = job;
+    let targets: unknown[];
     if (resume === null) {
-      targets = targetsPiani(this.alunni, !config.duplicazionePermessa);
+      targets = spec.compute(config);
     } else {
-      if (resume.planTargets === undefined) {
+      const saved = (resume[spec.resumeKey] ??
+        (spec.legacyResumeKey === undefined ? undefined : resume[spec.legacyResumeKey])) as
+        unknown[] | undefined;
+      if (saved === undefined) {
         throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target piano persistiti`
+          `Stato di ripresa ${confDocId} privo dei target ${spec.label} persistiti`
         );
       }
-      targets = resume.planTargets.map((target) => ({ ...target }));
+      targets = saved.slice();
     }
-
-    return yield* this.runBatchJob(
-      jobId,
-      confDocId,
-      resume,
-      targets.length,
-      processed,
-      errori,
-      () =>
-        this.iterateTargets(
-          jobId,
-          confDocId,
-          resume,
-          processed,
-          errori,
-          targets,
-          (target) => `${target.studente}:${target.tipo}`,
-          (target) => this.documenti.generateForPiano(target.studente, target.tipo, confDocId),
-          { planTargets: targets }
-        )
-    );
-  }
-
-  /** One document per (docente, materia) cattedra of every active class's council (batch mirror of DocumentGenerationService.generateForDocenteClasseMateria). */
-  private *generateDocentiClasseMateria(
-    config: ConfigurazioneDocumento,
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
-  ): Generator<BatchCheckpoint, BatchResult, void> {
-    let targets: DocenteClasseMateriaBatchTarget[];
-    if (resume === null) {
-      targets = targetsClasseDocenteMateria(
-        this.classi,
-        this.teachingAssignments,
-        this.now,
-        config.gestioneArticolazione
-      );
-    } else {
-      const persistedTargets = resume.docenteClasseMateriaTargets ?? resume.docenteMateriaTargets;
-      if (persistedTargets === undefined) {
-        throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target docente/materia persistiti`
-        );
-      }
-      targets = persistedTargets.map((t) => ({ ...t }));
-    }
-
-    return yield* this.runBatchJob(
-      jobId,
-      confDocId,
-      resume,
-      targets.length,
-      processed,
-      errori,
-      () =>
-        this.iterateTargets(
-          jobId,
-          confDocId,
-          resume,
-          processed,
-          errori,
-          targets,
-          (target) => `${target.classe}:${target.materiaId}:${target.docenteEmail}`,
-          (target) =>
-            this.documenti.generateForDocenteClasseMateria(
-              ClasseId.of(target.classe),
-              target.docenteEmail,
-              target.materiaId,
-              confDocId
-            ),
-          { docenteClasseMateriaTargets: targets }
-        )
-    );
-  }
-
-  /** One document per (classe, materia), regardless of how many teachers hold that slot. */
-  private *generateClassiMateria(
-    config: ConfigurazioneDocumento,
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
-  ): Generator<BatchCheckpoint, BatchResult, void> {
-    let targets: ClasseMateriaBatchTarget[];
-    if (resume === null) {
-      targets = targetsClasseMateria(
-        this.classi,
-        this.teachingAssignments,
-        this.now,
-        config.gestioneArticolazione
-      );
-    } else {
-      if (resume.classeMateriaTargets === undefined) {
-        throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target classe/materia persistiti`
-        );
-      }
-      targets = resume.classeMateriaTargets.map((target) => ({ ...target }));
-    }
-
-    return yield* this.runBatchJob(
-      jobId,
-      confDocId,
-      resume,
-      targets.length,
-      processed,
-      errori,
-      () =>
-        this.iterateTargets(
-          jobId,
-          confDocId,
-          resume,
-          processed,
-          errori,
-          targets,
-          (target) => `${target.classe}:${target.materiaId}`,
-          (target) =>
-            this.documenti.generateForClasseMateria(
-              ClasseId.of(target.classe),
-              target.materiaId,
-              confDocId
-            ),
-          { classeMateriaTargets: targets }
-        )
-    );
-  }
-
-  private *generateClasseDocente(
-    config: ConfigurazioneDocumento,
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
-  ): Generator<BatchCheckpoint, BatchResult, void> {
-    let targets: ClasseDocenteBatchTarget[];
-    if (resume === null) {
-      targets = targetsClasseDocente(
-        this.classi,
-        this.teachingAssignments,
-        this.now,
-        config.gestioneArticolazione
-      );
-    } else {
-      if (resume.classeDocenteTargets === undefined) {
-        throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target classe/docente persistiti`
-        );
-      }
-      targets = resume.classeDocenteTargets.map((target) => ({ ...target }));
-    }
-
-    return yield* this.runBatchJob(
-      jobId,
-      confDocId,
-      resume,
-      targets.length,
-      processed,
-      errori,
-      () =>
-        this.iterateTargets(
-          jobId,
-          confDocId,
-          resume,
-          processed,
-          errori,
-          targets,
-          (target) => `${target.classe}:${target.docenteEmail}`,
-          (target) =>
-            this.documenti.generateForClasseDocente(
-              ClasseId.of(target.classe),
-              target.docenteEmail,
-              confDocId
-            ),
-          { classeDocenteTargets: targets }
-        )
-    );
-  }
-
-  private *generateDocenti(
-    config: ConfigurazioneDocumento,
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
-  ): Generator<BatchCheckpoint, BatchResult, void> {
-    let targets: DocenteBatchTarget[];
-    if (resume === null) {
-      targets = targetsDocenti(
-        this.classi,
-        this.teachingAssignments,
-        this.now,
-        config.gestioneArticolazione
-      );
-    } else {
-      if (resume.docenteTargets === undefined) {
-        throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target docente persistiti`
-        );
-      }
-      targets = resume.docenteTargets.map((target) => ({
-        docenteEmail: target.docenteEmail,
-        classiCompetenza: [...target.classiCompetenza]
-      }));
-    }
-
-    return yield* this.runBatchJob(
-      jobId,
-      confDocId,
-      resume,
-      targets.length,
-      processed,
-      errori,
-      () =>
-        this.iterateTargets(
-          jobId,
-          confDocId,
-          resume,
-          processed,
-          errori,
-          targets,
-          (target) => target.docenteEmail,
-          (target) =>
-            this.documenti.generateForDocente(
-              target.docenteEmail,
-              target.classiCompetenza,
-              confDocId
-            ),
-          { docenteTargets: targets }
-        )
-    );
-  }
-
-  private *generateAlunni(
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
-  ): Generator<BatchCheckpoint, BatchResult, void> {
-    let targets: AlunnoBatchTarget[];
-    if (resume === null) {
-      targets = targetsAlunni(this.alunni);
-    } else {
-      if (resume.alunnoTargets === undefined) {
-        throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target alunno persistiti`
-        );
-      }
-      targets = resume.alunnoTargets.map((target) => ({ ...target }));
-    }
-
-    return yield* this.runBatchJob(
-      jobId,
-      confDocId,
-      resume,
-      targets.length,
-      processed,
-      errori,
-      () =>
-        this.iterateTargets(
-          jobId,
-          confDocId,
-          resume,
-          processed,
-          errori,
-          targets,
-          (target) => target.email,
-          (target) => this.documenti.generateForAlunno(target.email, confDocId),
-          { alunnoTargets: targets }
-        )
-    );
-  }
-
-  /** One document per department (e.g. "verbale di dipartimento") — no gestioneArticolazione, a department has no class dimension. */
-  private *generateDipartimenti(
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
-  ): Generator<BatchCheckpoint, BatchResult, void> {
-    let tutti: string[];
-    if (resume === null) {
-      tutti = targetsDipartimenti(this.dipartimenti);
-    } else {
-      if (resume.dipartimentoTargets === undefined) {
-        throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target dipartimento persistiti`
-        );
-      }
-      tutti = resume.dipartimentoTargets.slice();
-    }
-
-    return yield* this.runBatchJob(jobId, confDocId, resume, tutti.length, processed, errori, () =>
+    return yield* this.runBatchJob(job, targets.length, () =>
       this.iterateTargets(
-        jobId,
-        confDocId,
-        resume,
-        processed,
-        errori,
-        tutti,
-        (id) => id,
-        (id) => this.documenti.generateForDipartimento(id, confDocId),
-        { dipartimentoTargets: tutti }
+        job,
+        targets,
+        (t) => spec.key(t),
+        (t) => spec.generate(t, confDocId),
+        {
+          [spec.resumeKey]: targets
+        }
       )
-    );
-  }
-
-  private *generateClassi(
-    config: ConfigurazioneDocumento,
-    confDocId: string,
-    jobId: string,
-    resume: BatchResumeState | null,
-    processed: string[],
-    errori: string[]
-  ): Generator<BatchCheckpoint, BatchResult, void> {
-    let attive: Array<Classe | null>;
-    let classeTargets: string[];
-    if (resume === null) {
-      const classi = targetsClasse(this.classi, config.gestioneArticolazione);
-      attive = classi;
-      classeTargets = classi.map((classe) => classe.id ?? '');
-    } else {
-      if (resume.classeTargets === undefined) {
-        throw new ConfigurationError(
-          `Stato di ripresa ${confDocId} privo dei target classe persistiti`
-        );
-      }
-      classeTargets = resume.classeTargets.slice();
-      attive = classeTargets.map((id) => this.classi.findById(ClasseId.of(id)));
-    }
-    const classeById = new Map<string, Classe | null>(
-      classeTargets.map((id, i) => [id, attive[i]!])
-    );
-
-    return yield* this.runBatchJob(
-      jobId,
-      confDocId,
-      resume,
-      classeTargets.length,
-      processed,
-      errori,
-      () =>
-        this.iterateTargets(
-          jobId,
-          confDocId,
-          resume,
-          processed,
-          errori,
-          classeTargets,
-          (id) => id,
-          (id) => {
-            const classe = classeById.get(id) ?? null;
-            if (classe === null) {
-              throw new EntityNotFoundError('classe non più presente in CLASSI — saltata');
-            }
-            return this.documenti.generateForClasse(classe.classeId, confDocId);
-          },
-          { classeTargets }
-        )
     );
   }
 

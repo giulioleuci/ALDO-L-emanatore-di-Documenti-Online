@@ -42,9 +42,11 @@ test.each([false, true])(
         map: { ID_RILEVAZIONE: 'ID_RILEVAZIONE' }
       })
     });
-    const service = new ImportService(engine, {
-      findById: () => conf
-    } as unknown as IConfigurazioneImportRepository);
+    const service = new ImportService(
+      engine,
+      { findById: () => conf } as unknown as IConfigurazioneImportRepository,
+      new LoggerService()
+    );
     const run = () => {
       if (!chunked) return service.executeImport('campaign');
       const generator = service.executeImportChunked('campaign');
@@ -129,9 +131,11 @@ test('map with only ID_RILEVAZIONE passes subject columns through; rows without 
       map: { ID_RILEVAZIONE: 'ID_RILEVAZIONE' }
     })
   });
-  const result = new ImportService(engine, {
-    findById: () => conf
-  } as unknown as IConfigurazioneImportRepository).executeImport('c');
+  const result = new ImportService(
+    engine,
+    { findById: () => conf } as unknown as IConfigurazioneImportRepository,
+    new LoggerService()
+  ).executeImport('c');
   expect(result).toMatchObject({ inseriti: 2, ghost: 1 });
   expect(rows.map((r) => r['STUDENTE'])).toEqual(['a', 'b']);
   expect(rows[0]).toMatchObject({ MAT: 4 });

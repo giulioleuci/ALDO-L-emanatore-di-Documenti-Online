@@ -26,6 +26,7 @@ function wire(tables: Record<string, Row[]> = fixtureTables(), strategy?: Genera
   const service = new DocumentGenerationService({
     db,
     drive,
+    logger: new LoggerService(),
     contextBuilder: composeContextBuilder(db),
     strategyFactory: {
       resolve: () => strategy ?? new DocumentoGenericoGeneratorStrategy(templates)

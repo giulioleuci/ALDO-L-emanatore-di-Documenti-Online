@@ -83,7 +83,7 @@ function wire(
       options.storicoDocumenti ?? new StoricoDocumentiService({ anniStorici: () => [] }),
     now: options.now ?? new Date('2026-07-01T09:00:00Z')
   };
-  const service = new DocumentGenerationService(deps);
+  const service = new DocumentGenerationService({ logger: new LoggerService(), ...deps });
   return { db, drive, templates, service };
 }
 

@@ -29,7 +29,7 @@ export interface DatabaseValidationDeps {
   db: IDatabase;
   master: IMasterSheetRepository;
   report: ISpreadsheetReportFacade;
-  logger?: LoggerService;
+  logger: LoggerService;
 }
 
 /**
@@ -46,7 +46,7 @@ export class DatabaseValidationService {
   private readonly logger: LoggerService;
 
   constructor(private readonly deps: DatabaseValidationDeps) {
-    this.logger = deps.logger ?? new LoggerService();
+    this.logger = deps.logger;
   }
 
   /**

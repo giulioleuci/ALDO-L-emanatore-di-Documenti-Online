@@ -11,7 +11,7 @@ import type { StoricoDatabaseProvider } from '../../storico/StoricoDatabaseProvi
 import { AnnoScolastico } from '../../../domain/value-objects/AnnoScolastico';
 import { setAlunnoEntity } from '../techEntities';
 import { curriculumArray } from '../mappers/carenzeMapper';
-import { religioneLabel, indirizzoTipoLabel } from '../mappers/labels';
+import { buildAlunnoVmBase } from '../mappers/alunnoVmMapper';
 import { elencoVm } from '../mappers/elencoVm';
 import {
   createTeachingCouncilProjection,
@@ -45,49 +45,13 @@ export class AlunnoProvider implements ContextProvider {
     const curriculum = curriculumArray(alunno, this.materie);
     const precedente = this.precedente(alunno, options);
     const focus: AlunnoFocusVM = {
-      nomeCompleto: alunno.cognomeNome,
-      email: alunno.email.value,
-      classe: {
-        nome: classe.nome,
-        indirizzo: {
-          sigla: classe.indirizzo,
-          nome: indirizzo.nome,
-          nomeSintetico: indirizzo.nomeSintetico,
-          tipo: indirizzo.tipo,
-          tipoLabel: indirizzoTipoLabel(indirizzo.tipo)
-        }
-      },
-      religione: alunno.religione,
-      religioneLabel: religioneLabel(alunno.religione),
-      isIrc: String(alunno.religione) === 'IRC',
-      isAlt: String(alunno.religione) === 'ALT',
-      isSenzaReligione: String(alunno.religione) === 'NO',
+      ...buildAlunnoVmBase(alunno, classe, indirizzo, curriculum, precedente),
       isBes: false,
       isDsa: false,
       isAltroBes: false,
       isPei: false,
       isPfp: false,
       isStranieri: false,
-      isRipetente: alunno.isRipetente(),
-      isRappresentante: alunno.isRappresentante() || alunno.isRappresentanteGenitore(),
-      isRappresentanteStudente: alunno.isRappresentante(),
-      isRappresentanteGenitore: alunno.isRappresentanteGenitore(),
-      presenza: {
-        annoPrecedente: precedente,
-        isPresenteTuttoAnno: true,
-        hasCambiatoClasse: false,
-        classePrecedente: null,
-        hasClassePrecedente: false
-      },
-      movimenti: elencoVm([]),
-      curriculum,
-      hasCurriculum: curriculum.length > 0,
-      curriculumDescrizione: curriculum
-        .map(
-          (item) =>
-            `${item.materiaNome}${item.hasSpecifiche ? ` (${item.specificheDescrizione})` : ''}`
-        )
-        .join(', '),
       carenze: { ...elencoVm([]), elencoDescrizione: '', prossimoProgressivo: 1 },
       asl: {
         oreCumulate: this.oreAsl.getTotaleOre(alunno),

@@ -3,8 +3,6 @@
 // GAS-editor display-order hint: the Apps Script file list sorts by filename,
 // so `User_1_Doc` < `User_2_Email` < `User_3_Azioni` < `User_4_Import`.
 
-declare function menu_avvioGenerazioneChunked(configId: string): void;
-
 /** Example: start resumable CONF_DOC recipe "PIANI_PERSONALIZZATI". */
 function generaPianiPersonalizzati(): void {
   menu_avvioGenerazioneChunked('PIANI_PERSONALIZZATI');
@@ -95,23 +93,23 @@ function generaRiepilogoClasseInizioAnno(): void {
   menu_avvioGenerazioneChunked('RIEPILOGO_CLASSE_INIZIO_ANNO');
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
-(globalThis as any).generaPianiPersonalizzati = generaPianiPersonalizzati;
-(globalThis as any).generaPianoLavoro = generaPianoLavoro;
-(globalThis as any).generaVerbaleCdcOttobre = generaVerbaleCdcOttobre;
-(globalThis as any).generaVerbaleCdcNovembre = generaVerbaleCdcNovembre;
-(globalThis as any).generaVerbaleCdcFebbraio = generaVerbaleCdcFebbraio;
-(globalThis as any).generaVerbaleCdcMarzo = generaVerbaleCdcMarzo;
-(globalThis as any).generaVerbaleCdcMaggio = generaVerbaleCdcMaggio;
-(globalThis as any).generaFsl = generaFsl;
-(globalThis as any).generaCondotta = generaCondotta;
-(globalThis as any).generaCompetenze = generaCompetenze;
-(globalThis as any).generaCarenzeSegnalatoreNovembre = generaCarenzeSegnalatoreNovembre;
-(globalThis as any).generaCarenzeSegnalatoreFebbraio = generaCarenzeSegnalatoreFebbraio;
-(globalThis as any).generaCarenzeSegnalatoreAprile = generaCarenzeSegnalatoreAprile;
-(globalThis as any).generaRelazioneFinale = generaRelazioneFinale;
-(globalThis as any).generaProgramma = generaProgramma;
-(globalThis as any).generaProgrammaRelazioneQuinte = generaProgrammaRelazioneQuinte;
-(globalThis as any).generaDoc15Maggio = generaDoc15Maggio;
-(globalThis as any).generaRiepilogoClasseInizioAnno = generaRiepilogoClasseInizioAnno;
-/* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
+Object.assign(globalThis, {
+  generaPianiPersonalizzati,
+  generaPianoLavoro,
+  generaVerbaleCdcOttobre,
+  generaVerbaleCdcNovembre,
+  generaVerbaleCdcFebbraio,
+  generaVerbaleCdcMarzo,
+  generaVerbaleCdcMaggio,
+  generaFsl,
+  generaCondotta,
+  generaCompetenze,
+  generaCarenzeSegnalatoreNovembre,
+  generaCarenzeSegnalatoreFebbraio,
+  generaCarenzeSegnalatoreAprile,
+  generaRelazioneFinale,
+  generaProgramma,
+  generaProgrammaRelazioneQuinte,
+  generaDoc15Maggio,
+  generaRiepilogoClasseInizioAnno
+});

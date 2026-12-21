@@ -7,10 +7,8 @@ import type { IAlunnoRepository } from '../../../domain/repositories/IAlunnoRepo
 import type { Alunno } from '../../../domain/entities/Alunno';
 import type { Piano } from '../../../domain/entities/Piano';
 import type { StoricoDatabaseProvider } from '../../storico/StoricoDatabaseProvider';
-import { ClasseId } from '../../../domain/value-objects/ClasseId';
 import { StatoDocumento } from '../../../domain/value-objects/enums';
-import { StoricoDocumentiService } from '../../storico/StoricoDocumentiService';
-import { buildDocumentoLogVm } from '../mappers/documentoVmMapper';
+import { buildDocumentoLogVm, classiInScope, storicoLazy } from '../mappers/documentoVmMapper';
 import { tipoPianoLabel } from '../mappers/labels';
 import { elencoVm } from '../mappers/elencoVm';
 
@@ -43,11 +41,8 @@ export class PianiPersClasseProvider implements ContextProvider {
   provide(cdu: Cdu, params: BuildParams, options: RecipeOptions): void {
     const focusClasse = cdu.focus.classe;
     if (focusClasse === undefined) return;
-    const classIds = params.classiCompetenza ?? [params.target];
     const emails = new Set<string>();
-    const elenco: PianoPersonalizzatoVM[] = classIds.flatMap((id) => {
-      const classe = this.classi.findById(ClasseId.of(id));
-      if (classe === null) return [];
+    const elenco: PianoPersonalizzatoVM[] = classiInScope(this.classi, params).flatMap((classe) => {
       const classeRef: ClasseRiferimentoVM = { nome: classe.nome };
       return this.classi.getStudenti(classe, true).flatMap((alunno) => {
         const piani = this.alunni.getPiani(alunno);
@@ -60,22 +55,13 @@ export class PianiPersClasseProvider implements ContextProvider {
         return piani.flatMap((piano) => this.itemsPerPiano(alunno, piano, studente, classeRef));
       });
     });
-    const nonVerbalizzati = elenco.filter((item) => !item.isVerbalizzato);
-    const includiStorico = options.includiStorico;
-    const profondita = options.profonditaAnniDocumenti;
-    const service = new StoricoDocumentiService(this.storicoDb);
     focusClasse.pianiPersonalizzati = {
       ...elencoVm(elenco),
-      nonVerbalizzati: elencoVm(nonVerbalizzati),
-      storico: new LazyRef(() =>
-        includiStorico
-          ? [...emails].flatMap((email) =>
-              service
-                .perAlunnoConTipo(email, profondita)
-                .filter((documento) => documento.tipo === TIPO_PIANO_PERS)
-                .map((documento) => ({ ...documento, studenteEmail: email }))
-            )
-          : []
+      nonVerbalizzati: elencoVm(elenco.filter((item) => !item.isVerbalizzato)),
+      storico: storicoLazy(this.storicoDb, emails, options, (email, docs) =>
+        docs
+          .filter((documento) => documento.tipo === TIPO_PIANO_PERS)
+          .map((documento) => ({ ...documento, studenteEmail: email }))
       )
     };
   }

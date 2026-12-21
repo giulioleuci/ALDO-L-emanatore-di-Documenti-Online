@@ -26,7 +26,8 @@ test('downgrades every writer, including link-wide grants, and leaves owners alo
   const facade = drive();
   const esito = new LockDocumentsService({
     logDocs: logDocs(['f1', 'f2']),
-    drive: facade
+    drive: facade,
+    logger: new LoggerService()
   }).bloccaTutti();
 
   expect(facade.roleChanges).toEqual([
@@ -46,7 +47,8 @@ test('a per-permission failure is reported without aborting the run', () => {
   facade.permissionFailures.set('p1', 'quota');
   const esito = new LockDocumentsService({
     logDocs: logDocs(['f1', 'f2']),
-    drive: facade
+    drive: facade,
+    logger: new LoggerService()
   }).bloccaTutti();
 
   expect(esito.permessiDeclassati).toBe(1);
@@ -61,7 +63,8 @@ test('a file whose permissions cannot be read is reported and the run continues'
   };
   const esito = new LockDocumentsService({
     logDocs: logDocs(['f1', 'f2']),
-    drive: facade
+    drive: facade,
+    logger: new LoggerService()
   }).bloccaTutti();
 
   expect(esito.totaleDocumenti).toBe(2);
@@ -75,7 +78,11 @@ test('rows without a Drive file id are skipped', () => {
     findByClasse: () => [],
     findByUtente: () => []
   };
-  const esito = new LockDocumentsService({ logDocs: docs, drive: facade }).bloccaTutti();
+  const esito = new LockDocumentsService({
+    logDocs: docs,
+    drive: facade,
+    logger: new LoggerService()
+  }).bloccaTutti();
   expect(esito).toEqual({
     totaleDocumenti: 1,
     documentiModificati: 0,

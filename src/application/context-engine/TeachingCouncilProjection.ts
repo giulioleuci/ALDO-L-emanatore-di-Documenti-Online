@@ -1,3 +1,4 @@
+import { projectionDeps } from './projectionDeps';
 import type {
   Cdu,
   ConsiglioClasseVM,
@@ -545,19 +546,14 @@ export function createTeachingCouncilProjection(
     'aldoTeachingCouncilVm',
     councilVmStrategy(classi, materie)
   );
-  const expressionEngine = new ExpressionEngineService({ logger: new LoggerService() });
-  const projector = new CollectionProjector({
-    registry,
-    expressionEngine,
-    logger: new LoggerService()
-  });
+  const projector = new CollectionProjector({ registry, ...projectionDeps });
   return {
-    consiglio: new CollectionProjectionInterceptor(new LoggerService(), projector, {
+    consiglio: new CollectionProjectionInterceptor(projectionDeps.logger, projector, {
       targetProviders: ['consiglio'],
       targetPaths: ['focus.classe.consiglio.elenco', 'focus.classe.consiglio.titolari'],
       operations: councilProjectionOperations
     }),
-    alunno: new CollectionProjectionInterceptor(new LoggerService(), projector, {
+    alunno: new CollectionProjectionInterceptor(projectionDeps.logger, projector, {
       targetProviders: ['student'],
       targetPaths: ['focus.alunno.consiglio.elenco'],
       operations: [...studentCouncilFilterOperations, ...councilProjectionOperations]

@@ -16,11 +16,13 @@ import {
   type TipoPiano
 } from '../../domain/value-objects/enums';
 import { ConfigurationError, PipelineError } from '../../domain/errors/DomainError';
-import { eseguiAzioni, hasJsonValue, type PostProcessDb } from './standaloneActions';
+import { hasJsonValue, type PostProcessDb } from './standaloneActions';
 import type { Azione } from './standaloneActions';
 import { parseRegola, risolviAcl, type AclEntry, type PermessiConfig } from './permessiAcl';
 import { AlberoCartelle } from '../services/AlberoCartelle';
 import { resolveLogRegistration } from './logRegistration';
+import { cdu, cduRecord, cfg, gate } from './ctx';
+import { PostProcessBase } from './PostProcessBase';
 import type { IPianoRepository } from '../../domain/repositories/IPianoRepository';
 import type { StoricoDocumentiService } from '../storico/StoricoDocumentiService';
 
@@ -48,19 +50,10 @@ export const CRITICAL_STEPS: ReadonlySet<string> = new Set([
 ]);
 
 /** Gate shared by every step after AnalyzeContext (10 §1). */
-const generateGate = (ctx: PipelineContext): boolean => ctx.get('shouldGenerate') === true;
+const generateGate = gate('shouldGenerate');
 
-function cfg(ctx: PipelineContext): Row {
-  return ctx.get<Row>('config')!;
-}
 function confDoc(ctx: PipelineContext): ConfigurazioneDocumento {
   return ctx.get<ConfigurazioneDocumento>('confDoc')!;
-}
-function cdu(ctx: PipelineContext): Cdu {
-  return ctx.get<Cdu>('cdu')!;
-}
-function cduRecord(ctx: PipelineContext): Record<string, unknown> {
-  return cdu(ctx) as unknown as Record<string, unknown>;
 }
 function isPianoPersonalizzato(ctx: PipelineContext): boolean {
   return confDoc(ctx).generatore === GeneratoreAxis.PIANO_PERSONALIZZATO;
@@ -516,43 +509,30 @@ export class MarkPianoGeneratoStep extends Step {
 }
 
 /** Step 11 (10 §12): POST_PROCESSO actions via the shared executor; persistence is the service transaction's. */
-export class PostProcessStep extends Step {
+export class PostProcessStep extends PostProcessBase {
   constructor(
     logger: LoggerService,
-    private readonly db: IDatabase & PostProcessDb,
-    private readonly templates: ITemplateEngine,
+    db: IDatabase & PostProcessDb,
+    templates: ITemplateEngine,
     private readonly now: Date,
     private readonly drive: IDriveFacade,
     private readonly roles: IRoleResolver,
     private readonly storico: StoricoDocumentiService
   ) {
-    super('PostProcess', logger, {
-      shouldExecuteCondition: (ctx) =>
-        generateGate(ctx) && hasJsonValue(cfg(ctx)[COL_CONF_DOC.POST_PROCESSO])
-    });
+    super(
+      'PostProcess',
+      logger,
+      (ctx) => generateGate(ctx) && hasJsonValue(cfg(ctx)[COL_CONF_DOC.POST_PROCESSO]),
+      db,
+      templates,
+      COL_CONF_DOC.POST_PROCESSO
+    );
   }
   protected _executeLogic(ctx: PipelineContext): void {
-    const actions = JSON.parse(String(cfg(ctx)[COL_CONF_DOC.POST_PROCESSO])) as Array<{
-      tipo?: unknown;
-    }>;
-    const updated = eseguiAzioni({
-      azioni: String(cfg(ctx)[COL_CONF_DOC.POST_PROCESSO]),
-      cdu: cduRecord(ctx),
-      db: this.db,
-      templates: this.templates,
-      now: this.now,
-      logger: this.logger,
-      handlers: {
-        AGGIORNA_PERMESSI_STORICI: (azione, criteri) =>
-          this.aggiornaPermessiStorici(ctx, azione, criteri)
-      }
+    this.runPostProcess(ctx, this.now, {
+      AGGIORNA_PERMESSI_STORICI: (azione, criteri) =>
+        this.aggiornaPermessiStorici(ctx, azione, criteri)
     });
-    this.setResult(ctx, 'postProcessUpdated', updated);
-    this.setResult(
-      ctx,
-      'postProcessActions',
-      actions.flatMap((action) => (typeof action.tipo === 'string' ? [action.tipo] : []))
-    );
   }
 
   private aggiornaPermessiStorici(
@@ -595,14 +575,5 @@ export class PostProcessStep extends Step {
     if (grants.length === 0) return 0;
     this.drive.setPermissions(grants);
     return ids.length;
-  }
-
-  protected override _getLogDetails(ctx: PipelineContext): { Actions: string[]; Updated: number } {
-    return {
-      Actions: ctx.get<string[]>('postProcessActions') ?? [],
-      // Mixes "rows updated" (DB actions) and "files granted" (AGGIORNA_PERMESSI_STORICI)
-      // into one number — see postProcessActions.ts's `updated` counter.
-      Updated: ctx.get<number>('postProcessUpdated') ?? 0
-    };
   }
 }

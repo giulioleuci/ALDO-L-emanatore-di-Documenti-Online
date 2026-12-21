@@ -129,6 +129,7 @@ function fullDeps(
     materie: new MateriaRepository(db),
     teachingAssignments,
     aggregatoreDati: aggregatoreFor(db),
+    logger: new LoggerService(),
     ...overrides
   };
 }

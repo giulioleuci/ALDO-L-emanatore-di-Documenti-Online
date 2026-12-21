@@ -220,6 +220,54 @@ function classePrecedente(classeId: string): string {
  */
 type ClasseLayout = FixtureClasseLayout;
 
+/** ALUNNI row with the neutral defaults; callers override only what differs. */
+function alunnoRow(counter: number, overrides: Record<string, unknown>): Record<string, unknown> {
+  const cognome = ALUNNO_COGNOMI[(counter - 1) % ALUNNO_COGNOMI.length]!;
+  const nome = ALUNNO_NOMI[(counter - 1) % ALUNNO_NOMI.length]!;
+  return {
+    [COL_ALUNNI.EMAIL]: e2eAlunnoEmail(counter),
+    [COL_ALUNNI.COGNOMENOME]: `${cognome} ${nome}`,
+    [COL_ALUNNI.RELIGIONE]: ReligioneScelta.IRC,
+    [COL_ALUNNI.CURRICULUM]: '',
+    [COL_ALUNNI.ATTIVO]: true,
+    [COL_ALUNNI.RIPETENTE]: false,
+    [COL_ALUNNI.RAPPR_STUD]: false,
+    [COL_ALUNNI.RAPPR_GEN]: '',
+    [COL_ALUNNI.TUTOR_1]: `tutor${counter}@onlinetest.aldo.local`,
+    [COL_ALUNNI.TUTOR_2]: '',
+    [COL_ALUNNI.NOTE]: '',
+    ...overrides
+  };
+}
+
+const CURRICULUM_CLASSE_A: Record<number, Record<string, string[]>> = {
+  0: { LAB: ['GRUPPO_A'] },
+  1: { LAB: ['SEMINARIO_POMERIDIANO'] },
+  3: { INTERPRET: ['CHITARRA'] }
+};
+
+function curriculumClasseA(n: number): string {
+  const curriculum = CURRICULUM_CLASSE_A[n];
+  return curriculum === undefined ? '' : JSON.stringify(curriculum);
+}
+
+/** CONF_DOC row with the E2E defaults (class axis, no duplication, plain GDOC). */
+function confDocRow(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    [COL_CONF_DOC.GENERATORE]: 'CLASSE',
+    [COL_CONF_DOC.CONDIZIONE]: '',
+    [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
+    [COL_CONF_DOC.PERMESSI]: '',
+    [COL_CONF_DOC.POST_PROCESSO]: null,
+    [COL_CONF_DOC.PARAMETRI]: '',
+    [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
+    [COL_CONF_DOC.FORMATO]: 'GDOC',
+    [COL_CONF_DOC.REGISTRA_DOC]: '{}',
+    [COL_CONF_DOC.REGISTRA_FOLD]: '{}',
+    ...overrides
+  };
+}
+
 /**
  * Builds the persistent shared SGSA dataset: 13 classes, 220 students, two articulated
  * groups, 20 teachers, exactly two CARENZE rows, MASTER.TEST_MODE=true, and every online-test
@@ -540,36 +588,21 @@ export class SharedTestDatabaseBuilder {
       for (let n = 0; n < layout.count; n++) {
         const counter = layout.studentStart + n;
         const email = e2eAlunnoEmail(counter);
-        const cognome = ALUNNO_COGNOMI[(counter - 1) % ALUNNO_COGNOMI.length]!;
-        const nome = ALUNNO_NOMI[(counter - 1) % ALUNNO_NOMI.length]!;
         const eccezione = layout.religionExceptions.find((e) => e.index === n);
         const isRapprStud = n < layout.studentRepCount;
         const isRapprGen = n >= layout.count - layout.parentRepCount;
-        rows.push({
-          [COL_ALUNNI.EMAIL]: email,
-          [COL_ALUNNI.COGNOMENOME]: `${cognome} ${nome}`,
-          [COL_ALUNNI.CLASSE]: layout.id,
-          [COL_ALUNNI.RELIGIONE]: eccezione?.scelta ?? ReligioneScelta.IRC,
-          [COL_ALUNNI.CURRICULUM]:
-            layout.id !== CLASSE_A
-              ? ''
-              : n === 0
-                ? JSON.stringify({ LAB: ['GRUPPO_A'] })
-                : n === 1
-                  ? JSON.stringify({ LAB: ['SEMINARIO_POMERIDIANO'] })
-                  : n === 3
-                    ? JSON.stringify({ INTERPRET: ['CHITARRA'] })
-                    : '',
-          [COL_ALUNNI.ATTIVO]: true,
-          // Repeaters (item "repeaters"): redoing this same class, see
-          // `seedClassiAnnoPrecedente`/`seedAlunniAnnoPrecedente`.
-          [COL_ALUNNI.RIPETENTE]: email === RIPETENTE_1A || email === RIPETENTE_3C,
-          [COL_ALUNNI.RAPPR_STUD]: isRapprStud,
-          [COL_ALUNNI.RAPPR_GEN]: isRapprGen ? parentRepName(counter) : '',
-          [COL_ALUNNI.TUTOR_1]: `tutor${counter}@onlinetest.aldo.local`,
-          [COL_ALUNNI.TUTOR_2]: '',
-          [COL_ALUNNI.NOTE]: ''
-        });
+        rows.push(
+          alunnoRow(counter, {
+            [COL_ALUNNI.CLASSE]: layout.id,
+            [COL_ALUNNI.RELIGIONE]: eccezione?.scelta ?? ReligioneScelta.IRC,
+            [COL_ALUNNI.CURRICULUM]: layout.id === CLASSE_A ? curriculumClasseA(n) : '',
+            // Repeaters (item "repeaters"): redoing this same class, see
+            // `seedClassiAnnoPrecedente`/`seedAlunniAnnoPrecedente`.
+            [COL_ALUNNI.RIPETENTE]: email === RIPETENTE_1A || email === RIPETENTE_3C,
+            [COL_ALUNNI.RAPPR_STUD]: isRapprStud,
+            [COL_ALUNNI.RAPPR_GEN]: isRapprGen ? parentRepName(counter) : ''
+          })
+        );
       }
     }
     sample.appendRows(TABLE.ALUNNI, rows);
@@ -631,22 +664,11 @@ export class SharedTestDatabaseBuilder {
         const email = e2eAlunnoEmail(counter);
         const isRipetente = email === RIPETENTE_1A || email === RIPETENTE_3C;
         if (layout.id === CLASSE_A && !isRipetente) continue;
-        const cognome = ALUNNO_COGNOMI[(counter - 1) % ALUNNO_COGNOMI.length]!;
-        const nome = ALUNNO_NOMI[(counter - 1) % ALUNNO_NOMI.length]!;
-        rows.push({
-          [COL_ALUNNI.EMAIL]: email,
-          [COL_ALUNNI.COGNOMENOME]: `${cognome} ${nome}`,
-          [COL_ALUNNI.CLASSE]: isRipetente ? layout.id : classePrecedente(layout.id),
-          [COL_ALUNNI.RELIGIONE]: ReligioneScelta.IRC,
-          [COL_ALUNNI.CURRICULUM]: '',
-          [COL_ALUNNI.ATTIVO]: true,
-          [COL_ALUNNI.RIPETENTE]: false,
-          [COL_ALUNNI.RAPPR_STUD]: false,
-          [COL_ALUNNI.RAPPR_GEN]: '',
-          [COL_ALUNNI.TUTOR_1]: `tutor${counter}@onlinetest.aldo.local`,
-          [COL_ALUNNI.TUTOR_2]: '',
-          [COL_ALUNNI.NOTE]: ''
-        });
+        rows.push(
+          alunnoRow(counter, {
+            [COL_ALUNNI.CLASSE]: isRipetente ? layout.id : classePrecedente(layout.id)
+          })
+        );
       }
     }
     prior.appendRows(TABLE.ALUNNI, rows);
@@ -925,16 +947,12 @@ export class SharedTestDatabaseBuilder {
       materie: ''
     });
     sample.appendRows(TABLE.CONF_DOC, [
-      {
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_VERBALE,
         [COL_CONF_DOC.TIPO]: 'VERBALE',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.verbale }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_Verbale_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/VERBALI/{{focus.classe.nome}}',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
         [COL_CONF_DOC.POST_PROCESSO]: JSON.stringify([
           {
             tipo: 'AGGIORNA_STATO_DOC',
@@ -953,9 +971,6 @@ export class SharedTestDatabaseBuilder {
             }
           }
         ]),
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
         [COL_CONF_DOC.REGISTRA_DOC]: JSON.stringify({
           classi: '{{focus.classe.nome}}',
           utenti: '',
@@ -971,93 +986,51 @@ export class SharedTestDatabaseBuilder {
           utenti: '',
           materie: 'MATE'
         })
-      },
-      {
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_CONDOTTA,
         [COL_CONF_DOC.TIPO]: 'CONDOTTA',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.condotta }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_Condotta_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/CONDOTTA',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
         [COL_CONF_DOC.FORMATO]: 'GSHEET',
-        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration,
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_RIEPILOGO,
         [COL_CONF_DOC.TIPO]: 'RIEPILOGO_CLASSE',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.riepilogo }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_Riepilogo_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/RIEPILOGHI',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
-        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration,
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_COMPLESSO,
         [COL_CONF_DOC.TIPO]: 'REPORT_COMPLESSO',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.docComplesso }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_Complesso_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/ESEMPI_COMPLESSI',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
-        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration,
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_ARTICOLATA,
         [COL_CONF_DOC.TIPO]: 'DOCUMENTO_COMPLESSO_CLASSE_ARTICOLATA',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.docArticolata }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_Articolata_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/ARTICOLATA',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
         [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: 'ARTICOLATA',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
-        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration,
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_RIEPILOGO_FIRME_CDC,
         [COL_CONF_DOC.TIPO]: 'RIEPILOGO_FIRME_CDC',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.cdcRiepilogo }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_RiepilogoFirmeCdc_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/RIEPILOGHI_FIRME_CDC',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
         [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: 'ARTICOLATA',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
-        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration,
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        [COL_CONF_DOC.REGISTRA_DOC]: classRegistration
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_DOCENTE_CLASSE_MATERIA,
         [COL_CONF_DOC.TIPO]: 'DOCUMENTO_DOCENTE_CLASSE_MATERIA',
         [COL_CONF_DOC.GENERATORE]: 'CLASSE_DOCENTE_MATERIA',
@@ -1070,41 +1043,24 @@ export class SharedTestDatabaseBuilder {
         [COL_CONF_DOC.FILE_NAME]:
           'E2E_DocenteClasseMateria_{{focus.materia.sigla}}_{{focus.docente.email}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/DOCENTI_MATERIE',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
         [COL_CONF_DOC.REGISTRA_DOC]: JSON.stringify({
           classi: '{{focus.classe.nome}}',
           utenti: '{{focus.docente.email}}',
           materie: '{{focus.materia.sigla}}'
-        }),
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        })
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_SHEET_PERMESSI,
         [COL_CONF_DOC.TIPO]: 'SHEET_PERMESSI',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.sheetPermessi }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_Permessi_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/PIANI_PERS',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
         [COL_CONF_DOC.PARAMETRI]: JSON.stringify({ aggiungiMaterieConPermessi: true }),
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GSHEET',
-        [COL_CONF_DOC.REGISTRA_DOC]: '{}',
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        [COL_CONF_DOC.FORMATO]: 'GSHEET'
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_ACL_REALI,
         [COL_CONF_DOC.TIPO]: 'ACL_REALI',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.sheetPermessi }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_ACL_Reali_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/ACL_REALI',
@@ -1114,27 +1070,15 @@ export class SharedTestDatabaseBuilder {
           folder: [{ ruolo: 'COORDINATORI', permesso: 'LETTURA' }],
           regolaSupplente: { file: 'ENTRAMBI', folder: 'ENTRAMBI' }
         }),
-        [COL_CONF_DOC.POST_PROCESSO]: null,
         [COL_CONF_DOC.PARAMETRI]: JSON.stringify({ aggiungiMaterieConPermessi: true }),
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GSHEET',
-        [COL_CONF_DOC.REGISTRA_DOC]: '{}',
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        [COL_CONF_DOC.FORMATO]: 'GSHEET'
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_PIANO_LAVORO,
         [COL_CONF_DOC.TIPO]: 'PIANO_LAVORO',
-        [COL_CONF_DOC.GENERATORE]: 'CLASSE',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify({ templateId: templateIds.pianoLavoro }),
         [COL_CONF_DOC.FILE_NAME]: 'E2E_PianoLavoro_{{focus.classe.nome}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/PIANI_LAVORO',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
         // Il piano di lavoro è un documento UNICO per classe (mai per singolo
         // docente/materia): per una classe articolata parent, la registrazione
         // deve coprire l'intero gruppo (join di focus.classe.articolazione
@@ -1152,14 +1096,12 @@ export class SharedTestDatabaseBuilder {
           utenti:
             '{{#focus.classe.coordinatori.elenco}}{{email}},{{/focus.classe.coordinatori.elenco}}',
           materie: ''
-        }),
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
-      {
+        })
+      }),
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_PIANI,
         [COL_CONF_DOC.TIPO]: 'PIANO_PERS',
         [COL_CONF_DOC.GENERATORE]: 'PIANO_PERSONALIZZATO',
-        [COL_CONF_DOC.CONDIZIONE]: '',
         [COL_CONF_DOC.MODELLI]: JSON.stringify(
           TIPI_PIANO.map((tipo) => ({
             condizione: `{{focus.piano.tipo}} == "${tipo}"`,
@@ -1169,8 +1111,6 @@ export class SharedTestDatabaseBuilder {
         [COL_CONF_DOC.FILE_NAME]:
           'E2E_Piano_{{focus.piano.tipoLabel}}_{{focus.alunno.nomeCompleto}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/DOCUMENTI PERS',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
         [COL_CONF_DOC.POST_PROCESSO]: JSON.stringify([
           {
             tipo: 'AGGIORNA_PERMESSI_STORICI',
@@ -1184,22 +1124,18 @@ export class SharedTestDatabaseBuilder {
             }
           }
         ]),
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
         [COL_CONF_DOC.REGISTRA_DOC]: JSON.stringify({
           classi: '{{focus.classe.nome}}',
           utenti: '{{focus.alunno.email}}',
           materie: ''
-        }),
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      },
+        })
+      }),
       // 01_SCHEMA_DATABASE.md "Eccezione ammessa — famiglia NO_PEI": identical
       // to CONF_DOC_PIANI in every column except ID, CONDIZIONE (which
       // excludes PEI targets before AnalyzeContextStep ever reaches MODELLI)
       // and POST_PROCESSO (left null here; only CONF_DOC_PIANI seeds the
       // AGGIORNA_PERMESSI_STORICI action).
-      {
+      confDocRow({
         [COL_CONF_DOC.ID]: CONF_DOC_PIANI_NO_PEI,
         [COL_CONF_DOC.TIPO]: 'PIANO_PERS',
         [COL_CONF_DOC.GENERATORE]: 'PIANO_PERSONALIZZATO',
@@ -1213,19 +1149,12 @@ export class SharedTestDatabaseBuilder {
         [COL_CONF_DOC.FILE_NAME]:
           'E2E_Piano_{{focus.piano.tipoLabel}}_{{focus.alunno.nomeCompleto}}',
         [COL_CONF_DOC.PATH_OUT]: '_ALDO_E2E_OUTPUT/DOCUMENTI PERS',
-        [COL_CONF_DOC.DUPLICAZIONE]: 'NEGATA',
-        [COL_CONF_DOC.PERMESSI]: '',
-        [COL_CONF_DOC.POST_PROCESSO]: null,
-        [COL_CONF_DOC.PARAMETRI]: '',
-        [COL_CONF_DOC.GESTIONE_ARTICOLAZIONE]: '',
-        [COL_CONF_DOC.FORMATO]: 'GDOC',
         [COL_CONF_DOC.REGISTRA_DOC]: JSON.stringify({
           classi: '{{focus.classe.nome}}',
           utenti: '{{focus.alunno.email}}',
           materie: ''
-        }),
-        [COL_CONF_DOC.REGISTRA_FOLD]: '{}'
-      }
+        })
+      })
     ]);
   }
 

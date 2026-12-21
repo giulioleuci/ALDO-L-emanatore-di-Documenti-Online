@@ -3,21 +3,6 @@
 // (see EntryPoints_User_1_Doc.ts for the filename-ordinal note). CONF_AZIONI
 // rows referenced below are documented in SPECS_ALDO/00_AZIONI.md.
 
-declare function initAldo(now?: Date, props?: unknown): unknown;
-declare function avviaValidazioneDatabase(container: unknown): {
-  violazioni: unknown[];
-  spreadsheetId: string;
-  nome: string;
-};
-declare function elencoAzioniAttive(container: unknown): Array<{ id: string; tipo: string }>;
-declare function avviaAzioniDataDriven(
-  container: unknown,
-  azioneIds: string[],
-  runner: unknown,
-  maxDurationMs?: number
-): unknown;
-declare function creaJobRunner(): JobRunnerService;
-
 // ── VALIDAZIONE DATABASE ────────────────────────────────────────────
 
 /** Manual, UI-free launch of the current-year database validation. */
@@ -72,13 +57,13 @@ function azioneRiduciASolaLetturaTuttiDocumenti(): void {
   avviaAzione('RIDUCI_LETTURA_TUTTI_DOCUMENTI');
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
-(globalThis as any).validazioneDatabase = validazioneDatabase;
-(globalThis as any).avviaAzione = avviaAzione;
-(globalThis as any).avviaTutteAzioni = avviaTutteAzioni;
-(globalThis as any).azioneAggiornaPermessiDocPers = azioneAggiornaPermessiDocPers;
-(globalThis as any).azioneAggiornaPermessiPianoLavoro = azioneAggiornaPermessiPianoLavoro;
-(globalThis as any).azioneAggiornaPermessiVerbali = azioneAggiornaPermessiVerbali;
-(globalThis as any).RIALLINEA_PERMESSI_VERBALI = RIALLINEA_PERMESSI_VERBALI;
-(globalThis as any).azioneRiduciASolaLetturaTuttiDocumenti = azioneRiduciASolaLetturaTuttiDocumenti;
-/* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
+Object.assign(globalThis, {
+  validazioneDatabase,
+  avviaAzione,
+  avviaTutteAzioni,
+  azioneAggiornaPermessiDocPers,
+  azioneAggiornaPermessiPianoLavoro,
+  azioneAggiornaPermessiVerbali,
+  RIALLINEA_PERMESSI_VERBALI,
+  azioneRiduciASolaLetturaTuttiDocumenti
+});

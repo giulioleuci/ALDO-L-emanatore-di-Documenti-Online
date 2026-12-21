@@ -63,7 +63,8 @@ test('the full ~60-rule table produces no violations on the realistic, fully-see
   const service = new DatabaseValidationService({
     db: new FakeDatabase(tabelle as never),
     master: master(),
-    report
+    report,
+    logger: new LoggerService()
   });
 
   const esito = service.esegui();

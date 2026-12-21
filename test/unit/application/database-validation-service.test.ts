@@ -35,7 +35,8 @@ function servizio(tabelle: Record<string, Array<Record<string, unknown>>>): {
   const service = new DatabaseValidationService({
     db: new FakeDatabase(tabelle as never),
     master: master(),
-    report
+    report,
+    logger: new LoggerService()
   });
   return { service, report };
 }
@@ -105,7 +106,12 @@ test('real table reads report physical row 3 after whitespace-only row 2', () =>
     rollback() {}
   });
   const report = new FakeSpreadsheetReportFacade();
-  const service = new DatabaseValidationService({ db, master: master(), report });
+  const service = new DatabaseValidationService({
+    db,
+    master: master(),
+    report,
+    logger: new LoggerService()
+  });
 
   expect(db.table('ALUNNI').findAll()).toEqual([{ EMAIL: 'b@x.it', CLASSE: '99X' }]);
   expect(service.esegui().violazioni).toEqual([

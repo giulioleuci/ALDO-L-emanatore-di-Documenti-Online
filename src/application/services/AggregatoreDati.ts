@@ -71,6 +71,19 @@ export interface AggregatoreRepos {
   materie: IMateriaRepository;
 }
 
+type ScopeSorgente = 'Classe' | 'Utente' | 'Dipartimento';
+type ScopedRow = {
+  getClassi(): string[];
+  containsUtente(email: string): boolean;
+  containsMateria(materiaId: string): boolean;
+};
+/** One LOG_* table seen through the shared scope queries (`perScope`). */
+interface Sorgente<T> {
+  all(): T[];
+  perClasse(classeId: string): T[];
+  spec(filtri: FiltriSorgente): { isSatisfiedBy(row: T): boolean };
+}
+
 export class AggregatoreDati {
   private readonly classi: IClasseRepository;
   private readonly carenze: ICarenzaRepository;
@@ -82,6 +95,20 @@ export class AggregatoreDati {
   private carenzeCache: Carenza[] | null = null;
   private documentiCache: LogDocumento[] | null = null;
   private cartelleCache: LogCartella[] | null = null;
+
+  private readonly documenti: Sorgente<LogDocumento> = {
+    all: () => this.allDocumenti(),
+    spec: specDocumenti,
+    perClasse: (classeId) => {
+      const classe = this.classi.findById(ClasseId.of(classeId));
+      return classe === null ? [] : this.logDocs.findByClasse(classe);
+    }
+  };
+  private readonly cartelle: Sorgente<LogCartella> = {
+    all: () => this.allCartelle(),
+    spec: specCartelle,
+    perClasse: (classeId) => this.allCartelle().filter((c) => c.containsClasse(classeId))
+  };
 
   constructor(repos: AggregatoreRepos) {
     ({
@@ -108,35 +135,27 @@ export class AggregatoreDati {
     classiCompetenza?: string[],
     isDocente?: boolean
   ): LogDocumento[] {
-    return this.filterDocumenti(
-      this.allDocumenti().filter((documento) =>
-        visibileAUtente(documento, utenteEmail, classiCompetenza, isDocente)
-      ),
+    return this.perScope(
+      this.documenti,
+      'Utente',
+      { utenteEmail, classiCompetenza, isDocente },
       filtri
     );
   }
 
   /** LOG_DOCS visible to the class, including parent-owned partner documents (14 §2). */
   getDocumentiPerClasse(classeId: string, filtri?: FiltriSorgente): LogDocumento[] {
-    const classe = this.classi.findById(ClasseId.of(classeId));
-    if (classe === null) return [];
-    return this.filterDocumenti(this.logDocs.findByClasse(classe), filtri);
+    return this.perScope(this.documenti, 'Classe', { id: classeId }, filtri);
   }
 
   /** LOG_DOCS whose MATERIE intersects the department subject catalogue (14 §2). */
   getDocumentiPerDipartimento(dipartimentoId: string, filtri?: FiltriSorgente): LogDocumento[] {
-    return this.filterDocumenti(
-      this.scopedToDipartimento(this.allDocumenti(), dipartimentoId),
-      filtri
-    );
+    return this.perScope(this.documenti, 'Dipartimento', { id: dipartimentoId }, filtri);
   }
 
   /** LOG_FOLD whose CLASSI contains the class (14 §2). */
   getCartellePerClasse(classeId: string, filtri?: FiltriSorgente): LogCartella[] {
-    return this.filterCartelle(
-      this.allCartelle().filter((cartella) => cartella.containsClasse(classeId)),
-      filtri
-    );
+    return this.perScope(this.cartelle, 'Classe', { id: classeId }, filtri);
   }
 
   /** LOG_FOLD visibili all'utente: stessa regola di getDocumentiPerUtente (14 §2, audit §5). */
@@ -146,20 +165,17 @@ export class AggregatoreDati {
     classiCompetenza?: string[],
     isDocente?: boolean
   ): LogCartella[] {
-    return this.filterCartelle(
-      this.allCartelle().filter((cartella) =>
-        visibileAUtente(cartella, utenteEmail, classiCompetenza, isDocente)
-      ),
+    return this.perScope(
+      this.cartelle,
+      'Utente',
+      { utenteEmail, classiCompetenza, isDocente },
       filtri
     );
   }
 
   /** LOG_FOLD whose MATERIE intersects the department subject catalogue (14 §2). */
   getCartellePerDipartimento(dipartimentoId: string, filtri?: FiltriSorgente): LogCartella[] {
-    return this.filterCartelle(
-      this.scopedToDipartimento(this.allCartelle(), dipartimentoId),
-      filtri
-    );
+    return this.perScope(this.cartelle, 'Dipartimento', { id: dipartimentoId }, filtri);
   }
 
   /**
@@ -170,10 +186,7 @@ export class AggregatoreDati {
   getEmailCoordinatori(classeId: string): Email[] {
     const classe = this.classi.findById(ClasseId.of(classeId));
     if (classe === null) return [];
-    return this.classi
-      .getCoordinatori(classe)
-      .map((d) => d.email)
-      .filter((e): e is Email => e !== undefined);
+    return this.classi.getCoordinatori(classe).map((d) => d.email);
   }
 
   /**
@@ -196,21 +209,18 @@ export class AggregatoreDati {
     logger?: LoggerService
   ): unknown[] | null {
     const activeLogger = logger ?? new LoggerService();
+    const scoped = /^(documenti|cartelle)Per(Classe|Utente|Dipartimento)$/.exec(metodo);
+    if (scoped !== null) {
+      return this.perMetodoScoped(
+        scoped[1] as EntitaSorgente,
+        scoped[2] as ScopeSorgente,
+        params,
+        activeLogger
+      );
+    }
     switch (metodo) {
       case 'carenzePerAlunno':
         return this.getCarenzePerAlunno(params.alunnoEmail ?? '');
-      case 'documentiPerClasse':
-        return this.documentiPerClasse(params, activeLogger);
-      case 'documentiPerUtente':
-        return this.documentiPerUtente(params, activeLogger);
-      case 'documentiPerDipartimento':
-        return this.documentiPerDipartimento(params, activeLogger);
-      case 'cartellePerClasse':
-        return this.cartellePerClasse(params, activeLogger);
-      case 'cartellePerUtente':
-        return this.cartellePerUtente(params, activeLogger);
-      case 'cartellePerDipartimento':
-        return this.cartellePerDipartimento(params, activeLogger);
       case 'emailCoordinatori':
         return this.getEmailCoordinatori(params.classeId ?? '');
       default:
@@ -221,98 +231,72 @@ export class AggregatoreDati {
     }
   }
 
-  private documentiPerClasse(
-    params: { classeId?: string; filtri?: unknown },
-    logger: LoggerService
-  ): LogDocumento[] | null {
-    const filtri = this.parseFiltri(params.filtri, 'documenti', 'documentiPerClasse', logger);
-    if (filtri === null) return null;
-    if (!this.classeEsiste(params.classeId))
-      return this.warnScope('documentiPerClasse', 'classeId mancante o non risolvibile', logger);
-    return this.getDocumentiPerClasse(params.classeId!, filtri);
-  }
-
-  private documentiPerUtente(
+  /** `documentiPer*` / `cartellePer*` routing: validate filters and the scope argument, then query. */
+  private perMetodoScoped(
+    entita: EntitaSorgente,
+    scope: ScopeSorgente,
     params: {
       utenteEmail?: string;
+      classeId?: string;
+      dipartimentoId?: string;
       classiCompetenza?: string[];
       isDocente?: boolean;
       filtri?: unknown;
     },
     logger: LoggerService
-  ): LogDocumento[] | null {
-    const filtri = this.parseFiltri(params.filtri, 'documenti', 'documentiPerUtente', logger);
+  ): unknown[] | null {
+    const metodo = `${entita}Per${scope}`;
+    const filtri = this.parseFiltri(params.filtri, entita, metodo, logger);
     if (filtri === null) return null;
-    if (!TypeGuards.isNonEmptyString(params.utenteEmail))
-      return this.warnScope('documentiPerUtente', 'utenteEmail mancante', logger);
-    return this.getDocumentiPerUtente(
-      params.utenteEmail,
-      filtri,
-      params.classiCompetenza,
-      params.isDocente
-    );
-  }
-
-  private documentiPerDipartimento(
-    params: { dipartimentoId?: string; filtri?: unknown },
-    logger: LoggerService
-  ): LogDocumento[] | null {
-    const filtri = this.parseFiltri(params.filtri, 'documenti', 'documentiPerDipartimento', logger);
-    if (filtri === null) return null;
-    if (!this.dipartimentoEsiste(params.dipartimentoId))
-      return this.warnScope(
-        'documentiPerDipartimento',
-        'dipartimentoId mancante o non risolvibile',
-        logger
-      );
-    return this.getDocumentiPerDipartimento(params.dipartimentoId!, filtri);
-  }
-
-  private cartellePerClasse(
-    params: { classeId?: string; filtri?: unknown },
-    logger: LoggerService
-  ): LogCartella[] | null {
-    const filtri = this.parseFiltri(params.filtri, 'cartelle', 'cartellePerClasse', logger);
-    if (filtri === null) return null;
-    if (!this.classeEsiste(params.classeId))
-      return this.warnScope('cartellePerClasse', 'classeId mancante o non risolvibile', logger);
-    return this.getCartellePerClasse(params.classeId!, filtri);
-  }
-
-  private cartellePerUtente(
-    params: {
+    let arg: {
+      id?: string;
       utenteEmail?: string;
       classiCompetenza?: string[];
       isDocente?: boolean;
-      filtri?: unknown;
-    },
-    logger: LoggerService
-  ): LogCartella[] | null {
-    const filtri = this.parseFiltri(params.filtri, 'cartelle', 'cartellePerUtente', logger);
-    if (filtri === null) return null;
-    if (!TypeGuards.isNonEmptyString(params.utenteEmail))
-      return this.warnScope('cartellePerUtente', 'utenteEmail mancante', logger);
-    return this.getCartellePerUtente(
-      params.utenteEmail,
-      filtri,
-      params.classiCompetenza,
-      params.isDocente
-    );
+    };
+    if (scope === 'Utente') {
+      if (!TypeGuards.isNonEmptyString(params.utenteEmail))
+        return this.warnScope(metodo, 'utenteEmail mancante', logger);
+      arg = params;
+    } else {
+      const id = scope === 'Classe' ? params.classeId : params.dipartimentoId;
+      const esiste = scope === 'Classe' ? this.classeEsiste(id) : this.dipartimentoEsiste(id);
+      if (!esiste) {
+        const nome = scope === 'Classe' ? 'classeId' : 'dipartimentoId';
+        return this.warnScope(metodo, `${nome} mancante o non risolvibile`, logger);
+      }
+      arg = { id: id! };
+    }
+    return entita === 'documenti'
+      ? this.perScope(this.documenti, scope, arg, filtri)
+      : this.perScope(this.cartelle, scope, arg, filtri);
   }
 
-  private cartellePerDipartimento(
-    params: { dipartimentoId?: string; filtri?: unknown },
-    logger: LoggerService
-  ): LogCartella[] | null {
-    const filtri = this.parseFiltri(params.filtri, 'cartelle', 'cartellePerDipartimento', logger);
-    if (filtri === null) return null;
-    if (!this.dipartimentoEsiste(params.dipartimentoId))
-      return this.warnScope(
-        'cartellePerDipartimento',
-        'dipartimentoId mancante o non risolvibile',
-        logger
-      );
-    return this.getCartellePerDipartimento(params.dipartimentoId!, filtri);
+  private perScope<T extends ScopedRow>(
+    sorgente: Sorgente<T>,
+    scope: ScopeSorgente,
+    arg: {
+      id?: string | undefined;
+      utenteEmail?: string | undefined;
+      classiCompetenza?: string[] | undefined;
+      isDocente?: boolean | undefined;
+    },
+    filtri?: FiltriSorgente
+  ): T[] {
+    let righe: T[];
+    if (scope === 'Classe') righe = sorgente.perClasse(arg.id ?? '');
+    else if (scope === 'Dipartimento')
+      righe = this.scopedToDipartimento(sorgente.all(), arg.id ?? '');
+    else {
+      righe = sorgente
+        .all()
+        .filter((riga) =>
+          visibileAUtente(riga, arg.utenteEmail ?? '', arg.classiCompetenza, arg.isDocente)
+        );
+    }
+    if (filtri === undefined) return righe;
+    const spec = sorgente.spec(filtri);
+    return righe.filter((riga) => spec.isSatisfiedBy(riga));
   }
 
   private parseFiltri(
@@ -355,18 +339,6 @@ export class AggregatoreDati {
       .map((materia) => materia.id)
       .filter((id): id is string => id !== null);
     return source.filter((item) => materie.some((materia) => item.containsMateria(materia)));
-  }
-
-  private filterDocumenti(documenti: LogDocumento[], filtri?: FiltriSorgente): LogDocumento[] {
-    if (filtri === undefined) return documenti;
-    const spec = specDocumenti(filtri);
-    return documenti.filter((documento) => spec.isSatisfiedBy(documento));
-  }
-
-  private filterCartelle(cartelle: LogCartella[], filtri?: FiltriSorgente): LogCartella[] {
-    if (filtri === undefined) return cartelle;
-    const spec = specCartelle(filtri);
-    return cartelle.filter((cartella) => spec.isSatisfiedBy(cartella));
   }
 
   private allCarenze(): Carenza[] {

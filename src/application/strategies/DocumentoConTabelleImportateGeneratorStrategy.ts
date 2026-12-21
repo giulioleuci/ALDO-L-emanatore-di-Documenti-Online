@@ -33,7 +33,7 @@ export class DocumentoConTabelleImportateGeneratorStrategy extends DocumentoGene
     templates: ITemplateEngine,
     sheets: SpreadsheetService,
     private readonly tables: IDocumentTableFacade,
-    private readonly logger: LoggerService = new LoggerService(),
+    private readonly logger: LoggerService,
     private readonly logDocs?: ILogDocumentoRepository
   ) {
     super(templates);

@@ -5,6 +5,7 @@ import { TABLE, COL_CONF_MAIL, COL_LOG_DOCS, COL_MATERIE } from '../domain/schem
 import { ConfigurationError } from '../domain/errors/DomainError';
 import { MasterSheetRepository } from '../infrastructure/repositories/MasterSheetRepository';
 import { SheetDbAdapter } from '../infrastructure/db/SheetDbAdapter';
+import { openSheetDb } from '../infrastructure/db/openSheetDb';
 import type { IDriveFacade } from '../application/ports/IDriveFacade';
 import { DriveServiceFacade } from '../infrastructure/facades/DriveServiceFacade';
 import { type IActiveUserFacade } from '../application/ports/IActiveUserFacade';
@@ -129,11 +130,14 @@ function validateStaticAttachmentFileId(
 
   let file: DriveFileMetadata;
   try {
-    file = driveService.getFiles(fileId, { fields: 'id,mimeType', strict: true });
+    file = driveService.getFiles(fileId, {
+      fields: 'id,mimeType',
+      strict: true
+    });
   } catch {
     throw staticAttachmentConfigurationError(`non accessibile (${fileId})`);
   }
-  if (file === null || file.id !== fileId || typeof file.mimeType !== 'string') {
+  if (!file || file.id !== fileId || typeof file.mimeType !== 'string') {
     throw staticAttachmentConfigurationError(`non valido (${fileId})`);
   }
   if (file.mimeType === GOOGLE_SHEETS_MIME_TYPE) {
@@ -256,17 +260,7 @@ function readCurrentMasterConfig(masterId: string): {
   historicalSpreadsheetIds: string[];
   historicalSpreadsheetUrls: string[];
 } {
-  const logger = ServiceFactory.getLogger();
-  const masterDb = new SheetDbAdapter(
-    new DatabaseService(
-      masterId,
-      logger,
-      ServiceFactory.getUtils(),
-      ServiceFactory.getCacheService().getScriptCache(),
-      ServiceFactory.getExceptionService(),
-      { verifyTables: [TABLE.MASTER] }
-    )
-  );
+  const masterDb = openSheetDb(masterId, [TABLE.MASTER]);
   const repository = new MasterSheetRepository(masterDb);
   const current = repository.findConfigAnnoCorrente();
   const historical = repository.findAnniStorici(2);
@@ -363,10 +357,7 @@ export function readPersistedFullOnlineTestSample(
   deps: Partial<PersistedSampleReaderDeps> = {},
   allowMissingStaticAttachment = false
 ): SharedTestDatabase {
-  const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
-  if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
-    throw new ConfigurationError('Dataset online non disponibile: esegui prima creaDatiMockDrive.');
-  }
+  const masterSpreadsheetId = requireMasterId(properties);
   const master = (deps.readMasterConfig ?? readCurrentMasterConfig)(masterSpreadsheetId);
   if (master.historicalSpreadsheetIds.length < 2) {
     throw new ConfigurationError(
@@ -469,6 +460,22 @@ function matchingHeaderIndices(header: string[], target: string): number[] {
   return indices;
 }
 
+/** First static attachment file id configured on the CONF_MAIL fixture row ('' when unset or malformed). */
+function configuredStaticAttachmentId(db: SheetDbAdapter): string {
+  const raw = db
+    .table(TABLE.CONF_MAIL)
+    .find((row) => row[COL_CONF_MAIL.ID] === CONF_MAIL_STATIC_ALLEGATO)?.[
+    COL_CONF_MAIL.ALLEGATI_STATICI
+  ];
+  if (typeof raw !== 'string') return '';
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) && typeof parsed[0] === 'string' ? parsed[0].trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Reconciles the versioned persisted E2E fixture through a temporary ALDO container.
  * The reconciliation is an idempotent repair, not a one-shot upgrade: the ASL imports
@@ -496,22 +503,7 @@ function migrateResolvedPersistedE2eFixture(
     ?.trim();
   let repairedStaticAttachmentFileId: string | null = null;
   if (persistedStaticAttachmentFileId === undefined || persistedStaticAttachmentFileId === '') {
-    const configuredAttachments = db
-      .table(TABLE.CONF_MAIL)
-      .find((row) => row[COL_CONF_MAIL.ID] === CONF_MAIL_STATIC_ALLEGATO)?.[
-      COL_CONF_MAIL.ALLEGATI_STATICI
-    ];
-    let configuredStaticAttachmentFileId = '';
-    if (typeof configuredAttachments === 'string') {
-      try {
-        const parsed: unknown = JSON.parse(configuredAttachments);
-        if (Array.isArray(parsed) && typeof parsed[0] === 'string') {
-          configuredStaticAttachmentFileId = parsed[0].trim();
-        }
-      } catch {
-        configuredStaticAttachmentFileId = '';
-      }
-    }
+    const configuredStaticAttachmentFileId = configuredStaticAttachmentId(db);
     const recoveredStaticAttachmentFileId = validateStaticAttachmentFileId(
       configuredStaticAttachmentFileId,
       overrides.staticAttachmentDriveService ?? ServiceFactory.getDriveService()
@@ -835,41 +827,78 @@ export function creaDatiMockDrive(): SharedTestDatabase {
   return executeCreaDatiMockDrive();
 }
 
-function executePersistedDocumentiChecks(
-  scope: DocumentiCheckScope,
-  overrides: Partial<E2eTestDeps>
-): OnlineTestReport {
-  const properties = overrides.properties ?? new ScriptPropertiesFacade();
-  const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
-  if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
+function requireMasterId(properties: IPropertiesFacade): string {
+  const id = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
+  if (id === undefined || id === '') {
     throw new ConfigurationError('Dataset online non disponibile: esegui prima creaDatiMockDrive.');
   }
+  return id;
+}
+
+interface BootOptions {
+  /** Prior-year DBs: 'required' throws when fewer than two exist; 'optional' fills blanks. */
+  priors?: 'none' | 'optional' | 'required';
+  jobRunnerDocConfigId?: string;
+  /** Registers the active-representatives interceptor (default true). */
+  interceptor?: boolean;
+}
+
+/** Shared boot of the persisted fixture: master id, reset/init ALDO, interceptor, sample literal. */
+function bootPersistedSample(
+  overrides: Partial<E2eTestDeps>,
+  options: BootOptions = {}
+): { container: ServiceContainer; sample: FullOnlineTestSample; properties: IPropertiesFacade } {
+  const { priors = 'none', jobRunnerDocConfigId = '', interceptor = true } = options;
+  const properties = overrides.properties ?? new ScriptPropertiesFacade();
+  const masterSpreadsheetId = requireMasterId(properties);
   const master = readCurrentMasterConfig(masterSpreadsheetId);
-  const resetAldoFn = overrides.resetAldo ?? resetAldo;
-  const initAldoFn = overrides.initAldo ?? initAldo;
+  if (priors === 'required' && master.historicalSpreadsheetIds.length < 2) {
+    throw new ConfigurationError(
+      'Dataset online incompleto: servono due database storici; riesegui creaDatiMockDrive.'
+    );
+  }
   const clock = overrides.clock ?? ((): Date => new Date());
-
-  resetAldoFn();
-  const container = initAldoFn(clock(), properties, masterSpreadsheetId, true);
-  container
-    .get<ContextBuilder>('contextBuilder')
-    .registerInterceptor(e2eActiveRepresentativesInterceptor);
-
+  (overrides.resetAldo ?? resetAldo)();
+  const container = (overrides.initAldo ?? initAldo)(
+    clock(),
+    properties,
+    masterSpreadsheetId,
+    true
+  );
+  if (interceptor) {
+    container
+      .get<ContextBuilder>('contextBuilder')
+      .registerInterceptor(e2eActiveRepresentativesInterceptor);
+  }
+  const prior = (i: number): [string, string] =>
+    priors === 'none'
+      ? ['', '']
+      : [master.historicalSpreadsheetIds[i] ?? '', master.historicalSpreadsheetUrls[i] ?? ''];
+  const [priorSampleSpreadsheetId, priorSampleSpreadsheetUrl] = prior(0);
+  const [priorSampleSpreadsheetId2, priorSampleSpreadsheetUrl2] = prior(1);
   const sample: FullOnlineTestSample = {
     masterSpreadsheetId,
     sampleSpreadsheetId: master.idSpreadsheet,
     sampleSpreadsheetUrl: `https://docs.google.com/spreadsheets/d/${master.idSpreadsheet}`,
     sampleFolderUrl: `https://drive.google.com/drive/folders/${master.idCartellaRoot}`,
-    priorSampleSpreadsheetId: '',
-    priorSampleSpreadsheetUrl: '',
-    priorSampleSpreadsheetId2: '',
-    priorSampleSpreadsheetUrl2: '',
+    priorSampleSpreadsheetId,
+    priorSampleSpreadsheetUrl,
+    priorSampleSpreadsheetId2,
+    priorSampleSpreadsheetUrl2,
     logFoldFolderUrl: '',
-    jobRunnerDocConfigId: '',
+    jobRunnerDocConfigId,
     masterTestMode: master.testMode,
     staticAttachmentFileId: '',
     testMode: master.testMode
   };
+  return { container, sample, properties };
+}
+
+function executePersistedDocumentiChecks(
+  scope: DocumentiCheckScope,
+  overrides: Partial<E2eTestDeps>
+): OnlineTestReport {
+  const { container, sample } = bootPersistedSample(overrides);
   const runner = new TestRunner();
   registerDocumentiChecks(runner, container, sample, scope);
   return runner.report();
@@ -892,38 +921,8 @@ function executeDuplicazioneDocumenti(overrides: Partial<E2eTestDeps> = {}): Onl
 }
 
 function executePersistedEmailChecks(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
-  const properties = overrides.properties ?? new ScriptPropertiesFacade();
-  const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
-  if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
-    throw new ConfigurationError('Dataset online non disponibile: esegui prima creaDatiMockDrive.');
-  }
-  const master = readCurrentMasterConfig(masterSpreadsheetId);
-  const resetAldoFn = overrides.resetAldo ?? resetAldo;
-  const initAldoFn = overrides.initAldo ?? initAldo;
-  const clock = overrides.clock ?? ((): Date => new Date());
+  const { container, sample } = bootPersistedSample(overrides);
   const activeUser = overrides.activeUser ?? new SessionActiveUserFacade();
-
-  resetAldoFn();
-  const container = initAldoFn(clock(), properties, masterSpreadsheetId, true);
-  container
-    .get<ContextBuilder>('contextBuilder')
-    .registerInterceptor(e2eActiveRepresentativesInterceptor);
-
-  const sample: FullOnlineTestSample = {
-    masterSpreadsheetId,
-    sampleSpreadsheetId: master.idSpreadsheet,
-    sampleSpreadsheetUrl: `https://docs.google.com/spreadsheets/d/${master.idSpreadsheet}`,
-    sampleFolderUrl: `https://drive.google.com/drive/folders/${master.idCartellaRoot}`,
-    priorSampleSpreadsheetId: '',
-    priorSampleSpreadsheetUrl: '',
-    priorSampleSpreadsheetId2: '',
-    priorSampleSpreadsheetUrl2: '',
-    logFoldFolderUrl: '',
-    jobRunnerDocConfigId: '',
-    masterTestMode: master.testMode,
-    staticAttachmentFileId: '',
-    testMode: master.testMode
-  };
   const runner = new TestRunner();
   registerEmailChecks(runner, container, sample, resolveTestRecipient(activeUser));
   return runner.report();
@@ -996,35 +995,12 @@ function cacheIsolationDeps(
 
 /** Runs two persisted masters through one Script Cache and rejects cross-fixture row reuse. */
 function executeCacheIsolamento(overrides: Partial<E2eTestDeps> = {}): OnlineTestReport {
-  const properties = overrides.properties ?? new ScriptPropertiesFacade();
-  const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
-  if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
-    throw new ConfigurationError('Dataset online non disponibile: esegui prima creaDatiMockDrive.');
-  }
-  const master = readCurrentMasterConfig(masterSpreadsheetId);
-  const resetAldoFn = overrides.resetAldo ?? resetAldo;
-  const initAldoFn = overrides.initAldo ?? initAldo;
-  const clock = overrides.clock ?? (() => new Date());
-  resetAldoFn();
-  const container = initAldoFn(clock(), properties, masterSpreadsheetId, true);
+  const { container, sample, properties } = bootPersistedSample(overrides, { interceptor: false });
   const runner = new TestRunner();
   registerCacheIsolamentoChecks(
     runner,
     container,
-    {
-      masterSpreadsheetId,
-      sampleSpreadsheetId: master.idSpreadsheet,
-      sampleSpreadsheetUrl: `https://docs.google.com/spreadsheets/d/${master.idSpreadsheet}`,
-      sampleFolderUrl: `https://drive.google.com/drive/folders/${master.idCartellaRoot}`,
-      priorSampleSpreadsheetId: '',
-      priorSampleSpreadsheetUrl: '',
-      priorSampleSpreadsheetId2: '',
-      priorSampleSpreadsheetUrl2: '',
-      logFoldFolderUrl: '',
-      jobRunnerDocConfigId: '',
-      masterTestMode: master.testMode,
-      staticAttachmentFileId: ''
-    },
+    sample,
     cacheIsolationDeps(properties, overrides)
   );
   return runner.report();
@@ -1039,36 +1015,7 @@ function executePersistedStoricoChecks(
   scope: StoricoCheckScope,
   overrides: Partial<E2eTestDeps> = {}
 ): OnlineTestReport {
-  const properties = overrides.properties ?? new ScriptPropertiesFacade();
-  const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
-  if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
-    throw new ConfigurationError('Dataset online non disponibile: esegui prima creaDatiMockDrive.');
-  }
-  const master = readCurrentMasterConfig(masterSpreadsheetId);
-  const resetAldoFn = overrides.resetAldo ?? resetAldo;
-  const initAldoFn = overrides.initAldo ?? initAldo;
-  const clock = overrides.clock ?? ((): Date => new Date());
-
-  resetAldoFn();
-  const container = initAldoFn(clock(), properties, masterSpreadsheetId, true);
-  container
-    .get<ContextBuilder>('contextBuilder')
-    .registerInterceptor(e2eActiveRepresentativesInterceptor);
-  const sample: FullOnlineTestSample = {
-    masterSpreadsheetId,
-    sampleSpreadsheetId: master.idSpreadsheet,
-    sampleSpreadsheetUrl: `https://docs.google.com/spreadsheets/d/${master.idSpreadsheet}`,
-    sampleFolderUrl: `https://drive.google.com/drive/folders/${master.idCartellaRoot}`,
-    priorSampleSpreadsheetId: master.historicalSpreadsheetIds[0] ?? '',
-    priorSampleSpreadsheetUrl: master.historicalSpreadsheetUrls[0] ?? '',
-    priorSampleSpreadsheetId2: master.historicalSpreadsheetIds[1] ?? '',
-    priorSampleSpreadsheetUrl2: master.historicalSpreadsheetUrls[1] ?? '',
-    logFoldFolderUrl: '',
-    jobRunnerDocConfigId: '',
-    masterTestMode: master.testMode,
-    staticAttachmentFileId: '',
-    testMode: master.testMode
-  };
+  const { container, sample } = bootPersistedSample(overrides, { priors: 'optional' });
   const runner = new TestRunner();
   registerStoricoChecks(runner, container, sample, scope);
   return runner.report();
@@ -1078,40 +1025,7 @@ function executePersistedHistoricalChecks(
   register: (runner: TestRunner, container: ServiceContainer, sample: SharedTestDatabase) => void,
   overrides: Partial<E2eTestDeps> = {}
 ): OnlineTestReport {
-  const properties = overrides.properties ?? new ScriptPropertiesFacade();
-  const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
-  if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
-    throw new ConfigurationError('Dataset online non disponibile: esegui prima creaDatiMockDrive.');
-  }
-  const master = readCurrentMasterConfig(masterSpreadsheetId);
-  if (master.historicalSpreadsheetIds.length < 2) {
-    throw new ConfigurationError(
-      'Dataset online incompleto: servono due database storici; riesegui creaDatiMockDrive.'
-    );
-  }
-  const resetAldoFn = overrides.resetAldo ?? resetAldo;
-  const initAldoFn = overrides.initAldo ?? initAldo;
-  const clock = overrides.clock ?? ((): Date => new Date());
-
-  resetAldoFn();
-  const container = initAldoFn(clock(), properties, masterSpreadsheetId, true);
-  container
-    .get<ContextBuilder>('contextBuilder')
-    .registerInterceptor(e2eActiveRepresentativesInterceptor);
-  const sample: SharedTestDatabase = {
-    masterSpreadsheetId,
-    sampleSpreadsheetId: master.idSpreadsheet,
-    sampleSpreadsheetUrl: `https://docs.google.com/spreadsheets/d/${master.idSpreadsheet}`,
-    sampleFolderUrl: `https://drive.google.com/drive/folders/${master.idCartellaRoot}`,
-    priorSampleSpreadsheetId: master.historicalSpreadsheetIds[0]!,
-    priorSampleSpreadsheetUrl: master.historicalSpreadsheetUrls[0]!,
-    priorSampleSpreadsheetId2: master.historicalSpreadsheetIds[1]!,
-    priorSampleSpreadsheetUrl2: master.historicalSpreadsheetUrls[1]!,
-    logFoldFolderUrl: '',
-    jobRunnerDocConfigId: '',
-    masterTestMode: master.testMode,
-    staticAttachmentFileId: ''
-  };
+  const { container, sample } = bootPersistedSample(overrides, { priors: 'required' });
   const runner = new TestRunner();
   register(runner, container, sample);
   return runner.report();
@@ -1144,38 +1058,10 @@ function executePersistedJobRunnerChecks(
   scope: 'documenti' | 'email' | 'trigger-reale',
   overrides: Partial<E2eTestDeps> = {}
 ): OnlineTestReport {
-  const properties = overrides.properties ?? new ScriptPropertiesFacade();
-  const masterSpreadsheetId = properties.get(PROP_ONLINETEST_MASTER_SPREADSHEET_ID)?.trim();
-  if (masterSpreadsheetId === undefined || masterSpreadsheetId === '') {
-    throw new ConfigurationError('Dataset online non disponibile: esegui prima creaDatiMockDrive.');
-  }
-  const master = readCurrentMasterConfig(masterSpreadsheetId);
-  const resetAldoFn = overrides.resetAldo ?? resetAldo;
-  const initAldoFn = overrides.initAldo ?? initAldo;
-  const clock = overrides.clock ?? ((): Date => new Date());
+  const { container, sample } = bootPersistedSample(overrides, {
+    jobRunnerDocConfigId: CONF_DOC_JOBRUNNER
+  });
   const activeUser = overrides.activeUser ?? new SessionActiveUserFacade();
-
-  resetAldoFn();
-  const container = initAldoFn(clock(), properties, masterSpreadsheetId, true);
-  container
-    .get<ContextBuilder>('contextBuilder')
-    .registerInterceptor(e2eActiveRepresentativesInterceptor);
-
-  const sample: FullOnlineTestSample = {
-    masterSpreadsheetId,
-    sampleSpreadsheetId: master.idSpreadsheet,
-    sampleSpreadsheetUrl: `https://docs.google.com/spreadsheets/d/${master.idSpreadsheet}`,
-    sampleFolderUrl: `https://drive.google.com/drive/folders/${master.idCartellaRoot}`,
-    priorSampleSpreadsheetId: '',
-    priorSampleSpreadsheetUrl: '',
-    priorSampleSpreadsheetId2: '',
-    priorSampleSpreadsheetUrl2: '',
-    logFoldFolderUrl: '',
-    jobRunnerDocConfigId: CONF_DOC_JOBRUNNER,
-    masterTestMode: master.testMode,
-    staticAttachmentFileId: '',
-    testMode: master.testMode
-  };
   const runner = new TestRunner();
   if (scope === 'documenti') registerJobRunnerDocGenChecks(runner, container, sample);
   else if (scope === 'email')

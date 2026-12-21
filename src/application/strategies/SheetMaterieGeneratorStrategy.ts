@@ -85,7 +85,17 @@ export function toPrintableGroups(groups: MaterieGroups) {
   };
 }
 
-type MateriaColumnInput = Omit<MateriaColumn, 'header'>;
+export type MateriaColumnInput = Omit<MateriaColumn, 'header'>;
+
+/** `INF.itp`-style catalog id -> column input (`LAB.GRUPPO_A` is sigla LAB + specifica GRUPPO_A). */
+export function parseMateriaColumnId(id: string, classeId?: string): MateriaColumnInput {
+  const separator = id.indexOf('.');
+  return {
+    sigla: separator === -1 ? id : id.slice(0, separator),
+    ...(separator === -1 ? {} : { specificita: id.slice(separator + 1), kind: 'SPECIFICA' }),
+    ...(classeId === undefined ? {} : { classeId })
+  };
+}
 
 function readParams(config: ConfigurazioneDocumento): SheetMaterieParams {
   const p = config.getParametri();
@@ -239,12 +249,7 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
   }
 
   private columnForId(id: string, classeId?: string): MateriaColumnInput {
-    const separator = id.indexOf('.');
-    return {
-      sigla: separator === -1 ? id : id.slice(0, separator),
-      ...(separator === -1 ? {} : { specificita: id.slice(separator + 1), kind: 'SPECIFICA' }),
-      ...(classeId === undefined ? {} : { classeId })
-    };
+    return parseMateriaColumnId(id, classeId);
   }
 
   private catalogId(column: Pick<MateriaColumnInput, 'sigla' | 'specificita'>): string {

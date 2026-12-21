@@ -39,10 +39,31 @@ const CAMPI_CARTELLE = ['idGen', 'tipo', 'nome', 'path'] as const;
 const CAMPI_CSV = ['classi', 'utenti', 'materie'] as const;
 const STATI_DOCUMENTO = Object.values(StatoDocumento) as string[];
 
-function allowedKeys(entita: EntitaSorgente, nested: boolean): readonly string[] {
-  const specifici = entita === 'documenti' ? CAMPI_DOCUMENTI : CAMPI_CARTELLE;
-  return nested ? [...specifici, ...CAMPI_CSV] : [...specifici, ...CAMPI_COMUNI];
-}
+/** Allowed filter keys per entity, top level vs inside `not` — built once. */
+const ALLOWED: Record<`${EntitaSorgente}:${'top' | 'nested'}`, ReadonlySet<string>> = {
+  'documenti:top': new Set([...CAMPI_DOCUMENTI, ...CAMPI_COMUNI]),
+  'documenti:nested': new Set([...CAMPI_DOCUMENTI, ...CAMPI_CSV]),
+  'cartelle:top': new Set([...CAMPI_CARTELLE, ...CAMPI_COMUNI]),
+  'cartelle:nested': new Set([...CAMPI_CARTELLE, ...CAMPI_CSV])
+};
+
+const INVALID = Symbol('invalid');
+const asString = (v: unknown): unknown => (typeof v === 'string' ? v : INVALID);
+const asStringList = (v: unknown): unknown => {
+  const values = typeof v === 'string' ? [v] : v;
+  return Array.isArray(values) && values.length > 0 && values.every((x) => typeof x === 'string')
+    ? values
+    : INVALID;
+};
+/** Per-key value validators; every other allowed key is a plain string. */
+const VALIDATORS: Record<string, (v: unknown) => unknown> = {
+  csv: (v) => (v === 'any' || v === 'all' ? v : INVALID),
+  classi: asStringList,
+  utenti: asStringList,
+  materie: asStringList,
+  notificato: (v) => (typeof v === 'boolean' ? v : INVALID),
+  stato: (v) => (typeof v === 'string' && STATI_DOCUMENTO.includes(v) ? v : INVALID)
+};
 
 function parseCriteria(
   raw: Oggetto,
@@ -52,57 +73,22 @@ function parseCriteria(
   path = ''
 ): FiltriDocumenti | FiltriCartelle {
   const result: Oggetto = {};
-  const allowed = allowedKeys(entita, nested);
+  const allowed = ALLOWED[`${entita}:${nested ? 'nested' : 'top'}`];
 
-  for (const key of Object.keys(raw)) {
+  for (const [key, value] of Object.entries(raw)) {
     const keyPath = `${path}${key}`;
-    if (!allowed.includes(key)) {
+    if (!allowed.has(key)) {
       errori.push(`Chiave filtro non ammessa: ${keyPath}`);
       continue;
     }
-
-    const value = raw[key];
-    if (key === 'csv') {
-      if (value !== 'any' && value !== 'all') errori.push(`Valore non valido per ${keyPath}`);
-      else result.csv = value;
-      continue;
-    }
-    if (key === 'not') {
-      if (!TypeGuards.isPlainObject(value)) {
-        errori.push(`Valore non valido per ${keyPath}`);
-      } else {
-        result.not = parseCriteria(value, entita, true, errori, 'not.');
-      }
-      continue;
-    }
-    if ((CAMPI_CSV as readonly string[]).includes(key)) {
-      const values = typeof value === 'string' ? [value] : value;
-      if (
-        !Array.isArray(values) ||
-        values.length === 0 ||
-        values.some((item) => typeof item !== 'string')
-      ) {
-        errori.push(`Valore non valido per ${keyPath}`);
-      } else {
-        result[key] = values;
-      }
-      continue;
-    }
-    if (key === 'notificato') {
-      if (typeof value !== 'boolean') errori.push(`Valore non valido per ${keyPath}`);
-      else result.notificato = value;
-      continue;
-    }
-    if (key === 'stato') {
-      if (typeof value !== 'string' || !STATI_DOCUMENTO.includes(value)) {
-        errori.push(`Valore non valido per ${keyPath}`);
-      } else {
-        result.stato = value;
-      }
-      continue;
-    }
-    if (typeof value !== 'string') errori.push(`Valore non valido per ${keyPath}`);
-    else result[key] = value;
+    const parsed =
+      key === 'not'
+        ? TypeGuards.isPlainObject(value)
+          ? parseCriteria(value, entita, true, errori, 'not.')
+          : INVALID
+        : (VALIDATORS[key] ?? asString)(value);
+    if (parsed === INVALID) errori.push(`Valore non valido per ${keyPath}`);
+    else result[key] = parsed;
   }
 
   return result;

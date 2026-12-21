@@ -1,38 +1,6 @@
 // Base entry points. This file remains readable in production as
 // EntryPoints_Base.gs.
 
-declare function initAldo(now?: Date, props?: unknown): unknown;
-declare function creaJobRunner(): JobRunnerService;
-declare function avviaRetryEmailDataDriven(
-  container: unknown,
-  runner: JobRunnerService,
-  maxDurationMs?: number
-): unknown;
-declare function avviaGenerazioneDataDriven(
-  container: unknown,
-  configId: string,
-  runner: JobRunnerService,
-  maxDurationMs?: number
-): unknown;
-declare function avviaInvioNotificheDataDriven(
-  container: unknown,
-  patternId: string,
-  runner: JobRunnerService,
-  maxDurationMs?: number
-): unknown;
-declare function avviaImportazioneChunkedDataDriven(
-  container: unknown,
-  configId: string,
-  runner: JobRunnerService,
-  maxDurationMs?: number
-): unknown;
-declare function riprendiJobSospeso(
-  container: unknown,
-  runner: JobRunnerService,
-  jobName?: string,
-  maxDurationMs?: number
-): unknown;
-
 /**
  * Time budget of each JobRunnerLib execution. Must stay BELOW the account's hard GAS limit
  * (30 minutes here), with room for the slowest single target: the runner checks the clock only
@@ -80,12 +48,12 @@ function menu_avvioImportazioneChunked(configId: string): void {
   );
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
-(globalThis as any).MAX_JOB_EXECUTION_TIME_MS = MAX_JOB_EXECUTION_TIME_MS;
-(globalThis as any).aldoPing = aldoPing;
-(globalThis as any).resumeJob = resumeJob;
-(globalThis as any).menu_avvioRetryEmail = menu_avvioRetryEmail;
-(globalThis as any).menu_avvioGenerazioneChunked = menu_avvioGenerazioneChunked;
-(globalThis as any).menu_avvioComunicazioniChunked = menu_avvioComunicazioniChunked;
-(globalThis as any).menu_avvioImportazioneChunked = menu_avvioImportazioneChunked;
-/* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access */
+Object.assign(globalThis, {
+  MAX_JOB_EXECUTION_TIME_MS,
+  aldoPing,
+  resumeJob,
+  menu_avvioRetryEmail,
+  menu_avvioGenerazioneChunked,
+  menu_avvioComunicazioniChunked,
+  menu_avvioImportazioneChunked
+});

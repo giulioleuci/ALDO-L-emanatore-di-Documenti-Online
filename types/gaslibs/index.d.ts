@@ -238,39 +238,29 @@ declare global {
       options?: Record<string, unknown> & { logPosition?: TreePosition }
     ): T;
   }
-  type ProjectionOperation =
-    | { type: 'filter'; expression: string }
-    | { type: 'map'; fields: Record<string, { from?: string; value?: unknown }> }
-    | { type: 'flatMap'; path?: string; strategy?: string; mergeParent?: boolean }
-    | {
-        type: 'groupBy';
-        keys: string[];
-        aggregates: Record<
-          string,
-          {
-            type: 'count' | 'collect' | 'collectDistinct' | 'first' | 'last' | 'sum';
-            path?: string;
-          }
-        >;
-      }
-    | { type: 'distinctBy'; keys: string[] }
-    | { type: 'sortBy'; keys: Array<{ path: string; direction: 'ASC' | 'DESC' }> }
-    | { type: 'prepend' | 'append'; value: unknown; when?: string }
-    | { type: 'strategy'; name: string; config?: Record<string, unknown> };
+  type ProjectionOperation = import('../../vendor/types/ContextEngine/index').ProjectionOperation;
   interface ProjectionTraceEntry {
     index: number;
-    type: ProjectionOperation['type'];
+    type: string;
     inputCount: number;
     outputCount: number;
   }
+  type ProjectionRuntime = import('../../vendor/types/ContextEngine/index').ProjectionRuntime;
   type ProjectionStrategy = (
     value: unknown,
     operation: ProjectionOperation,
-    runtime: Record<string, unknown>
-  ) => unknown[];
+    runtime: ProjectionRuntime
+  ) => unknown;
   class ProjectionRegistry {
     constructor();
-    register(name: string, strategy: ProjectionStrategy): this;
+    register<Value = unknown>(
+      name: string,
+      strategy: (
+        value: Value,
+        operation: ProjectionOperation,
+        runtime: ProjectionRuntime
+      ) => unknown
+    ): this;
     get(name: string): ProjectionStrategy | null;
     has(name: string): boolean;
   }
@@ -283,9 +273,9 @@ declare global {
       logger?: LoggerService | null;
     });
     project(
-      inputArray: unknown[],
+      inputArray: unknown,
       operations: ProjectionOperation[],
-      runtimeContext?: Record<string, unknown>
+      runtimeContext?: ProjectionRuntime | null
     ): { value: unknown[]; trace: ProjectionTraceEntry[] };
   }
   class CollectionProjectionInterceptor extends ContextInterceptor {
@@ -495,7 +485,7 @@ declare global {
   }
   /** Conditional string selector: returns the singular or plural form based on a numeric count. */
   class PluralizeFilter {
-    execute(count: number, singular: string, plural: string): string;
+    execute(count: unknown, singular: unknown, plural: unknown): unknown;
   }
   /** One resolved `{{dynamic_columns[...]}}` column (data column or, from the 2nd
    * group onward, a structural label column — `isLabel: true`, never ACL'd). */
@@ -549,8 +539,10 @@ declare global {
     success: boolean;
     skipped: boolean;
     durationMs: number;
-    logDetails: LogDetails | null;
-    error?: Error;
+    logDetails?: unknown;
+    error?: unknown;
+    skipReason?: string;
+    data?: unknown;
   }
   interface StepOptions {
     requiredKeys?: string[];
@@ -559,7 +551,7 @@ declare global {
   }
   interface StepExecutionRecord {
     stepName: string;
-    status: 'completed' | 'skipped' | 'failed';
+    status: string;
     durationMs: number;
     details: Record<string, unknown>;
     timestamp: number;
@@ -592,7 +584,7 @@ declare global {
     constructor(name: string, logger: LoggerService, options?: StepOptions);
     getName(): string;
     readonly logger: LoggerService;
-    shouldExecute(context: PipelineContext): boolean;
+    shouldExecute(context: PipelineContext): unknown;
     protected verifyContext(context: PipelineContext, requiredKeys?: string[]): void;
     protected setResult(context: PipelineContext, key: string, value: unknown): this;
     protected getContextValue<T = unknown>(
@@ -624,7 +616,7 @@ declare global {
     afterStep(
       callback: (step: Step, context: PipelineContext, result: StepExecutionResult) => void
     ): this;
-    onError(callback: (step: Step, context: PipelineContext, error: Error) => void): this;
+    onError(callback: (step: Step, context: PipelineContext, error: unknown) => void): this;
     onComplete(callback: (context: PipelineContext, success: boolean) => void): this;
     execute(initialData?: Record<string, unknown> | null): PipelineContext;
     clearSteps(): this;
@@ -685,7 +677,7 @@ declare global {
     readonly roleIds: string[] | '*';
     isValidAt(date?: Date): boolean;
     appliesToRole(roleId: string): boolean;
-    getMetadata(): Record<string, unknown>;
+    getMetadata(key: string, defaultValue?: unknown): unknown;
   }
   class DelegationChain {
     constructor(delegations?: Delegation[]);
@@ -704,8 +696,10 @@ declare global {
     containsActor(actorId: string): boolean;
     wouldCreateCycle(delegation: Delegation): boolean;
     extend(delegation: Delegation): DelegationChain;
-    forEach(callback: (delegation: Delegation, index: number) => void): void;
-    map<T>(mapper: (delegation: Delegation, index: number) => T): T[];
+    forEach(
+      callback: (delegation: Delegation, index: number, delegations: Delegation[]) => void
+    ): void;
+    map<T>(mapper: (delegation: Delegation, index: number, delegations: Delegation[]) => T): T[];
     isValidAt(asOfDate?: Date): boolean;
     toJSON(): Record<string, unknown>;
   }
@@ -716,7 +710,7 @@ declare global {
     static resource(resourceType: string, value: string): Scope;
     static custom(type: string, value: string): Scope;
     readonly type: string;
-    readonly value: string | null;
+    readonly value: unknown;
   }
   class InMemoryDelegationSource {
     constructor(data?: { delegations?: Delegation[] });
@@ -766,19 +760,41 @@ declare global {
     readonly identifier: string;
     readonly displayName: string;
   }
+  interface RoleActor {
+    id: string;
+    identifier?: string;
+    displayName?: string;
+    toJSON?(): unknown;
+  }
+  interface AssignmentCandidateRecord {
+    id: string;
+    actorId: string;
+    slot: { key: string };
+    metadata?: Record<string, unknown>;
+  }
+  interface RoutingResultData {
+    readonly primary?: readonly RoleActor[];
+    readonly cc?: readonly RoleActor[];
+    readonly bcc?: readonly RoleActor[];
+    readonly metadata?: Readonly<Record<string, unknown>>;
+  }
   class RoutingResult {
-    readonly primary: Actor[];
-    readonly cc: Actor[];
-    readonly bcc: Actor[];
+    readonly primary: RoleActor[];
+    readonly cc: RoleActor[];
+    readonly bcc: RoleActor[];
     readonly metadata: Record<string, unknown>;
   }
   class RoutingResolver {
     constructor(options?: { logger?: unknown; defaultPolicy?: RoutingPolicyValue });
     resolve(params: {
-      principalActor: Actor | null;
-      effectiveActor?: Actor | null;
-      delegationChain?: { isEmpty(): boolean } | null;
-      routingPolicy?: RoutingPolicyValue | null;
+      principalActor?: RoleActor | null;
+      effectiveActor?: RoleActor | null;
+      delegationChain?: {
+        isEmpty(): boolean;
+        getLast(): Delegation | null;
+        getAllActorIds(): string[];
+      } | null;
+      routingPolicy?: string | null;
     }): RoutingResult;
   }
   type AssignmentDimension = string | number | boolean | null;
@@ -873,7 +889,7 @@ declare global {
       permanentActor?: Actor | null;
       effectiveActor?: Actor | null;
       delegationChain?: DelegationChain;
-      routing?: RoutingResult | null;
+      routing?: RoutingResult | RoutingResultData | null;
       trace?: ResolutionTrace;
       metadata?: Record<string, unknown>;
     });
@@ -882,7 +898,7 @@ declare global {
     readonly permanentActor: Actor | null;
     readonly effectiveActor: Actor | null;
     readonly delegationChain: DelegationChain;
-    readonly routing: RoutingResult | null;
+    readonly routing: Readonly<RoutingResultData> | null;
     readonly trace: ResolutionTrace;
     readonly metadata: Readonly<Record<string, unknown>>;
     toJSON(): Record<string, unknown>;
@@ -890,7 +906,7 @@ declare global {
   abstract class AssignmentSource {
     getAssignmentsForRole(roleId: string, scope: Scope, asOfDate?: Date): unknown[];
     getAssignmentsForActor(actorId: string, asOfDate?: Date): unknown[];
-    getActorById(actorId: string): Actor | null;
+    getActorById(actorId: string): RoleActor | null;
   }
   class InMemoryAssignmentSource extends AssignmentSource {
     constructor(data?: { assignments?: unknown[]; actors?: Actor[] });
@@ -898,13 +914,13 @@ declare global {
     addActor(actor: Actor): void;
   }
   abstract class EffectiveAssignmentSource {
-    getAssignments(context: Record<string, unknown>, asOfDate: Date): AssignmentCandidate[];
+    getAssignments(context: object, asOfDate: Date): AssignmentCandidateRecord[];
   }
   abstract class OverrideSource {
     getOverrides(context: Record<string, unknown>, asOfDate: Date): AssignmentOverride[];
   }
   abstract class ActorSource {
-    getActor(actorId: string): Actor | null;
+    getActor(actorId: string): Actor | null | undefined;
   }
   type SourceRows =
     | ReadonlyArray<Record<string, unknown>>
@@ -947,7 +963,10 @@ declare global {
         right: Record<string, unknown>
       ) => Record<string, unknown>;
     });
-    getAssignments(context: Record<string, unknown>, asOfDate: Date): AssignmentCandidate[];
+    getAssignments(
+      context: object,
+      asOfDate: Date
+    ): Array<AssignmentCandidate | AssignmentCandidateRecord>;
   }
   class EffectiveAssignmentResolver {
     constructor(options: {
@@ -991,7 +1010,7 @@ declare global {
 
   // --- JobRunnerLib (L3): long-running jobs via generator functions ---
   type JobHandlerParams = Record<string, unknown> & { resumeState?: unknown };
-  type JobHandler = (params: JobHandlerParams) => Generator<unknown, unknown, unknown>;
+  type JobHandler = (params: JobHandlerParams) => Iterator<unknown, unknown, unknown>;
   interface JobQueueLike {
     registerJobHandler(jobType: string, handler: JobHandler): void;
     /** Delete every ScriptProperties key of the job on successful completion (persisted in the job config, so trigger resumes honor it). */
@@ -1054,23 +1073,34 @@ declare global {
   }
   class JobDefinitionRegistry {
     constructor(logger: LoggerService);
-    register(name: string, definition: Record<string, unknown>): void;
-    getDefinition(name: string): Record<string, unknown> | null;
+    register(
+      jobNameOrDefinition: string,
+      jobDefinition: import('../../vendor/types/JobRunnerLib/index').JobDefinition
+    ): void;
+    getDefinition(
+      jobName: string
+    ): import('../../vendor/types/JobRunnerLib/index').JobDefinition | null;
   }
   class JobRunnerService {
     constructor(logger: LoggerService, utils: UtilsService, registry: JobDefinitionRegistry);
     run(
       jobName: string,
       jobType: string,
-      params: Record<string, unknown>,
-      registryCallback: (queue: JobQueueLike, services?: unknown) => void,
+      parameters: import('../../vendor/types/JobRunnerLib/index').JobParameters,
+      jobHandlerRegistryCallback: (
+        queue: import('../../vendor/types/JobRunnerLib/index').JobQueue,
+        services: import('../../vendor/types/JobRunnerLib/index').RunnerServices
+      ) => unknown,
       forceRestart?: boolean,
       maxDurationMs?: number,
-      loggingConfig?: unknown
+      loggingConfig?: import('../../vendor/types/JobRunnerLib/index').LoggingConfig | null
     ): unknown;
     resume(
-      jobName: string,
-      registryCallback: (queue: JobQueueLike, services?: unknown) => void,
+      jobName: string | null | undefined,
+      jobHandlerRegistryCallback: (
+        queue: import('../../vendor/types/JobRunnerLib/index').JobQueue,
+        services: import('../../vendor/types/JobRunnerLib/index').RunnerServices
+      ) => unknown,
       maxDurationMs?: number
     ): unknown;
     getStatus(jobName: string): { state: string; percentage?: number };
@@ -1091,7 +1121,7 @@ declare global {
     hasDirtyFields(): boolean;
     storeOriginalData(data: EntityData): void;
     equals(other: Entity): boolean;
-    toData(): EntityData;
+    toData(): object;
     // Opt-in dynamic-column passthrough (ref REPORT_GLF.md B2): a subclass
     // declaring a static getKnownColumns() has every other hydrated column
     // captured here and merged back unmodified by Repository.save(), unless
@@ -1391,13 +1421,6 @@ declare global {
       sheetName?: string | null
     ): SpreadsheetProtectedRange[];
   }
-  interface DocumentStructureElement {
-    index: number;
-    startIndex: number;
-    endIndex: number;
-    type: 'PARAGRAPH' | 'TABLE' | 'SECTION_BREAK' | 'UNKNOWN';
-    text?: string;
-  }
   interface DocumentTextMatch {
     elementIndex: number;
     text: string;
@@ -1423,7 +1446,7 @@ declare global {
   interface DocumentListItemOptions {
     listType?: 'bullet' | 'number';
   }
-  class DocumentBuilder {
+  interface DocumentBuilder {
     replaceText(searchPattern: string, replacement: string): DocumentBuilder;
     createTable(data: string[][], options?: DocumentCreateTableOptions): DocumentBuilder;
     /** Queues a paragraph append (real op type verified against GoogleApiWrapper/src/services/DocumentBuilder.js). */

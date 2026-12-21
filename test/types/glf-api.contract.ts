@@ -165,3 +165,305 @@ type MissingApi = [
 ];
 
 export type GlfApiContract = Assert<[MissingApi[number]] extends [never] ? true : false>;
+
+// --- Signature ratchet -------------------------------------------------------
+// `MissingApi` above compares member NAMES only. `SignatureDrift` also requires the published
+// member type to be assignable to ALDO's declared one (generic classes are compared with their
+// type parameters erased). Members listed in the `Known` unions are drifts that existed when
+// this check was added: new drifts fail, and fixing one means deleting it from its list.
+// What remains is deliberate narrowing, not a bug: ALDO declares precise shapes where the published
+// types are opaque (`object[]`, native `File`/`Folder`, `unknown`): GAS I/O wrappers (Drive,
+// Permission, Mail, Spreadsheet, Document, TableService rows, Import*, ContentComposer), the
+// typed `PipelineContext.get/set<T>` accessors (which also cascade into Step/Pipeline),
+// `Entity.id: string | null` (cascades into Repository) and `UtilsService.capitalize*` (string in,
+// string out). Generic classes are compared instantiated with `Record<string, unknown>`.
+type AnyCtor = abstract new (...args: any) => any;
+type SignatureDrift<D extends AnyCtor, P extends AnyCtor> = {
+  [
+    K in keyof InstanceType<D> & keyof InstanceType<P>
+  ]: InstanceType<P>[K] extends InstanceType<D>[K] ? never : K;
+}[keyof InstanceType<D> & keyof InstanceType<P>];
+type NoNewDrift<D extends AnyCtor, P extends AnyCtor, Known extends PropertyKey = never> = [
+  Exclude<SignatureDrift<D, P>, Known>
+] extends [never]
+  ? true
+  : Exclude<SignatureDrift<D, P>, Known>;
+
+type SignatureApi = [
+  Assert<NoNewDrift<typeof LoggerService, typeof CoreUtilsLib.LoggerService>>,
+  Assert<NoNewDrift<typeof HtmlSanitizer, typeof CoreUtilsLib.HtmlSanitizer>>,
+  Assert<NoNewDrift<typeof PiiRedactor, typeof CoreUtilsLib.PiiRedactor>>,
+  Assert<NoNewDrift<typeof LazyServiceContainer, typeof CoreUtilsLib.LazyServiceContainer>>,
+  Assert<NoNewDrift<typeof LazyRef, typeof CoreUtilsLib.LazyRef>>,
+  Assert<
+    NoNewDrift<
+      typeof ExpressionEngineService,
+      typeof GasExpressionEngineLib.ExpressionEngineService
+    >
+  >,
+  Assert<NoNewDrift<typeof ProviderRegistry, typeof ContextEngine.ProviderRegistry>>,
+  Assert<NoNewDrift<typeof InterceptorRegistry, typeof ContextEngine.InterceptorRegistry>>,
+  Assert<NoNewDrift<typeof ContextInterceptor, typeof ContextEngine.ContextInterceptor>>,
+  Assert<NoNewDrift<typeof ContextAssembler, typeof ContextEngine.ContextAssembler>>,
+  Assert<NoNewDrift<typeof ProjectionRegistry, typeof ContextEngine.ProjectionRegistry>>,
+  Assert<NoNewDrift<typeof CollectionProjector, typeof ContextEngine.CollectionProjector>>,
+  Assert<
+    NoNewDrift<
+      typeof CollectionProjectionInterceptor,
+      typeof ContextEngine.CollectionProjectionInterceptor
+    >
+  >,
+  Assert<
+    NoNewDrift<typeof CollectionProjectionError, typeof ContextEngine.CollectionProjectionError>
+  >,
+  Assert<NoNewDrift<typeof DatabaseService, typeof SheetDBLib.DatabaseService, 'tables'>>,
+  Assert<
+    NoNewDrift<
+      typeof TableService,
+      typeof SheetDBLib.TableService<Record<string, unknown>>,
+      'insertRow' | 'defineVirtualColumn' | 'setPrimaryKey' | 'createIndex'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof DriveService,
+      typeof GoogleApiWrapper.DriveService,
+      | 'deleteFiles'
+      | 'copyFiles'
+      | 'getFileByIdStandard'
+      | 'getFiles'
+      | 'searchFiles'
+      | 'getFileOwnerEmail'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof PermissionService,
+      typeof GoogleApiWrapper.PermissionService,
+      'getPermissions' | 'shareWithUsers' | 'removeAccess' | 'changeRolesByPermissionId'
+    >
+  >,
+  Assert<NoNewDrift<typeof Mustache, typeof WorkspaceTemplateEngine.Mustache>>,
+  Assert<NoNewDrift<typeof PluralizeFilter, typeof WorkspaceTemplateEngine.PluralizeFilter>>,
+  Assert<NoNewDrift<typeof PlaceholderService, typeof WorkspaceTemplateEngine.PlaceholderService>>,
+  Assert<
+    NoNewDrift<
+      typeof PipelineContext,
+      typeof PipelineFramework.PipelineContext<Record<string, unknown>>,
+      'set' | 'get' | 'requestStop'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof Step,
+      typeof PipelineFramework.Step<Record<string, unknown>>,
+      'logger' | 'execute' | 'shouldExecute'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof Pipeline,
+      typeof PipelineFramework.Pipeline<Record<string, unknown>>,
+      | 'execute'
+      | 'beforeStep'
+      | 'afterStep'
+      | 'onError'
+      | 'onComplete'
+      | 'getSteps'
+      | 'addStep'
+      | 'clearSteps'
+    >
+  >,
+  Assert<NoNewDrift<typeof StepExecutionError, typeof PipelineFramework.StepExecutionError>>,
+  Assert<NoNewDrift<typeof Delegation, typeof RoleResolutionLib.Delegation>>,
+  Assert<NoNewDrift<typeof DelegationChain, typeof RoleResolutionLib.DelegationChain>>,
+  Assert<NoNewDrift<typeof Scope, typeof RoleResolutionLib.Scope>>,
+  Assert<
+    NoNewDrift<typeof InMemoryDelegationSource, typeof RoleResolutionLib.InMemoryDelegationSource>
+  >,
+  Assert<NoNewDrift<typeof Actor, typeof RoleResolutionLib.Actor>>,
+  Assert<NoNewDrift<typeof RoutingResult, typeof RoleResolutionLib.RoutingResult>>,
+  Assert<NoNewDrift<typeof RoutingResolver, typeof RoleResolutionLib.RoutingResolver>>,
+  Assert<NoNewDrift<typeof AssignmentSlot, typeof RoleResolutionLib.AssignmentSlot>>,
+  Assert<NoNewDrift<typeof AssignmentCandidate, typeof RoleResolutionLib.AssignmentCandidate>>,
+  Assert<NoNewDrift<typeof AssignmentOverride, typeof RoleResolutionLib.AssignmentOverride>>,
+  Assert<NoNewDrift<typeof ResolutionPolicy, typeof RoleResolutionLib.ResolutionPolicy>>,
+  Assert<NoNewDrift<typeof ResolutionTrace, typeof RoleResolutionLib.ResolutionTrace>>,
+  Assert<
+    NoNewDrift<typeof EffectiveAssignmentResult, typeof RoleResolutionLib.EffectiveAssignmentResult>
+  >,
+  Assert<NoNewDrift<typeof AssignmentSource, typeof RoleResolutionLib.AssignmentSource>>,
+  Assert<
+    NoNewDrift<typeof InMemoryAssignmentSource, typeof RoleResolutionLib.InMemoryAssignmentSource>
+  >,
+  Assert<
+    NoNewDrift<typeof EffectiveAssignmentSource, typeof RoleResolutionLib.EffectiveAssignmentSource>
+  >,
+  Assert<NoNewDrift<typeof OverrideSource, typeof RoleResolutionLib.OverrideSource>>,
+  Assert<NoNewDrift<typeof ActorSource, typeof RoleResolutionLib.ActorSource>>,
+  Assert<
+    NoNewDrift<typeof WideRowAssignmentSource, typeof RoleResolutionLib.WideRowAssignmentSource>
+  >,
+  Assert<NoNewDrift<typeof MappedOverrideSource, typeof RoleResolutionLib.MappedOverrideSource>>,
+  Assert<
+    NoNewDrift<typeof MappedDelegationSource, typeof RoleResolutionLib.MappedDelegationSource>
+  >,
+  Assert<
+    NoNewDrift<typeof CompositeAssignmentSource, typeof RoleResolutionLib.CompositeAssignmentSource>
+  >,
+  Assert<
+    NoNewDrift<
+      typeof EffectiveAssignmentResolver,
+      typeof RoleResolutionLib.EffectiveAssignmentResolver
+    >
+  >,
+  Assert<NoNewDrift<typeof RoleResolutionError, typeof RoleResolutionLib.RoleResolutionError>>,
+  Assert<
+    NoNewDrift<
+      typeof MalformedAssignmentSlotError,
+      typeof RoleResolutionLib.MalformedAssignmentSlotError
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof DuplicateAssignmentSlotError,
+      typeof RoleResolutionLib.DuplicateAssignmentSlotError
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof InconsistentAssignmentOverrideError,
+      typeof RoleResolutionLib.InconsistentAssignmentOverrideError
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof AmbiguousAssignmentOverrideError,
+      typeof RoleResolutionLib.AmbiguousAssignmentOverrideError
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof AssignmentActorNotFoundError,
+      typeof RoleResolutionLib.AssignmentActorNotFoundError
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof OverlappingDelegationError,
+      typeof RoleResolutionLib.OverlappingDelegationError
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof UtilsService,
+      typeof GoogleApiWrapper.UtilsService,
+      'capitalize' | 'uncapitalize' | 'capitalizeWords'
+    >
+  >,
+  Assert<NoNewDrift<typeof DateRange, typeof CoreUtilsLib.DateRange>>,
+  Assert<NoNewDrift<typeof JobDefinitionRegistry, typeof JobRunnerLib.JobDefinitionRegistry>>,
+  Assert<NoNewDrift<typeof JobRunnerService, typeof JobRunnerLib.JobRunnerService>>,
+  Assert<NoNewDrift<typeof Entity, typeof DomainRepositoryLib.Entity, 'id'>>,
+  Assert<
+    NoNewDrift<
+      typeof Repository,
+      typeof DomainRepositoryLib.Repository,
+      | 'find'
+      | 'findById'
+      | 'findAll'
+      | 'save'
+      | 'database'
+      | 'findOne'
+      | 'findByIdOrFail'
+      | 'exists'
+      | 'count'
+      | 'saveMany'
+    >
+  >,
+  Assert<NoNewDrift<typeof Specification, typeof DomainRepositoryLib.Specification>>,
+  Assert<NoNewDrift<typeof EqualityFieldSpec, typeof DomainRepositoryLib.EqualityFieldSpec>>,
+  Assert<NoNewDrift<typeof FieldSpecification, typeof DomainRepositoryLib.FieldSpecification>>,
+  Assert<
+    NoNewDrift<typeof FunctionSpecification, typeof DomainRepositoryLib.FunctionSpecification>
+  >,
+  Assert<
+    NoNewDrift<typeof CompositeSpecification, typeof DomainRepositoryLib.CompositeSpecification>
+  >,
+  Assert<
+    NoNewDrift<typeof EntityNotFoundException, typeof DomainRepositoryLib.EntityNotFoundException>
+  >,
+  Assert<
+    NoNewDrift<
+      typeof MailService,
+      typeof GoogleApiWrapper.MailService,
+      'send' | 'sendBatch' | 'searchMessages'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof SpreadsheetService,
+      typeof GoogleApiWrapper.SpreadsheetService,
+      'getSheetInfo' | 'updateRanges' | 'getProtectedRanges' | 'protectRanges' | 'createSpreadsheet'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof DocumentService,
+      typeof GoogleApiWrapper.DocumentService,
+      'scanDocumentStructure'
+    >
+  >,
+  Assert<NoNewDrift<typeof UtilitiesService, typeof GoogleApiWrapper.UtilitiesService>>,
+  Assert<NoNewDrift<typeof UserService, typeof GoogleApiWrapper.UserService>>,
+  Assert<NoNewDrift<typeof ServiceFactory, typeof GoogleApiWrapper.ServiceFactory>>,
+  Assert<NoNewDrift<typeof DatasetValidator, typeof GasSchemaValidatorLib.DatasetValidator>>,
+  Assert<
+    NoNewDrift<
+      typeof ImportConfiguration,
+      typeof GasDataImporter.ImportConfiguration,
+      'getTransform' | 'getLoad'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof ImportEngine,
+      typeof GasDataImporter.ImportEngine,
+      'runImport' | 'runImportChunk'
+    >
+  >,
+  Assert<NoNewDrift<typeof ImportError, typeof GasDataImporter.ImportError>>,
+  Assert<NoNewDrift<typeof SourceError, typeof GasDataImporter.SourceError>>,
+  Assert<NoNewDrift<typeof SourceStrategy, typeof GasDataImporter.SourceStrategy, 'extract'>>,
+  Assert<NoNewDrift<typeof SheetByIdStrategy, typeof GasDataImporter.SheetByIdStrategy>>,
+  Assert<NoNewDrift<typeof BlockDataContext, typeof ComposableContentLib.BlockDataContext>>,
+  Assert<NoNewDrift<typeof HtmlRenderer, typeof ComposableContentLib.HtmlRenderer>>,
+  Assert<NoNewDrift<typeof RendererRegistry, typeof ComposableContentLib.RendererRegistry>>,
+  Assert<NoNewDrift<typeof ContentBlock, typeof ComposableContentLib.ContentBlock>>,
+  Assert<NoNewDrift<typeof SimpleContentBlock, typeof ComposableContentLib.SimpleContentBlock>>,
+  Assert<NoNewDrift<typeof BlockRegistry, typeof ComposableContentLib.BlockRegistry>>,
+  Assert<NoNewDrift<typeof CompositionRecipe, typeof ComposableContentLib.CompositionRecipe>>,
+  Assert<
+    NoNewDrift<
+      typeof ContentComposer,
+      typeof ComposableContentLib.ContentComposer,
+      'compose' | 'composeToString'
+    >
+  >,
+  Assert<
+    NoNewDrift<
+      typeof EnhancedTestRunner,
+      typeof GasOnlineTestFramework.EnhancedTestRunner,
+      'register' | 'run'
+    >
+  >,
+  Assert<NoNewDrift<typeof SmartAssert, typeof GasOnlineTestFramework.SmartAssert>>,
+  Assert<NoNewDrift<typeof TestContext, typeof GasOnlineTestFramework.TestContext>>,
+  Assert<
+    NoNewDrift<
+      typeof SampleSpreadsheetBuilder,
+      typeof GasOnlineTestFramework.SampleSpreadsheetBuilder
+    >
+  >
+];
+export type { SignatureApi };

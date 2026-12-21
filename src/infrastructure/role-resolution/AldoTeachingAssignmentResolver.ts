@@ -100,7 +100,7 @@ export class AldoTeachingAssignmentResolver implements ITeachingAssignmentResolv
     };
   }
 
-  private toDocente(actor: Actor | null): Docente {
+  private toDocente(actor: RoleActor | null): Docente {
     if (actor === null) throw new AssignmentActorNotFoundError('null');
     return this.toDocenteId(actor.id);
   }

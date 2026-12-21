@@ -4,7 +4,7 @@ import type {
   StoricoDatabaseProvider
 } from '../../application/storico/StoricoDatabaseProvider';
 import { TABLE } from '../../domain/schema';
-import { SheetDbAdapter } from '../db/SheetDbAdapter';
+import { openSheetDb } from '../db/openSheetDb';
 import { LogDocumentoRepository } from '../repositories/LogDocumentoRepository';
 import { ClasseRepository } from '../repositories/ClasseRepository';
 import { buildStoricoRepos } from './StoricoRepos';
@@ -35,23 +35,10 @@ export class MasterStoricoDatabaseProvider implements StoricoDatabaseProvider {
     return this.master.findAnniStorici(profondita).map((config) => {
       const cached = this.opened.get(config.idSpreadsheet);
       if (cached !== undefined) return cached;
-      const db = new SheetDbAdapter(
-        new DatabaseService(
-          config.idSpreadsheet,
-          this.logger,
-          ServiceFactory.getUtils(),
-          ServiceFactory.getCacheService().getScriptCache(),
-          ServiceFactory.getExceptionService(),
-          {
-            verifyTables: [
-              TABLE.CLASSI,
-              TABLE.DOCENTI,
-              TABLE.VARIAZIONI_CATTEDRA,
-              TABLE.SUPPLENZE,
-              TABLE.LOG_DOCS
-            ]
-          }
-        )
+      const db = openSheetDb(
+        config.idSpreadsheet,
+        [TABLE.CLASSI, TABLE.DOCENTI, TABLE.VARIAZIONI_CATTEDRA, TABLE.SUPPLENZE, TABLE.LOG_DOCS],
+        this.logger
       );
       const anno: AnnoStorico = {
         anno: config.annoScolasticoRaw,

@@ -133,7 +133,12 @@ describe('DocumentoConTabelleImportateGeneratorStrategy (10 §9)', () => {
       ]
     });
     const templates = new FakeTemplateEngine();
-    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(templates, sheets, tables);
+    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(
+      templates,
+      sheets,
+      tables,
+      new LoggerService()
+    );
     const cdu = fakeCdu();
 
     strategy.render('doc1', cdu);
@@ -163,7 +168,12 @@ describe('DocumentoConTabelleImportateGeneratorStrategy (10 §9)', () => {
     const tables = new FakeDocumentTableFacade([]);
     const sheets = new FakeSpreadsheetService(sheetInfo(), {});
     const templates = new FakeTemplateEngine();
-    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(templates, sheets, tables);
+    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(
+      templates,
+      sheets,
+      tables,
+      new LoggerService()
+    );
 
     strategy.render('doc2', fakeCdu());
 
@@ -181,7 +191,8 @@ describe('DocumentoConTabelleImportateGeneratorStrategy (10 §9)', () => {
     const strategy = new DocumentoConTabelleImportateGeneratorStrategy(
       new FakeTemplateEngine(),
       sheets,
-      tables
+      tables,
+      new LoggerService()
     );
 
     strategy.render('doc3', fakeCdu());
@@ -199,7 +210,8 @@ describe('DocumentoConTabelleImportateGeneratorStrategy (10 §9)', () => {
     const strategy = new DocumentoConTabelleImportateGeneratorStrategy(
       new FakeTemplateEngine(),
       sheets,
-      tables
+      tables,
+      new LoggerService()
     );
 
     strategy.render('doc-header-only', fakeCdu());
@@ -224,7 +236,12 @@ describe('DocumentoConTabelleImportateGeneratorStrategy (10 §9)', () => {
         ['Prima riga', '1']
       ]
     });
-    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(templates, sheets, tables);
+    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(
+      templates,
+      sheets,
+      tables,
+      new LoggerService()
+    );
 
     strategy.render('doc1', {} as never);
 
@@ -250,7 +267,12 @@ describe('DocumentoConTabelleImportateGeneratorStrategy (10 §9)', () => {
       'sheet_empty:Sheet1!A1:B3': [['Nome', 'Valore']]
     });
     const templates = new HeadingRenderingTemplateEngine(tables);
-    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(templates, sheets, tables);
+    const strategy = new DocumentoConTabelleImportateGeneratorStrategy(
+      templates,
+      sheets,
+      tables,
+      new LoggerService()
+    );
 
     strategy.render('doc-heading', fakeCdu('1A'));
 
@@ -296,7 +318,7 @@ describe('DocumentoConTabelleImportateGeneratorStrategy (10 §9)', () => {
         new FakeTemplateEngine(),
         new FakeSpreadsheetService([], {}),
         tables,
-        undefined,
+        new LoggerService(),
         logDocs(docs)
       );
       return { tables, strategy };

@@ -93,7 +93,7 @@ function wire(
     dipartimenti: new DipartimentoRepository(db),
     teachingAssignments: noopTeachingAssignments,
     now: NOW,
-    ...(options.logger !== undefined ? { logger: options.logger } : {}),
+    logger: options.logger ?? new LoggerService(),
     logJob,
     activeUser: { getEmail: () => 'admin@school.it' }
   });

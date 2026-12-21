@@ -1,3 +1,4 @@
+import { projectionDeps } from '../context-engine/projectionDeps';
 import type { Cdu } from '../context-engine/Cdu';
 import type { IClasseRepository } from '../../domain/repositories/IClasseRepository';
 import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
@@ -94,10 +95,7 @@ export class RisolutoreRuoliService {
   private readonly materie: IMateriaRepository;
   private readonly ruoli: IRuoloSpecialeRepository;
   private readonly teachingAssignments: ITeachingAssignmentResolver;
-  private readonly projector = new CollectionProjector({
-    expressionEngine: new ExpressionEngineService({ logger: new LoggerService() }),
-    logger: new LoggerService()
-  });
+  private readonly projector = new CollectionProjector(projectionDeps);
   private readonly registro: Map<string, RoleStrategy>;
 
   constructor({

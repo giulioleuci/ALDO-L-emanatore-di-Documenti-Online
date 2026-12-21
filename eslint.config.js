@@ -46,7 +46,7 @@ export default tseslint.config(
       'vendor/**',
       'node_modules/**',
       'coverage/**',
-      'types/gaslibs/**',
+      'types/**',
       'GasLibraryFactory/**',
       'GasLibraryFactory_JS/**',
       '**/.remember/**'

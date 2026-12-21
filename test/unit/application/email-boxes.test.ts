@@ -1182,9 +1182,11 @@ test('documenti box renders only the valid DATI_SORGENTE.filtri result and retur
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(tables)),
-    { classiCompetenza: ['5A'] },
-    logger
+    {
+      aggregatoreDati: aggregatoreFor(new FakeDatabase(tables)),
+      sourceScope: { classiCompetenza: ['5A'] },
+      logger
+    }
   );
 
   expect(out.boxes.perId['documenti_0']!.html).toContain('Verbale CDC');
@@ -1229,9 +1231,11 @@ test('documenti box with DATI_SORGENTE and no filtri keeps every item in its sco
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(tables)),
-    { classiCompetenza: ['5A'] },
-    logger
+    {
+      aggregatoreDati: aggregatoreFor(new FakeDatabase(tables)),
+      sourceScope: { classiCompetenza: ['5A'] },
+      logger
+    }
   );
 
   expect(out.boxes.perId['documenti_0']!.html).toContain('Verbale A');
@@ -1289,9 +1293,11 @@ test('source IDs are not recorded when a prerequisite hides source content and T
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(tables)),
-    { classiCompetenza: ['5A'] },
-    logger
+    {
+      aggregatoreDati: aggregatoreFor(new FakeDatabase(tables)),
+      sourceScope: { classiCompetenza: ['5A'] },
+      logger
+    }
   );
 
   expect(out.boxes.perId['documenti_0']!.html).toContain('Documenti non disponibili');
@@ -1309,9 +1315,7 @@ test('a per-classe source without competence or focus class warns and skips its 
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(fixtureTables())),
-    {},
-    logger
+    { aggregatoreDati: aggregatoreFor(new FakeDatabase(fixtureTables())), sourceScope: {}, logger }
   );
 
   expect(out.boxes.perId['documenti_0']).toBeUndefined();
@@ -1327,9 +1331,7 @@ test('legacy document filters make only that box invisible and log a CONF_MAIL c
     cduRecord(),
     materie(),
     new FakeTemplateEngine(),
-    undefined,
-    undefined,
-    logger
+    { logger }
   );
 
   expect(out.boxes.perId['documenti_0']).toBeUndefined();
@@ -1365,8 +1367,7 @@ test('cartelle box with DATI_SORGENTE.metodo=cartellePerClasse renders real LOG_
     cduRecord(),
     materie(),
     templates,
-    aggregatoreDati,
-    { classiCompetenza: ['5A'] }
+    { aggregatoreDati, sourceScope: { classiCompetenza: ['5A'] } }
   );
 
   expect(out.boxes.perId['cartelle_0']!.html).toContain(
@@ -1420,8 +1421,7 @@ test('cartellePerClasse includes folders for all competent classes and deduplica
     cduRecord(),
     materie(),
     templates,
-    aggregatoreDati,
-    { classiCompetenza: ['5A', '3B'] }
+    { aggregatoreDati, sourceScope: { classiCompetenza: ['5A', '3B'] } }
   );
 
   expect(out.folderIds.sort()).toEqual(['folder1', 'folder2']);
@@ -1489,9 +1489,11 @@ test('cartelle boxes use validated class, user, and department sources with filt
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(tables)),
-    { classiCompetenza: ['5A', '3B'] },
-    logger
+    {
+      aggregatoreDati: aggregatoreFor(new FakeDatabase(tables)),
+      sourceScope: { classiCompetenza: ['5A', '3B'] },
+      logger
+    }
   );
   const perUtente = renderBoxes(
     composer,
@@ -1504,9 +1506,11 @@ test('cartelle boxes use validated class, user, and department sources with filt
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(tables)),
-    { utenteEmail: 'a1@school.it' },
-    logger
+    {
+      aggregatoreDati: aggregatoreFor(new FakeDatabase(tables)),
+      sourceScope: { utenteEmail: 'a1@school.it' },
+      logger
+    }
   );
   const perDipartimento = renderBoxes(
     composer,
@@ -1522,9 +1526,11 @@ test('cartelle boxes use validated class, user, and department sources with filt
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(tables)),
-    { dipartimentoId: 'SCIENTIFICO_DIP' },
-    logger
+    {
+      aggregatoreDati: aggregatoreFor(new FakeDatabase(tables)),
+      sourceScope: { dipartimentoId: 'SCIENTIFICO_DIP' },
+      logger
+    }
   );
 
   expect(perClasse.boxes.perId['cartelle_0']!.html).toContain('Verbali consiglio');
@@ -1549,9 +1555,11 @@ test('a cartelle box with a document-only filter is skipped without suppressing 
     cduRecord(),
     materie(),
     templates,
-    aggregatoreFor(new FakeDatabase(fixtureTables())),
-    { classiCompetenza: ['5A'] },
-    logger
+    {
+      aggregatoreDati: aggregatoreFor(new FakeDatabase(fixtureTables())),
+      sourceScope: { classiCompetenza: ['5A'] },
+      logger
+    }
   );
 
   expect(out.boxes.perId['carenze_0']!.isVisibile).toBe(true);

@@ -151,6 +151,19 @@ function destinatari(deps: AzioniInfraDeps, azione: Azione): string[] {
   return (azione.emails ?? []).filter((email) => email.trim() !== '');
 }
 
+/** Warns once per failed permission change and returns how many failed. */
+function warnFalliti(
+  { logger }: AzioniInfraDeps,
+  tag: string,
+  targetId: string,
+  falliti: Array<{ permissionId: string; errore: string }>
+): number {
+  for (const fallito of falliti) {
+    logger.warn(`${tag}: ${targetId}/${fallito.permissionId} — ${fallito.errore}`);
+  }
+  return falliti.length;
+}
+
 /**
  * Aligns one target's live ACL to `desiderati` (email -> permesso): a missing
  * address becomes a batched grant (pushed on `grants`), an address holding a
@@ -179,30 +192,24 @@ function allineaTarget(
     for (const [email, permesso] of desiderati) {
       const role = DRIVE_ROLE_BY_PERMESSO[permesso] ?? 'reader';
       const attuale = attuali.get(email);
-      if (attuale === undefined) {
-        grants.push({ targetId, email, permesso });
-        continue;
+      if (attuale === undefined) grants.push({ targetId, email, permesso });
+      else if (attuale.role !== role && RANK[attuale.role] !== undefined) {
+        changes.push({ permissionId: attuale.id, role });
       }
-      if (attuale.role === role || RANK[attuale.role] === undefined) continue;
-      changes.push({ permissionId: attuale.id, role });
     }
     if (changes.length > 0) {
-      const falliti = drive.changePermissionRoles(targetId, changes);
-      applicati += changes.length - falliti.length;
-      for (const fallito of falliti) {
-        logger.warn(`${tag}: ${targetId}/${fallito.permissionId} — ${fallito.errore}`);
-      }
+      applicati +=
+        changes.length -
+        warnFalliti(deps, tag, targetId, drive.changePermissionRoles(targetId, changes));
     }
     if (revoca && desiderati.size > 0) {
       const daRimuovere = [...attuali.values()]
         .filter((p) => !desiderati.has(p.email!) && RANK[p.role] !== undefined)
         .map((p) => p.id);
       if (daRimuovere.length > 0) {
-        const falliti = drive.removePermissions(targetId, daRimuovere);
-        applicati += daRimuovere.length - falliti.length;
-        for (const fallito of falliti) {
-          logger.warn(`${tag}: ${targetId}/${fallito.permissionId} — ${fallito.errore}`);
-        }
+        applicati +=
+          daRimuovere.length -
+          warnFalliti(deps, tag, targetId, drive.removePermissions(targetId, daRimuovere));
       }
     }
   } catch (error) {
@@ -242,6 +249,17 @@ function aggiornaPermessi(
   return grants.length + cambiati;
 }
 
+/** LOG_FOLD.PATH -> folder id (first row wins). */
+function indicizzaCartelle(db: AzioniInfraDeps['db']): Map<string, string> {
+  const perPercorso = new Map<string, string>();
+  for (const row of db.tables[TABLE.LOG_FOLD]?.getAllRows() ?? []) {
+    const percorso = CellValueCoercion.toText(row[COL_LOG_FOLD.PATH]);
+    const id = CellValueCoercion.toText(row['ID']);
+    if (percorso !== '' && id !== '' && !perPercorso.has(percorso)) perPercorso.set(percorso, id);
+  }
+  return perPercorso;
+}
+
 /**
  * Realigns the files selected from LOG_DOCS (`criteri`, optional `target` =
  * CONF_DOC.ID) AND the folders that hold them (LOG_FOLD.PATH = LOG_DOCS.PATH)
@@ -268,14 +286,7 @@ function riallineaPermessiDaConf(
     target === '' ? criteri : { ...criteri, ID_GEN: target }
   );
   const confRows = db.tables[TABLE.CONF_DOC]?.getAllRows() ?? [];
-  const cartellePerPercorso = new Map<string, string>();
-  for (const row of db.tables[TABLE.LOG_FOLD]?.getAllRows() ?? []) {
-    const percorso = CellValueCoercion.toText(row[COL_LOG_FOLD.PATH]);
-    const id = CellValueCoercion.toText(row['ID']);
-    if (percorso !== '' && id !== '' && !cartellePerPercorso.has(percorso)) {
-      cartellePerPercorso.set(percorso, id);
-    }
-  }
+  const cartellePerPercorso = indicizzaCartelle(db);
   const rango = (permesso: string): number =>
     RANK[DRIVE_ROLE_BY_PERMESSO[permesso] ?? 'reader'] ?? 1;
   const desiderati = new Map<string, Map<string, string>>();

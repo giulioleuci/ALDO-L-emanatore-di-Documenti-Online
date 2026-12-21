@@ -80,6 +80,7 @@ test('doc-gen: 2-hop VARIAZIONI_CATTEDRA chain resolves the generated CDU to the
   const service = new DocumentGenerationService({
     db,
     drive,
+    logger: new LoggerService(),
     contextBuilder: composeContextBuilder(db),
     strategyFactory: {
       resolve: () => new DocumentoGenericoGeneratorStrategy(templates)

@@ -63,7 +63,7 @@ function sample(): SharedTestDatabase {
 function recordingProperties(
   fixtureVersion: string | null = null,
   staticAttachmentFileId: string | null = 'static-attachment'
-): IPropertiesFacade & { set: jest.Mock<void, [string, string]> } {
+): Omit<IPropertiesFacade, 'set'> & { set: jest.Mock<void, [string, string]> } {
   const values = new Map<string, string>();
   if (fixtureVersion !== null) values.set(PROP_ONLINETEST_FIXTURE_VERSION, fixtureVersion);
   if (staticAttachmentFileId !== null) {

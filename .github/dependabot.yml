@@ -11,3 +11,7 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # @babel/preset-* 8 needs @babel/core 8 together; upgrade in one dedicated change
+      - dependency-name: "@babel/*"
+        update-types: [version-update:semver-major]

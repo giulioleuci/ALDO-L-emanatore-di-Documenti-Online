@@ -1,3 +1,4 @@
+import { BUILD_INFO } from './version';
 import type { IDriveFacade } from '../application/ports/IDriveFacade';
 import type { IGmailFacade } from '../application/ports/IGmailFacade';
 import type { ITemplateEngine } from '../application/ports/ITemplateEngine';
@@ -641,6 +642,7 @@ export function initAldo(
 ): ServiceContainer {
   if (runtime !== null) return runtime;
   const logger = ServiceFactory.getLogger();
+  logger.info(BUILD_INFO);
   const properties = props ?? new ScriptPropertiesFacade();
   const spreadsheetService = ServiceFactory.getSpreadsheetService();
   const masterId = masterSpreadsheetId ?? spreadsheetService.getActiveStandard().getId();

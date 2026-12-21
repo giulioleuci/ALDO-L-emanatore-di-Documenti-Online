@@ -1,5 +1,18 @@
 const path = require('path');
+const fs = require('fs');
+const webpack = require('webpack');
+const { execSync } = require('child_process');
 const GasPlugin = require('gas-webpack-plugin');
+// Build identity logged at initAldo(): ALDO semver + commit count (build number), GLF vendor version.
+const sh = (cmd) => {
+  try {
+    return execSync(cmd, { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'unknown';
+  }
+};
+const buildInfo = `aldo ${require('./package.json').version}+${sh('git rev-list --count HEAD')} (${sh('git rev-parse --short HEAD')}) · glf ${fs.readFileSync(path.join(__dirname, 'vendor/VERSION'), 'utf8').trim()}`;
+
 const TerserPlugin = require('minimizer-webpack-plugin');
 
 // `instrument: true` is used ONLY for the onlinetests webpack entry (see onlinetestsConfig
@@ -65,6 +78,7 @@ module.exports = (env) => {
       ]
     },
     plugins: [
+      new webpack.DefinePlugin({ __BUILD_INFO__: JSON.stringify(buildInfo) }),
       new GasPlugin({
         autoGlobalExportsFiles: [path.resolve(__dirname, 'src/index.ts')],
         comment: false

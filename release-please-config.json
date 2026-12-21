@@ -1,0 +1,5 @@
+{
+  "packages": {
+    ".": { "release-type": "node", "component": "aldo", "include-component-in-tag": true }
+  }
+}

@@ -47,7 +47,7 @@
     "babel-plugin-istanbul": "^8.0.0",
     "dependency-cruiser": "^18.9.1",
     "es-toolkit": "^1.54.0",
-    "eslint": "^9.39.2",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-sonarjs": "^4.2.3",
     "fuse.js": "^7.5.0",

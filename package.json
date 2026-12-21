@@ -40,7 +40,7 @@
     "@babel/preset-env": "^7.29.2",
     "@babel/preset-typescript": "^7.27.1",
     "@eslint/js": "^9.39.2",
-    "@google/clasp": "^2.4.2",
+    "@google/clasp": "^3.4.1",
     "@types/google-apps-script": "^1.0.99",
     "@types/jest": "^30.0.0",
     "babel-loader": "^9.1.3",

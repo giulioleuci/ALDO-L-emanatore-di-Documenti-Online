@@ -133,7 +133,7 @@ export declare class TriggerService {
      */
     _determineTriggerType(trigger: {
         getEventType(): GoogleAppsScript.Script.EventType | string;
-    }): "other" | "time_based" | "document_open" | "document_edit" | "form_submit" | "spreadsheet_change" | "calendar_event_updated" | "unknown";
+    }): "time_based" | "document_open" | "document_edit" | "form_submit" | "spreadsheet_change" | "calendar_event_updated" | "other" | "unknown";
     /**
      * @description Schedules a one-time execution at an absolute Date/Time.
      * @param {string} functionName Target function identifier.

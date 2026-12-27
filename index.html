@@ -127,6 +127,39 @@ footer small{display:block;color:var(--soft);font-size:1rem}
   section{padding-block:4rem}
 }
 @media (max-width:30rem){.mail,.sheet{padding:1.1rem}.two>div,.bento article{padding:1.5rem}.sheet table{min-width:0;font-size:.74rem}.sheet th,.sheet td{padding:.45rem .15rem}}
+
+.flowcard{background:var(--card);color:var(--text);border-radius:var(--r);padding:1.5rem;box-shadow:0 30px 70px -20px #021a3799;font-size:1rem}
+.flowcard div{border-radius:14px;background:var(--mist);padding:1rem 1.25rem}
+.flowcard b{display:block;font:750 1.35rem Display,system-ui,sans-serif}
+.flowcard .core{background:var(--orange);color:var(--on-orange)}
+.flowcard i{display:block;width:4px;height:1.4rem;background:var(--line);margin:0 auto;position:relative}
+.flowcard i::after{content:"";position:absolute;left:-4px;bottom:0;border:6px solid transparent;border-top-color:var(--line);border-bottom:0}
+.cap{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:0 4rem;margin-top:3rem}
+.cap li{border-top:2px solid var(--line)}
+.cap a{display:block;padding:1.4rem 0;text-decoration:none;color:var(--text)}
+.cap a:hover b{text-decoration:underline}
+.cap b{display:block;font:750 1.45rem Display,system-ui,sans-serif;color:var(--link)}
+.cap span{color:var(--soft)}
+.duo{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;margin-bottom:4rem}
+.duo>div{background:var(--card);border-radius:var(--r);padding:2rem;border:1px solid var(--line)}
+.data{width:100%;border-collapse:collapse;background:var(--card);font-size:1rem}
+.data th,.data td{border:1px solid var(--line);padding:.8rem;text-align:left;vertical-align:top}
+.data .w{background:color-mix(in srgb,var(--orange) 26%,transparent);font-weight:700}
+.data .r{background:var(--mist)}
+.data .n{color:var(--soft)}
+.wide table{min-width:40rem}
+.sub2{margin:3.5rem 0 1rem;font-size:1.9rem}
+.fields{display:grid;gap:1rem}
+.fields>div{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.fields>div>*{padding:1.25rem 1.5rem;background:var(--card);min-width:0}
+.fields code{background:var(--mist);font:600 .95rem ui-monospace,monospace;overflow-wrap:anywhere}
+.fields small{display:block;color:var(--soft);margin-bottom:.35rem}
+.letter{width:100%;max-width:40rem;border:1px solid var(--line);border-radius:14px;background:#f4f4f4;height:52rem;display:block}
+@media (max-width:62rem){.cap,.duo,.fields>div{grid-template-columns:minmax(0,1fr)}}
+.mailrow{display:grid;grid-template-columns:minmax(0,40rem) minmax(0,1fr);gap:2.5rem;align-items:start}
+.legend dt{font:750 1.2rem Display,system-ui,sans-serif;border-top:2px solid var(--line);padding-top:1rem}
+.legend dd{color:var(--soft);padding-block:.25rem 1.25rem}
+@media (max-width:62rem){.mailrow{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -136,59 +169,143 @@ footer small{display:block;color:var(--soft);font-size:1rem}
   <header class="wrap">
     <span class="brand"><img src="logo.png" width="44" height="43" alt=""> ALDO</span>
     <nav aria-label="Sezioni della pagina">
-      <a href="#carenze">Carenze</a>
-      <a href="#condotta">Condotta</a>
-      <a href="#documenti">Documenti</a>
+      <a href="#cosa">Cosa fa</a>
+      <a href="#ruoli">Ruoli e permessi</a>
+      <a href="#storico">Storico</a>
+      <a href="#esempi">Esempi</a>
       <a href="#privacy">Privacy</a>
     </nav>
   </header>
   <div class="wrap hero">
     <div>
       <h1>La burocrazia fa i compiti da sola</h1>
-      <p class="sub">Verbali, condotta, carenze alle famiglie: ALDO li prepara dai fogli Google della scuola.</p>
+      <p class="sub">Documenti, email e permessi della scuola, preparati a partire dai fogli Google che già compilate.</p>
       <div class="btns">
-        <a class="btn go" href="#carenze">Guarda come funziona</a>
-        <a class="btn" href="#privacy">Privacy e permessi</a>
+        <a class="btn go" href="#cosa">Cosa fa ALDO</a>
+        <a class="btn" href="#esempi">Vedi gli esempi</a>
       </div>
     </div>
-    <div>
-      <div class="mail">
-        <p class="from">Ai genitori di Sofia Ferrari, in copia il coordinatore</p>
-        <h2>Comunicazione insufficienze, Consiglio di Classe del 12 novembre</h2>
-        <p>Di seguito le materie con insufficienze, le eventuali assenze rilevanti e le annotazioni del Consiglio.</p>
-        <table>
-          <tr><th scope="col">Materia</th><th scope="col">Voto</th></tr>
-          <tr class="in" style="--d:.3s"><td>Matematica</td><td>5</td></tr>
-          <tr class="in" style="--d:.55s"><td>Inglese</td><td>4</td></tr>
-        </table>
-        <div class="box in" style="--d:.8s"><b>Assenze:</b> numero elevato di assenze.</div>
-        <div class="box in" style="--d:1.05s"><b>Note del Consiglio:</b> si consiglia lo sportello di recupero.</div>
-      </div>
-      <p class="fine">Esempio semplificato, con nomi e voti inventati.</p>
+    <div class="flowcard">
+      <div><b>I fogli della scuola</b>Docenti, classi, alunni, incarichi, supplenze.</div>
+      <i aria-hidden="true"></i>
+      <div class="core"><b>ALDO</b>Compone, condivide, spedisce e annota.</div>
+      <i aria-hidden="true"></i>
+      <div><b>Il lavoro fatto</b>Documenti e cartelle con i permessi giusti, email ai docenti e alle famiglie.</div>
     </div>
   </div>
 </div>
 
 <main id="contenuto">
-<section id="carenze">
+<section id="cosa">
   <div class="wrap">
-    <h2>Dal consiglio di classe alla casella delle famiglie</h2>
-    <p class="lead">Le insufficienze si raccolgono durante i consigli di classe. ALDO le trasforma in una email personale per ogni studente, senza ricopiare nulla.</p>
-    <ol class="path">
-      <li><h3>Il foglio è pronto</h3><p>Per ogni classe, un foglio Google con studenti e materie, condiviso con il consiglio.</p></li>
-      <li><h3>Si compila in consiglio</h3><p>Insufficienze, assenze rilevanti e annotazioni, studente per studente.</p></li>
-      <li><h3>ALDO raccoglie</h3><p>Con "Importazioni" i fogli di tutte le classi finiscono in un unico elenco.</p></li>
-      <li><h3>Partono le email</h3><p>Ai genitori di chi ha segnalazioni, con il coordinatore in copia.</p></li>
-      <li><h3>Resta la traccia</h3><p>ALDO annota la data di invio e non spedisce due volte la stessa comunicazione.</p></li>
-    </ol>
-    <p class="lead" style="margin-bottom:0">Prima dell'invio vero potete attivare la modalità prova: tutte le email arrivano solo al proprietario del foglio principale, così controllate testi e nomi.</p>
+    <h2>Cosa fa ALDO</h2>
+    <p class="lead">Sette cose, dalla più visibile a quella che lavora dietro le quinte.</p>
+    <ul class="cap">
+      <li><a href="#modelli"><b>Genera documenti da modelli</b><span>Piani di lavoro, verbali, fogli per la valutazione della condotta e altro.</span></a></li>
+      <li><a href="#email"><b>Invia le email</b><span>Ai docenti per documenti e cartelle pronti, ai genitori per le carenze.</span></a></li>
+      <li><a href="#ruoli"><b>Gestisce i ruoli</b><span>Sa chi è il coordinatore di classe, il referente, il supplente.</span></a></li>
+      <li><a href="#ruoli"><b>Assegna i permessi</b><span>Lettura e scrittura su file e cartelle, in automatico.</span></a></li>
+      <li><a href="#storico"><b>Dà continuità ai documenti</b><span>Il PDP di quest'anno resta collegato a quelli precedenti.</span></a></li>
+      <li><a href="#storico"><b>Ricostruisce i dati storici</b><span>Per esempio la continuità didattica di ogni materia.</span></a></li>
+      <li><a href="#campi"><b>Compila campi generici</b><span>Nomi, elenchi e tabelle nei modelli di documenti ed email.</span></a></li>
+    </ul>
   </div>
 </section>
 
-<section id="condotta" class="mist">
+<section id="modelli" class="mist">
   <div class="wrap">
-    <h2>Fogli Google con le tabelle per la valutazione della condotta</h2>
-    <p class="lead">Un foglio per classe, con gli studenti già inseriti e le colonne delle discipline. Ognuno compila la sua parte. Provate a cambiare ruolo.</p>
+    <h2>Documenti da modelli</h2>
+    <p class="lead">La scuola scrive il modello una volta, in Google Documenti o Fogli. ALDO ne produce una copia compilata per ogni classe, docente, materia, dipartimento o alunno.</p>
+    <ol class="path">
+      <li><h3>Scrivete il modello</h3><p>Testo vostro, con i campi al posto di nomi e classi.</p></li>
+      <li><h3>Dite a chi serve</h3><p>Una riga di configurazione: per chi, in quale cartella, con quali permessi.</p></li>
+      <li><h3>Avviate dal menu</h3><p>"Generazione documenti", nel foglio della scuola.</p></li>
+      <li><h3>ALDO compila</h3><p>Copia il modello, riempie i campi, archivia e condivide.</p></li>
+      <li><h3>Niente doppioni</h3><p>Se un documento esiste già non lo ricrea, salvo che lo permettiate.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="email">
+  <div class="wrap">
+    <h2>Email ai docenti e alle famiglie</h2>
+    <p class="lead">I testi li decidete voi. ALDO sceglie i destinatari e inserisce link, dati e tabelle di ciascuno.</p>
+    <div class="duo">
+      <div><h3>Ai docenti: è tutto pronto</h3><p>Ognuno riceve i collegamenti ai documenti e alle cartelle che lo riguardano: i materiali prima del consiglio di classe al coordinatore, i file di fine anno a chi insegna in quelle classi.</p></div>
+      <div><h3>Ai genitori: le carenze</h3><p>Dopo il consiglio di classe parte una email personale con materie insufficienti, assenze rilevanti e annotazioni, con il coordinatore in copia.</p></div>
+    </div>
+    <h3 class="sub2" style="margin-top:0">Il percorso di una carenza</h3>
+    <ol class="path">
+      <li><h3>Il foglio è pronto</h3><p>Per ogni classe, con studenti e materie, condiviso con il consiglio.</p></li>
+      <li><h3>Si compila in consiglio</h3><p>Insufficienze, assenze e note, studente per studente.</p></li>
+      <li><h3>ALDO raccoglie</h3><p>Con "Importazioni" i fogli di tutte le classi finiscono in un unico elenco.</p></li>
+      <li><h3>Prova, poi invio</h3><p>In modalità prova le email arrivano solo al proprietario del foglio principale.</p></li>
+      <li><h3>Resta la traccia</h3><p>Data annotata, registro aggiornato, nessun doppio invio.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="ruoli" class="mist">
+  <div class="wrap">
+    <h2>Ruoli e permessi senza condividere a mano</h2>
+    <p class="lead">Nei permessi scrivete un ruolo, non un nome. ALDO cerca chi lo ricopre in quella classe e a quella data, supplenti compresi, e condivide file e cartelle con quella persona.</p>
+    <div class="scroll wide" tabindex="0" role="region" aria-label="Esempio di permessi per ruolo">
+      <table class="data">
+        <tr><th scope="col">Documento</th><th scope="col">Coordinatore di classe</th><th scope="col">Consiglio di classe</th><th scope="col">Docente della materia</th><th scope="col">Referente BES</th></tr>
+        <tr><th scope="row">Verbale del consiglio</th><td class="w">Scrive</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+        <tr><th scope="row">Piano di lavoro di classe</th><td class="w">Scrive</td><td class="r">Legge</td><td class="n">No</td><td class="n">No</td></tr>
+        <tr><th scope="row">Relazione finale</th><td class="n">No</td><td class="n">No</td><td class="w">Scrive</td><td class="n">No</td></tr>
+        <tr><th scope="row">Piano personalizzato</th><td class="w">Scrive</td><td class="n">No</td><td class="n">No</td><td class="r">Legge</td></tr>
+      </table>
+    </div>
+    <p class="note" style="color:var(--soft)">Esempio di configurazione: ogni scuola stabilisce la propria.</p>
+    <div class="points">
+      <div><h3>Gli incarichi</h3><p>Coordinatori, referenti, tutor, rappresentanti, responsabili di dipartimento: si indicano nei fogli e valgono per documenti ed email.</p></div>
+      <div><h3>Le supplenze</h3><p>Prima le supplenze, poi le variazioni di cattedra, infine l'assegnazione di inizio anno.</p></div>
+      <div><h3>Quando cambia qualcosa</h3><p>Potete riallineare, ridurre o revocare i permessi, e a fine anno portare tutto in sola lettura.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="storico">
+  <div class="wrap">
+    <h2>Gli anni passati non si perdono</h2>
+    <p class="lead">Ogni anno scolastico ha il suo foglio. ALDO li legge insieme e ricollega documenti e dati.</p>
+    <div class="duo">
+      <div><h3>Continuità dei documenti</h3><p>Accanto al PDP di quest'anno ALDO ritrova quelli degli anni precedenti dello stesso alunno e li segnala al coordinatore. Può anche aprirli al consiglio di classe attuale.</p></div>
+      <div><h3>Dati ricostruiti</h3><p>Per la classe: chi ha insegnato ogni materia, titolare e insegnante tecnico pratico. Per l'alunno: classi, carenze e piani anno per anno.</p></div>
+    </div>
+    <div class="scroll wide" tabindex="0" role="region" aria-label="Esempio di continuità didattica">
+      <table class="data">
+        <caption style="text-align:left;color:var(--soft);padding-bottom:.6rem">Continuità didattica di una classe (dati inventati)</caption>
+        <tr><th scope="col">Materia</th><th scope="col">Docente di quest'anno</th><th scope="col">Stesso da 2 anni</th><th scope="col">Stesso da 3 anni</th></tr>
+        <tr><th scope="row">Fisica</th><td>Prof. Neri Paolo</td><td>No</td><td>No</td></tr>
+        <tr><th scope="row">Informatica</th><td>Prof.ssa Verdi Elena</td><td class="w">Sì</td><td class="w">Sì</td></tr>
+        <tr><th scope="row">Lingua inglese</th><td>Prof.ssa Bianchi Anna</td><td class="w">Sì</td><td>No</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="campi" class="mist">
+  <div class="wrap">
+    <h2>Campi generici: un modello vale per tutti</h2>
+    <p class="lead">Nel modello di un documento o di una email scrivete un campo tra doppie graffe. ALDO lo sostituisce con il dato giusto: una parola, un elenco, un'intera tabella, anche solo se si verifica una condizione.</p>
+    <div class="fields">
+      <div><p><small>Nel modello</small><code>Consiglio della {{focus.classe.nome}}</code></p><p><small>Nel documento</small>Consiglio della 3A INF</p></div>
+      <div><p><small>Nel modello</small><code>{{focus.classe.consiglio.elencoDescrizione}}</code></p><p><small>Nel documento</small>Prof.ssa Bianchi Anna, prof.ssa Ferri Lucia e prof. Neri Paolo</p></div>
+      <div><p><small>Nel modello, in una riga di tabella</small><code>{{#tablerow_loop:focus.classe.consiglio.elenco}}{{appellativoCompleto}},{{materieDescrizione}}</code></p><p><small>Nel documento</small>Una riga per ogni docente del consiglio, con le sue materie</p></div>
+    </div>
+    <p class="note" style="color:var(--soft)">Allo stesso modo si ottengono studenti, rappresentanti, statistiche, carenze, piani e dipartimenti.</p>
+  </div>
+</section>
+
+<section id="esempi">
+  <div class="wrap">
+    <h2>Esempi concreti</h2>
+    <p class="lead">Che cosa trovano sul tavolo, o nella posta, docenti e famiglie.</p>
+    <h3 class="sub2">Fogli Google con le tabelle per la valutazione della condotta</h3>
+    <p class="lead">Un foglio per classe, con gli studenti già inseriti. Ogni colonna di materia è riservata ai suoi docenti, il coordinatore interviene su tutte. Provate a cambiare ruolo.</p>
     <div class="sheet">
       <fieldset class="who">
         <legend>Chi sta compilando?</legend>
@@ -206,36 +323,27 @@ footer small{display:block;color:var(--soft);font-size:1rem}
         </table>
       </div>
     </div>
-    <div class="points">
-      <div><h3>Colonne riservate</h3><p>Ogni colonna di materia è riservata ai suoi docenti, anche supplenti. Il coordinatore interviene su tutte.</p></div>
-      <div><h3>Voto di comportamento</h3><p>Il foglio del voto riunisce i criteri, come rispetto, puntualità e collaborazione, e calcola la media secondo il vostro modello.</p></div>
-      <div><h3>Anche le competenze</h3><p>Con lo stesso metodo si preparano i fogli per la certificazione delle competenze.</p></div>
-    </div>
-  </div>
-</section>
 
-<section id="documenti">
-  <div class="wrap">
-    <h2>Un modello vostro, un documento per ciascuno</h2>
-    <p class="lead">Scrivete il modello in Google Documenti o Fogli, con i segnaposto al posto di nomi e classi. ALDO lo compila, lo mette nella cartella giusta e lo condivide.</p>
+    <h3 class="sub2">Altri documenti</h3>
     <div class="bento">
-      <article class="w4 blue"><h3>Verbali dei consigli di classe</h3><p>Già intestati, con consiglio, coordinatore e alunni. Il coordinatore riceve per email i collegamenti ai materiali prima della riunione.</p></article>
+      <article class="w4 blue"><h3>Verbali dei consigli di classe</h3><p>Già intestati, con consiglio, coordinatore e alunni.</p></article>
       <article class="orange"><h3>PDP, PEI, PFP</h3><p>Un fascicolo per ogni alunno che ne ha bisogno.</p></article>
-      <article class="w3"><h3>Documento del 15 maggio</h3><p>Con le tabelle raccolte dai piani di lavoro della classe.</p></article>
-      <article class="w3"><h3>Piani, programmi, relazioni</h3><p>Cartelle e file pronti per docenti, classi e dipartimenti, con i link spediti a chi deve compilarli.</p></article>
+      <article><h3>Piani di lavoro</h3><p>Per classe o docente, da compilare.</p></article>
+      <article><h3>Documento del 15 maggio</h3><p>Con le tabelle raccolte dai piani di lavoro.</p></article>
+      <article><h3>Programmi e relazioni</h3><p>Per ogni materia, a chi la insegna.</p></article>
     </div>
-  </div>
-</section>
 
-<section class="mist">
-  <div class="wrap">
-    <h2>Email che non scappano di mano</h2>
-    <p class="lead">A coordinatori, docenti, consigli di classe, alunni o famiglie, con testi decisi da voi.</p>
-    <div class="guard">
-      <div><h3>Niente reinvii per errore</h3><p>Se un invio è già riuscito, il destinatario viene saltato, salvo che abbiate permesso il reinvio.</p></div>
-      <div><h3>Registro completo</h3><p>Destinatari, data, esito, allegati e testo. La verifica segnala gli indirizzi che hanno respinto il messaggio (non per gli invii "no-reply").</p></div>
-      <div><h3>Titolari e supplenti</h3><p>ALDO guarda chi insegna a quella data e scrive al titolare, al supplente o a entrambi, come avete stabilito.</p></div>
-      <div><h3>Invii numerosi</h3><p>Lavora a blocchi e riprende da solo. Se raggiunge il limite giornaliero di Gmail si ferma, e rilanciandolo riparte da dove era.</p></div>
+    <h3 class="sub2">L'email che riceve una famiglia</h3>
+    <p class="lead">Prodotta da ALDO con il modello per le carenze usato a scuola. Studente, voti e note sono inventati.</p>
+    <div class="mailrow">
+      <iframe class="letter" src="esempio-carenze.html" title="Esempio di email di comunicazione delle insufficienze"></iframe>
+      <dl class="legend">
+        <dt>Oggetto</dt><dd>Nome dello studente e data del consiglio, inseriti da ALDO.</dd>
+        <dt>Carenze rilevate</dt><dd>Le materie e i voti segnati in consiglio di classe.</dd>
+        <dt>Assenze</dt><dd>L'avviso compare solo se il consiglio lo ha indicato.</dd>
+        <dt>Note</dt><dd>L'annotazione scritta per quello studente.</dd>
+        <dt>Destinatari</dt><dd>I genitori, con il coordinatore di classe in copia.</dd>
+      </dl>
     </div>
   </div>
 </section>
@@ -287,6 +395,12 @@ document.querySelector('.who').addEventListener('change', ({ target }) =>
   boxes.forEach((box) => {
     box.disabled = target.value !== 'all' && box.closest('td').cellIndex - 1 !== Number(target.value);
   }));
+
+const letter = document.querySelector('.letter');
+const fit = () => { letter.style.height = letter.contentDocument.body.scrollHeight + 16 + 'px'; };
+letter.addEventListener('load', fit);
+addEventListener('resize', fit);
+if (letter.contentDocument.readyState === 'complete') fit();
 </script>
 </body>
 </html>

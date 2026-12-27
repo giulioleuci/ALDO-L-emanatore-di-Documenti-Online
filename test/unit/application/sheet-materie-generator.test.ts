@@ -357,8 +357,8 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     expect(roles.subjectCduVariants.map((v) => v.meta.materiaCorrente)).toEqual(['LAB', 'LAB']);
     expect(sheets.protectCalls.map((c) => c.description)).toEqual(
       expect.arrayContaining([
-        'Colonna materia LAB.GRUPPO_A (10 §9)',
-        'Colonna materia LAB.GRUPPO_B (10 §9)'
+        'Colonna materia LAB.GRUPPO_A (10 §9 v2 SPECIFICA)',
+        'Colonna materia LAB.GRUPPO_B (10 §9 v2 SPECIFICA)'
       ])
     );
   });
@@ -938,7 +938,7 @@ describe('riallineaProtezioni', () => {
       ({ id, editors }) => editors.users?.join() !== generate[id]!.editors?.users?.join()
     );
     expect(changed.map(({ id, editors }) => [generate[id]!.description, editors.users])).toEqual([
-      ['Colonna materia FISI (10 §9)', ['verdi@school.it', 'rossi@school.it']]
+      ['Colonna materia FISI (10 §9 v2)', ['verdi@school.it', 'rossi@school.it']]
     ]);
   });
 
@@ -951,10 +951,20 @@ describe('riallineaProtezioni', () => {
     ]);
   });
 
-  test('a tab without ALDO protections is refused and nothing is written', () => {
+  test.each<[string, (p: SpreadsheetProtectedRange) => SpreadsheetProtectedRange]>([
+    ['missing', (p) => ({ ...p, description: 'manuale' })],
+    [
+      'in the old sigla-only format',
+      (p) => ({ ...p, description: p.description.replace(' v2', '') })
+    ],
+    [
+      'cut to some rows',
+      (p) => ({ ...p, range: { ...(p.range as object), startRowIndex: 0, endRowIndex: 1 } })
+    ]
+  ])('protections %s are refused and nothing is written', (_caso, altera) => {
     const { sheets, riallinea } = genera('5A');
-    sheets.protectedRanges = [{ ...sheets.protectedRanges[0]!, description: 'manuale' }];
-    expect(riallinea).toThrow('fogli senza protezioni ALDO (Sheet1)');
+    sheets.protectedRanges = sheets.protectedRanges.map(altera);
+    expect(riallinea).toThrow('protezioni ALDO assenti, superate o alterate (Sheet1)');
     expect(sheets.updates).toEqual([]);
     expect(sheets.protectCalls).toEqual([]);
   });
@@ -962,8 +972,8 @@ describe('riallineaProtezioni', () => {
   test('the protection description carries specificity and partner class', () => {
     expect(genera('1F').generate.map((c) => c.description)).toEqual(
       expect.arrayContaining([
-        'Colonna materia FISI [1F-LSO] (10 §9)',
-        'Colonna materia FISI [1F-LSS] (10 §9)'
+        'Colonna materia FISI [1F-LSO] (10 §9 v2)',
+        'Colonna materia FISI [1F-LSS] (10 §9 v2)'
       ])
     );
   });

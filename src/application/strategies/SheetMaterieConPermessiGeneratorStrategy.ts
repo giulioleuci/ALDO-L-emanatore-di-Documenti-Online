@@ -40,20 +40,24 @@ export function protectionGestioneSupplenti(config: ConfigurazioneDocumento): Ge
 
 const COLONNE_NON_MATERIA = 'Colonne non materia (solo coordinatore)';
 const FOGLIO_SENZA_MATERIE = 'Foglio senza materie (solo coordinatore)';
-const COLONNA_MATERIA = /^Colonna materia (.+?)(?: \[(.+)\])? \(10 §9\)$/;
+const PREFISSO_COLONNA = 'Colonna materia ';
+/** `v2` = full identity; the unversioned `(10 §9)` form carried the sigla only and cannot be realigned. */
+const COLONNA_MATERIA = /^Colonna materia (.+?)(?: \[(.+)\])? \(10 §9 v2(?: (SPECIFICA))?\)$/;
 
 /** Carries the full column identity: once the placeholder is rendered, realignment has no other source for it. */
-function descrizioneColonna({ sigla, specificita, classeId }: MateriaColumn): string {
+function descrizioneColonna({ sigla, specificita, classeId, kind }: MateriaColumn): string {
   const id = specificita === undefined ? sigla : `${sigla}.${specificita}`;
-  return `Colonna materia ${id}${classeId === undefined ? '' : ` [${classeId}]`} (10 §9)`;
+  const classe = classeId === undefined ? '' : ` [${classeId}]`;
+  return `${PREFISSO_COLONNA}${id}${classe} (10 §9 v2${kind === undefined ? '' : ` ${kind}`})`;
 }
 
 /** Inverse of `descrizioneColonna`; undefined for any other description. */
 function materiaDaDescrizione(descrizione: string): MateriaColumn | undefined {
-  const [, id, classeId] = COLONNA_MATERIA.exec(descrizione) ?? [];
+  const [, id, classeId, kind] = COLONNA_MATERIA.exec(descrizione) ?? [];
   if (id === undefined) return undefined;
   return {
     ...parseMateriaColumnId(id, classeId),
+    ...(kind === undefined ? {} : { kind: 'SPECIFICA' as const }),
     header: id,
     isSpecial: id === 'REL' || id === 'REL/ALT'
   };
@@ -197,8 +201,9 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
 
   /**
    * Re-resolves today's teachers for a sheet generated earlier and updates its
-   * protections in place. Throws when a tab has none (generated before every tab
-   * was protected): its subject columns are unknown, so it must be regenerated.
+   * protections in place. Throws when a tab's protections are missing, in the old
+   * format or no longer cover every row: who may edit what is then unknown, so the
+   * document must be regenerated.
    */
   riallineaProtezioni(fileId: string, cdu: Cdu, config: ConfigurazioneDocumento): void {
     const sheets = this.sheets.getSheetInfo(fileId, { includeHidden: true });
@@ -208,12 +213,26 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
         ({ description }) =>
           description === COLONNE_NON_MATERIA ||
           description === FOGLIO_SENZA_MATERIE ||
-          COLONNA_MATERIA.test(description)
+          description.startsWith(PREFISSO_COLONNA)
       );
-    const scoperti = sheets.filter((s) => !protezioni.some((p) => p.sheetName === s.name));
-    if (scoperti.length > 0) {
+    const inaffidabili = sheets.filter(({ name, gridProperties: { rowCount = Infinity } }) => {
+      const delFoglio = protezioni.filter((p) => p.sheetName === name);
+      return (
+        delFoglio.length === 0 ||
+        delFoglio.some(({ description, range }) => {
+          const { startRowIndex = 0, endRowIndex = Infinity } = range as {
+            startRowIndex?: number;
+            endRowIndex?: number;
+          };
+          const superata =
+            description.startsWith(PREFISSO_COLONNA) && !COLONNA_MATERIA.test(description);
+          return superata || startRowIndex > 0 || endRowIndex < rowCount;
+        })
+      );
+    });
+    if (inaffidabili.length > 0) {
       throw new PipelineError(
-        `fogli senza protezioni ALDO (${scoperti.map((s) => s.name).join(', ')}): rigenerare il documento`
+        `protezioni ALDO assenti, superate o alterate (${inaffidabili.map((s) => s.name).join(', ')}): rigenerare il documento`
       );
     }
     const coordinatori = this.coordinatori(cdu);

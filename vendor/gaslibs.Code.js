@@ -17202,6 +17202,50 @@ class SpreadsheetGridManager {
       replies: result.replies
     };
   }
+
+
+
+
+
+
+  updateProtectedRanges(spreadsheetId, updates) {
+    const updatesArray = Array.isArray(updates) ? updates : [updates];
+    if (updatesArray.length === 0) {
+      return {
+        spreadsheetId,
+        updatedCount: 0
+      };
+    }
+    const runningUser = Session.getEffectiveUser().getEmail();
+    const requests = updatesArray.map(({
+      id,
+      editors,
+      warningOnly
+    }) => ({
+      updateProtectedRange: {
+        protectedRange: {
+          protectedRangeId: id,
+          warningOnly: warningOnly || false,
+          editors: {
+            ...editors,
+            users: [...new Set([...(editors.users || []), runningUser])].filter(Boolean)
+          }
+        },
+        fields: 'editors,warningOnly'
+      }
+    }));
+    const result = this.facade._executeWithRetry(() => Sheets.Spreadsheets.batchUpdate({
+      requests
+    }, spreadsheetId), {
+      spreadsheetId,
+      requestCount: requests.length
+    }, 3);
+    this._logger.info(`Updated ${updatesArray.length} protected range(s)`);
+    return {
+      spreadsheetId: result.spreadsheetId,
+      updatedCount: updatesArray.length
+    };
+  }
   protectRanges(spreadsheetId, protectionRequests, options = {}) {
     const requestsArray = Array.isArray(protectionRequests) ? protectionRequests : [protectionRequests];
     const globalEditors = options.globalEditors || {};
@@ -17511,7 +17555,7 @@ class SpreadsheetService extends GoogleService {
       methods: ['updateRanges', 'getRanges', 'appendRows', 'insertRow', 'getLastError', 'clearRanges']
     }, {
       manager: this._gridManager,
-      methods: ['formatRanges', 'setColumnWidths', 'createSheets', 'deleteSheets', 'deleteRow', 'deleteColumn', 'deleteRows', 'expandSheetGrid', 'getProtectedRanges', 'deleteProtectedRanges', 'protectRanges']
+      methods: ['formatRanges', 'setColumnWidths', 'createSheets', 'deleteSheets', 'deleteRow', 'deleteColumn', 'deleteRows', 'expandSheetGrid', 'getProtectedRanges', 'deleteProtectedRanges', 'updateProtectedRanges', 'protectRanges']
     }, {
       manager: this._hybridManager,
       methods: ['createSpreadsheet', 'openStandard', 'getActiveStandard', 'getStandardApp', 'flushBatch', '_verifyAdvancedSheets']

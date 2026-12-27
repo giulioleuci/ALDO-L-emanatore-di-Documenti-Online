@@ -1355,6 +1355,11 @@ declare global {
     sheetName: string;
     warningOnly: boolean;
   }
+  interface SpreadsheetProtectionUpdate {
+    id: number;
+    editors: { users?: string[]; groups?: string[]; domainUsersCanEdit?: boolean };
+    warningOnly?: boolean;
+  }
   interface SpreadsheetCreateSheetRequest {
     title: string;
     index?: number;
@@ -1415,6 +1420,11 @@ declare global {
       requests: SpreadsheetProtectRequest | SpreadsheetProtectRequest[],
       options?: SpreadsheetProtectOptions
     ): SpreadsheetProtectResult;
+    /** Replaces the editors of existing protected ranges in one atomic batch; the running user stays an editor. */
+    updateProtectedRanges(
+      spreadsheetId: string,
+      updates: SpreadsheetProtectionUpdate | SpreadsheetProtectionUpdate[]
+    ): { spreadsheetId?: string; updatedCount: number };
     /** Real read-back of protected ranges (Advanced Sheets API `spreadsheets.get`, fields-scoped). Optional `sheetName` filters to a single tab. */
     getProtectedRanges(
       spreadsheetId: string,

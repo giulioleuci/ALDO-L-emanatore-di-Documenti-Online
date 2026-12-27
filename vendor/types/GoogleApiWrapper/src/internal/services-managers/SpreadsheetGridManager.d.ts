@@ -10,6 +10,11 @@ type RangeProtection = {
     warningOnly?: boolean;
     editors?: GoogleAppsScript.Sheets.Schema.Editors;
 };
+type ProtectionUpdate = {
+    id: number;
+    editors: GoogleAppsScript.Sheets.Schema.Editors;
+    warningOnly?: boolean;
+};
 import type { SpreadsheetService } from '../../services/SpreadsheetService.js';
 /**
  * @file GoogleApiWrapper/src/services/managers/SpreadsheetGridManager.js
@@ -96,6 +101,15 @@ export declare class SpreadsheetGridManager {
         spreadsheetId: string | undefined;
         deletedCount: number;
         replies: GoogleAppsScript.Sheets.Schema.Response[] | undefined;
+    };
+    /**
+     * Replaces the editors of existing protected ranges, by id, in one atomic batch: unlike
+     * delete + protectRanges, no range is ever left open. The running user stays an editor,
+     * as with protectRanges.
+     */
+    updateProtectedRanges(spreadsheetId: string, updates: ProtectionUpdate | ProtectionUpdate[]): {
+        spreadsheetId?: string;
+        updatedCount: number;
     };
     protectRanges(spreadsheetId: string, protectionRequests: RangeProtection | RangeProtection[], options?: {
         dryRun?: boolean;

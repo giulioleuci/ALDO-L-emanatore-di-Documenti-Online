@@ -51,7 +51,7 @@ const consumer = JSON.parse(fs.readFileSync(path.join(monorepo, 'tsconfig.consum
 const paths = Object.fromEntries(
   Object.entries(consumer.compilerOptions.paths).map(([name, targets]) => [
     name,
-    targets.map((target) => target.replace(/^\.cache\/types\//, './types/'))
+    targets.map((target) => target.replace(/^(?:\.\/)?\.cache\/types\//, './types/'))
   ])
 );
 fs.writeFileSync(

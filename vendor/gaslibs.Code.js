@@ -10686,7 +10686,7 @@ class ErrorClassifier {
 ;
 function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
 function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
-function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function _toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t || !t) return t; for (var i, o, r = _toPrimitive.call, n = "undefined" != typeof Symbol && null != (i = t[Symbol.toPrimitive]), f = n ? 1 : 2; f--;) if ((n || "function" == typeof (i = "string" === e == !f ? t.valueOf : t.toString)) && ("object" != typeof (o = n ? r.call(i, t, e || "default") : r.call(i, t)) && "function" != typeof o || !o)) return o; throw new TypeError(n ? "@@toPrimitive must return a primitive value." : "Cannot convert object to primitive value"); }
 
 
 
@@ -17346,7 +17346,7 @@ class SpreadsheetMetadataCache {
   _parseRangeToGridRange(rangeA1, sheets) {
     const parts = rangeA1.split('!');
     const sheetName = parts[0].replace(/'/g, '');
-    const range = parts[1] || 'A1';
+    const range = parts[1];
     const sheet = sheets.find(s => s.properties.title === sheetName);
     if (!sheet) {
       throw new Error(`Sheet ${sheetName} not found`);
@@ -17354,6 +17354,10 @@ class SpreadsheetMetadataCache {
     const gridRange = {
       sheetId: sheet.properties.sheetId
     };
+
+    if (!range) {
+      return gridRange;
+    }
     const rangeParts = range.split(':');
     const isColumnOnly = rangeParts.length === 2 && /^[A-Z]+$/.test(rangeParts[0]) && /^[A-Z]+$/.test(rangeParts[1]);
     const isRowOnly = rangeParts.length === 2 && /^\d+$/.test(rangeParts[0]) && /^\d+$/.test(rangeParts[1]);
@@ -19800,7 +19804,7 @@ class UserService {
 ;
 function ServiceFactory_defineProperty(e, r, t) { return (r = ServiceFactory_toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
 function ServiceFactory_toPropertyKey(t) { var i = ServiceFactory_toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
-function ServiceFactory_toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function ServiceFactory_toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t || !t) return t; for (var i, o, r = ServiceFactory_toPrimitive.call, n = "undefined" != typeof Symbol && null != (i = t[Symbol.toPrimitive]), f = n ? 1 : 2; f--;) if ((n || "function" == typeof (i = "string" === e == !f ? t.valueOf : t.toString)) && ("object" != typeof (o = n ? r.call(i, t, e || "default") : r.call(i, t)) && "function" != typeof o || !o)) return o; throw new TypeError(n ? "@@toPrimitive must return a primitive value." : "Cannot convert object to primitive value"); }
 
 
 
@@ -47562,10 +47566,8 @@ class JobExecutor {
         value: result
       };
     } catch (error) {
-      var _progress2;
 
       if (error instanceof TimeoutException) {
-        var _progress;
 
         this._stateManager.releaseLock(); 
         this._stateManager.batchSave({
@@ -47573,7 +47575,7 @@ class JobExecutor {
           resumeState: stamp(progress),
           progress: {
             completed: false,
-            percentage: ((_progress = progress) === null || _progress === void 0 ? void 0 : _progress.percentage) || 0,
+            percentage: (progress === null || progress === void 0 ? void 0 : progress.percentage) || 0,
             timestamp: new Date().getTime()
           }
         });
@@ -47594,7 +47596,7 @@ class JobExecutor {
         } : {}),
         progress: {
           completed: false,
-          percentage: ((_progress2 = progress) === null || _progress2 === void 0 ? void 0 : _progress2.percentage) || 0,
+          percentage: (progress === null || progress === void 0 ? void 0 : progress.percentage) || 0,
           timestamp: new Date().getTime(),
           error: error.message
         }
@@ -52477,7 +52479,7 @@ class ImportConfigurationError extends ImportError {
 ;
 function ImportConfiguration_defineProperty(e, r, t) { return (r = ImportConfiguration_toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
 function ImportConfiguration_toPropertyKey(t) { var i = ImportConfiguration_toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
-function ImportConfiguration_toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function ImportConfiguration_toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t || !t) return t; for (var i, o, r = ImportConfiguration_toPrimitive.call, n = "undefined" != typeof Symbol && null != (i = t[Symbol.toPrimitive]), f = n ? 1 : 2; f--;) if ((n || "function" == typeof (i = "string" === e == !f ? t.valueOf : t.toString)) && ("object" != typeof (o = n ? r.call(i, t, e || "default") : r.call(i, t)) && "function" != typeof o || !o)) return o; throw new TypeError(n ? "@@toPrimitive must return a primitive value." : "Cannot convert object to primitive value"); }
 
 
 
@@ -53944,7 +53946,7 @@ class LoadError extends ImportError {
 ;
 function Loader_defineProperty(e, r, t) { return (r = Loader_toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
 function Loader_toPropertyKey(t) { var i = Loader_toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
-function Loader_toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function Loader_toPrimitive(t, e) { if ("object" != typeof t && "function" != typeof t || !t) return t; for (var i, o, r = Loader_toPrimitive.call, n = "undefined" != typeof Symbol && null != (i = t[Symbol.toPrimitive]), f = n ? 1 : 2; f--;) if ((n || "function" == typeof (i = "string" === e == !f ? t.valueOf : t.toString)) && ("object" != typeof (o = n ? r.call(i, t, e || "default") : r.call(i, t)) && "function" != typeof o || !o)) return o; throw new TypeError(n ? "@@toPrimitive must return a primitive value." : "Cannot convert object to primitive value"); }
 
 
 

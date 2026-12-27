@@ -31,15 +31,14 @@ describe('TemplateEngineFacade — failure branches', () => {
     );
   });
 
-  it('processSheet flattens layouts.columns across every placeholder on success', () => {
-    const service = {
-      processSheet: jest.fn().mockReturnValue({
-        success: true,
-        layouts: [{ columns: ['A', 'B'] }, { columns: ['C'] }]
-      })
-    };
+  it('processSheet returns every layout with its own sheet name on success', () => {
+    const layouts = [
+      { sheetName: '4', columns: ['A', 'B'] },
+      { sheetName: '5', columns: ['C'] }
+    ];
+    const service = { processSheet: jest.fn().mockReturnValue({ success: true, layouts }) };
     const facade = new TemplateEngineFacade(service as never);
-    expect(facade.processSheet('SHEET1', {}, 'Foglio1')).toEqual(['A', 'B', 'C']);
+    expect(facade.processSheet('SHEET1', {}, 'Foglio1')).toEqual(layouts);
     expect(service.processSheet).toHaveBeenCalledWith('SHEET1', {}, 'Foglio1');
   });
 

@@ -39,11 +39,9 @@ function subjectVm(sigla: string): SubjectVM {
 
 class FakeSpreadsheetService {
   protectCalls: Array<{ range: string; description?: string; editors?: { users?: string[] } }> = [];
-  protectOptions: SpreadsheetProtectOptions | undefined;
   constructor(
     private readonly sheets: SpreadsheetSheetInfo[],
-    private readonly protectionFailures: SpreadsheetProtectFailure[] = [],
-    private readonly returnsFailureList = true
+    private readonly protectionError?: Error
   ) {}
   getSheetInfo(): SpreadsheetSheetInfo[] {
     return this.sheets;
@@ -65,18 +63,16 @@ class FakeSpreadsheetService {
   }
   protectRanges(
     _id: string,
-    requests: SpreadsheetProtectRequest | SpreadsheetProtectRequest[],
-    options?: SpreadsheetProtectOptions
-  ): SpreadsheetProtectResult | SpreadsheetProtectBestEffortResult {
+    requests: SpreadsheetProtectRequest | SpreadsheetProtectRequest[]
+  ): SpreadsheetProtectResult {
+    if (this.protectionError !== undefined) throw this.protectionError;
     const arr = Array.isArray(requests) ? requests : [requests];
     this.protectCalls.push(...arr);
-    this.protectOptions = options;
     return {
       spreadsheetId: 'sheet1',
       protectedCount: arr.length,
       protectedRangeIds: arr.map((_, i) => i),
-      replies: [],
-      ...(this.returnsFailureList ? { failures: this.protectionFailures } : {})
+      replies: []
     };
   }
 }
@@ -400,47 +396,34 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     );
   });
 
-  test('keeps the rendered sheet when a legacy protection result has no failures field', () => {
+  test('a rejected protection fails the render, so the file is never shared', () => {
     const db = new FakeDatabase(fixtureTables());
-    const cdu = buildCdu(db, '5A');
-    const sheets = new FakeSpreadsheetService(sheetInfo(), [], false);
-    const templates = new FakeTemplateEngine();
     const strategy = new SheetMaterieConPermessiGeneratorStrategy(
-      sheets,
+      new FakeSpreadsheetService(sheetInfo(), new Error('Utente non valido')),
       new MateriaRepository(db),
-      templates,
+      new FakeTemplateEngine(),
       composeRisolutoreRuoli(db)
     );
 
-    strategy.render('file_1', cdu, confDoc('SHEET_CON_MATERIE_E_PERMESSI'));
-
-    expect(templates.renderedSheets).toHaveLength(1);
+    expect(() =>
+      strategy.render('file_1', buildCdu(db, '5A'), confDoc('SHEET_CON_MATERIE_E_PERMESSI'))
+    ).toThrow('Utente non valido');
   });
 
-  test('keeps the rendered sheet when a returned range protection failure is continued', () => {
-    const db = new FakeDatabase(fixtureTables());
-    const cdu = buildCdu(db, '5A');
-    const sheets = new FakeSpreadsheetService(sheetInfo(), [
-      {
-        request: { range: 'Sheet1!B:B', editors: { users: ['rossi@school.it'] } },
-        message: 'Invalid protected-range editor'
-      }
-    ]);
-    const templates = new FakeTemplateEngine();
-    const warn = jest.spyOn(LoggerService.prototype, 'warn');
+  test('a class without coordinator fails the render', () => {
+    const tables = fixtureTables();
+    tables.CLASSI!.find((row) => row.ID === '5A')!.COORD = null;
+    const db = new FakeDatabase(tables);
     const strategy = new SheetMaterieConPermessiGeneratorStrategy(
-      sheets,
+      new FakeSpreadsheetService(sheetInfo()),
       new MateriaRepository(db),
-      templates,
+      new FakeTemplateEngine(),
       composeRisolutoreRuoli(db)
     );
 
-    strategy.render('file_1', cdu, confDoc('SHEET_CON_MATERIE_E_PERMESSI'));
-
-    expect(templates.renderedSheets).toHaveLength(1);
-    expect(sheets.protectOptions).toEqual({ onError: 'continue' });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Sheet1!B:B'));
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Invalid protected-range editor'));
+    expect(() =>
+      strategy.render('file_1', buildCdu(db, '5A'), confDoc('SHEET_CON_MATERIE_E_PERMESSI'))
+    ).toThrow(ConfigurationError);
   });
 
   test('protects each subject column for its resolved teacher(s) + the coordinator, skipping group-label columns', () => {
@@ -543,8 +526,9 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
 
     strategy.render('file_1', cdu, confDoc('SHEET_CON_MATERIE_E_PERMESSI'));
 
-    // One protect call per rendered column for 5A: A=REL (special), B=Fisica, C=Matematica.
+    // 5A renders A=REL (special), B=Fisica, C=Matematica; the rest of the grid is coordinator-only.
     expect(sheets.protectCalls.map((c) => c.range)).toEqual([
+      'Sheet1!D:J',
       'Sheet1!A:A',
       'Sheet1!B:B',
       'Sheet1!C:C'
@@ -616,10 +600,9 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     ).toBe(true);
   });
 
-  test('a class with no CDC subjects protects nothing (no protectRanges call)', () => {
+  test('a class with no CDC subjects gets every tab protected as a whole sheet', () => {
     const db = new FakeDatabase(fixtureTables());
-    const cdu = buildCdu(db, '3B');
-    // 3B is inactive but still has a MATE column in the fixture; force an empty CDC to exercise the guard.
+    const cdu = buildCdu(db, '5A');
     cdu.focus.classe!.consiglio?.elenco = [];
     const sheets = new FakeSpreadsheetService(sheetInfo());
     const strategy = new SheetMaterieConPermessiGeneratorStrategy(
@@ -631,7 +614,7 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
 
     strategy.render('file_1', cdu, confDoc('SHEET_CON_MATERIE_E_PERMESSI'));
 
-    expect(sheets.protectCalls).toEqual([]);
+    expect(sheets.protectCalls.map((c) => c.range)).toEqual(['Sheet1']);
   });
 
   test('articulated class: label columns are coordinator-only, partner-specific columns are protected by their own teacher', () => {
@@ -656,7 +639,8 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
       'Sheet1!C:C',
       'Sheet1!D:D',
       'Sheet1!E:E',
-      'Sheet1!F:F'
+      'Sheet1!F:F',
+      'Sheet1!G:J'
     ]);
     expect(
       sheets.protectCalls.find((request) => request.range === 'Sheet1!C:C')?.editors?.users
@@ -679,7 +663,7 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
 
   test('fixed columns left of the subject columns are protected for the coordinator only', () => {
     const db = new FakeDatabase(fixtureTables());
-    const cdu = buildCdu(db, '3B');
+    const cdu = buildCdu(db, '5A');
     const sheets = new FakeSpreadsheetService(sheetInfo());
     const strategy = new SheetMaterieConPermessiGeneratorStrategy(
       sheets,
@@ -689,7 +673,7 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     );
     strategy.render('file_1', cdu, confDoc('SHEET_CON_MATERIE_E_PERMESSI'));
     const subjects = cdu.focus.classe!.sheet!.materieColonne.gruppi.flatMap((g) => g.colonne);
-    const layout = subjects.map((item, i) => ({
+    const columns = subjects.map((item, i) => ({
       header: item.sigla,
       column: 9 + i,
       isLabel: false,
@@ -698,8 +682,8 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
 
     const requests = strategy.resolveColumnRequests(
       cdu,
-      'Sheet1',
-      layout,
+      sheetInfo('Sheet1', 20, 8 + subjects.length),
+      [{ sheetName: 'Sheet1', headerRow: 1, startColumn: 9, columns }],
       GestioneSupplenti.ENTRAMBI
     );
 
@@ -765,6 +749,115 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     }
     expect(JSON.stringify(cdu.focus.classe!.sheet)).not.toContain('classeId');
   });
+});
+
+describe('PARAMETRI.colonneScelte e protezione di tutti i fogli', () => {
+  /** Tabs "A" and "B" carry materieColonne from different columns, "SCELTE" a chosen list; "CALCOLI" (hidden) has none. */
+  function run(ids: unknown, classeId = '5A') {
+    const tables = fixtureTables();
+    const db = new FakeDatabase(tables);
+    const sheets = new FakeSpreadsheetService(
+      ['A', 'B', 'SCELTE', 'CALCOLI'].map((name, index) => ({
+        ...sheetInfo(name, 20, 5)[0]!,
+        sheetId: index,
+        hidden: name === 'CALCOLI'
+      }))
+    );
+    const templates = new FakeTemplateEngine();
+    const cdu = buildCdu(db, classeId);
+    templates.processSheet = () => {
+      const sheet = cdu.focus.classe!.sheet!;
+      const layout = (
+        sheetName: string,
+        startColumn: number,
+        items: Array<{ header: string }>
+      ) => ({
+        sheetName,
+        headerRow: 1,
+        startColumn,
+        columns: items.map((item, i) => ({
+          header: item.header,
+          column: startColumn + i,
+          isLabel: false,
+          item
+        }))
+      });
+      const materie = sheet.materieColonne.gruppi[0]!.colonne;
+      return [
+        layout('A', 1, materie),
+        layout('B', 2, materie),
+        layout('SCELTE', 2, sheet.colonneScelte['assi'] ?? [])
+      ];
+    };
+    const roles = composeRisolutoreRuoli(db);
+    new SheetMaterieConPermessiGeneratorStrategy(
+      sheets,
+      new MateriaRepository(db),
+      templates,
+      roles
+    ).render(
+      'file_1',
+      cdu,
+      confDoc('SHEET_CON_MATERIE_E_PERMESSI', { colonneScelte: { assi: ids } })
+    );
+    const editors = (range: string) =>
+      sheets.protectCalls
+        .find((c) => c.range === range)
+        ?.editors?.users?.slice()
+        .sort();
+    return { cdu, editors, ranges: sheets.protectCalls.map((c) => c.range) };
+  }
+
+  test('every tab gets its own ranges; a tab without subjects, even hidden, is protected whole', () => {
+    const { ranges, editors } = run(['MATE', 'FISI']);
+    expect(ranges).toEqual([
+      ...['A!D:E', 'A!A:A', 'A!B:B', 'A!C:C'],
+      ...['B!A:A', 'B!E:E', 'B!B:B', 'B!C:C', 'B!D:D'],
+      ...['SCELTE!A:A', 'SCELTE!D:E', 'SCELTE!B:B', 'SCELTE!C:C'],
+      'CALCOLI'
+    ]);
+    expect(editors('CALCOLI')).toEqual(['rossi@school.it']);
+    expect(editors('A!D:E')).toEqual(['rossi@school.it']);
+    expect(editors('B!C:C')).toEqual(['bianchi@school.it', 'rossi@school.it']);
+  });
+
+  test('colonneScelte keeps the configured order with the materieColonne item shape', () => {
+    expect(run(['MATE', 'FISI']).cdu.focus.classe!.sheet!.colonneScelte).toEqual({
+      assi: [
+        { sigla: 'MATE', header: 'Matematica', isSpeciale: false, ruoli: [] },
+        { sigla: 'FISI', header: 'Fisica', isSpeciale: false, ruoli: [] }
+      ]
+    });
+  });
+
+  test('a listed subject without teachers keeps its column, coordinator only, with a warning', () => {
+    const warn = jest.spyOn(LoggerService.prototype, 'warn');
+    const { editors } = run(['LAB', 'MATE']);
+    expect(editors('SCELTE!B:B')).toEqual(['rossi@school.it']);
+    expect(editors('SCELTE!C:C')).toEqual(['bianchi@school.it', 'rossi@school.it']);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('nessun docente per LAB'));
+  });
+
+  test('a listed subject of an articulated class gets the teachers of every partner', () => {
+    expect(run(['FISI'], '1F').editors('SCELTE!B:B')).toEqual([
+      'bianchi@school.it',
+      'rossi@school.it',
+      'verdi@school.it'
+    ]);
+  });
+
+  test('IRC is an ordinary column when listed', () => {
+    expect(run(['IRC']).cdu.focus.classe!.sheet!.colonneScelte['assi']).toMatchObject([
+      { sigla: 'IRC', isSpeciale: false }
+    ]);
+  });
+
+  test.each([[['ZZZ']], [['MATE', 'MATE']], ['MATE'], [[1]]])(
+    'rejects unknown, duplicate or malformed lists: %j',
+    (ids) => {
+      expect(() => run(ids)).toThrow(ConfigurationError);
+    }
+  );
 });
 
 describe('PARAMETRI.escludiSostegno', () => {

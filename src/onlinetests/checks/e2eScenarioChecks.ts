@@ -109,7 +109,10 @@ function assertRenderedProtectedRanges(
   assertRenderedProtectedHeaders(headers, expectations);
   const expectedIndices = new Set(expectations.columns.map((column) => column.column));
   const protectionsByIndex = new Map<number, ProtectedRangeEvidence>();
-  for (const protection of protections) {
+  const subjectProtections = protections.filter(
+    (protection) => !protection.description?.includes('(solo coordinatore)')
+  );
+  for (const protection of subjectProtections) {
     const index = protectedRangeColumnIndex(protection);
     if (index === undefined || !expectedIndices.has(index)) {
       throw new ValidationError(
@@ -306,11 +309,9 @@ function assertProtections({
  *
  * TEST_MODE caveat (see `docs/superpowers/plans/2026-08-03-best-effort-sheet-protections.md`):
  * the shared fixture addresses everybody with `@onlinetest.aldo.local`, which is not a
- * real Workspace domain, so the live Sheets API rejects every
- * `addProtectedRange` whose editors are fixture teachers with
- * `Invalid requests[0].addProtectedRange: Utente non valido: "…"`. `protectRanges`
- * runs best-effort (`onError: 'continue'`), so generation still succeeds and no
- * protection survives. That is an environment limit, not an ALDO defect: the check
+ * real Workspace domain, so the live Sheets API would reject every
+ * `addProtectedRange` with `Utente non valido: "…"`. The generator skips the call when
+ * every principal is synthetic, so generation still succeeds and no protection exists. That is an environment limit, not an ALDO defect: the check
  * reports SKIPPED rather than passing silently or failing on Google's rejection.
  * Outside TEST_MODE (real accounts) the assertions stay strict.
  */

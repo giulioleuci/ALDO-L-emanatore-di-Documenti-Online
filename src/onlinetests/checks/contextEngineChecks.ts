@@ -398,7 +398,7 @@ function documentAclRecipients(
 /**
  * Renders a SHEET_CON_MATERIE_E_PERMESSI against capturing sheet/template doubles and returns the
  * column ACL requests plus the rendered column items. Pure resolution, independent of the
- * synthetic-principal skip in `protectColumns` (2026-08-21 Task 9) — this verifies assignment
+ * synthetic-principal skip in `protectSheets` (2026-08-21 Task 9) — this verifies assignment
  * routing reaches the ACL layer, not whether Sheets would accept the call, and every E2E
  * teacher is a synthetic principal.
  */
@@ -413,7 +413,7 @@ function resolveSheetColumnRequests(
   columnItems: Array<Record<string, unknown>>;
 } {
   const columnItems: Array<Record<string, unknown>> = [];
-  let capturedLayout: SheetColumnLayout[] = [];
+  let capturedLayouts: SheetGroupLayout[] = [];
   const sheets = {
     getSheetInfo: (): SpreadsheetSheetInfo[] => [
       {
@@ -435,11 +435,10 @@ function resolveSheetColumnRequests(
     processSheet: (
       _spreadsheetId: string,
       context: Record<string, unknown>
-    ): SheetColumnLayout[] => {
+    ): SheetGroupLayout[] => {
       const items = materieColonneOf(context).gruppi.flatMap((group) => group.colonne);
       columnItems.push(...items);
-      capturedLayout = items.map((item, index) => ({
-        sheetName: 'Sheet1',
+      const columns = items.map((item, index) => ({
         column: index + 1,
         header:
           typeof item['header'] === 'string'
@@ -450,7 +449,8 @@ function resolveSheetColumnRequests(
         isLabel: false,
         item
       }));
-      return capturedLayout;
+      capturedLayouts = [{ sheetName: 'Sheet1', headerRow: 1, startColumn: 1, columns }];
+      return capturedLayouts;
     }
   } as unknown as ITemplateEngine;
   const config = ConfigurazioneDocumento.fromData({
@@ -475,12 +475,15 @@ function resolveSheetColumnRequests(
     roles
   );
   strategy.render(spreadsheetId, cdu, config);
-  const requests = strategy.resolveColumnRequests(
-    cdu,
-    'Sheet1',
-    capturedLayout,
-    protectionGestioneSupplenti(config)
-  );
+  // Subject columns only, 1:1 with columnItems: the coordinator-only ranges are not under test here.
+  const requests = strategy
+    .resolveColumnRequests(
+      cdu,
+      sheets.getSheetInfo(spreadsheetId),
+      capturedLayouts,
+      protectionGestioneSupplenti(config)
+    )
+    .filter((request) => request.description?.startsWith('Colonna materia'));
   return { requests, columnItems };
 }
 
@@ -542,19 +545,18 @@ export function registerEffectiveAssignmentConsumerChecks(
       processSheet: (
         _spreadsheetId: string,
         context: Record<string, unknown>
-      ): SheetColumnLayout[] => {
+      ): SheetGroupLayout[] => {
         const groups = materieColonneOf(context);
-        const layout = groups.gruppi
+        const columns = groups.gruppi
           .flatMap((group) => group.colonne)
           .map((item, index) => ({
-            sheetName: 'Sheet1',
             column: index + 1,
             header: typeof item['header'] === 'string' ? item['header'] : '',
             isLabel: false,
             item
           }));
-        rendered.push(...layout);
-        return layout;
+        rendered.push(...columns);
+        return [{ sheetName: 'Sheet1', headerRow: 1, startColumn: 1, columns }];
       }
     } as unknown as ITemplateEngine;
     const config = ConfigurazioneDocumento.fromData({

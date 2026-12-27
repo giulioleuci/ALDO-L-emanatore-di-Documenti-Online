@@ -591,6 +591,8 @@ FoglioClasseVM:
         colonne: ColonnaMateriaVM[] # Colonne da espandere orizzontalmente
         hasColonne: boolean # true se il gruppo contiene colonne
         numero: number # Numero delle colonne nel gruppo
+
+  colonneScelte: Record<string, ColonnaMateriaVM[]> # Liste nominate di CONF_DOC.PARAMETRI.colonneScelte, nell'ordine configurato; es. colonneScelte.assi
 ```
 
 ```yaml

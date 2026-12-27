@@ -460,10 +460,14 @@ describe('RIALLINEA_PERMESSI_DA_CONF (file e cartelle secondo CONF_DOC.PERMESSI)
       ).map((e) => Email.of(e))
   };
 
-  function dbConf(permessi: unknown): FakeDatabase {
+  function dbConf(permessi: unknown, parametri: unknown = {}): FakeDatabase {
     const tables = fixtureTables();
     tables['CONF_DOC'] = [
-      { ID: 'VERBALI', PERMESSI: permessi === null ? '' : JSON.stringify(permessi) },
+      {
+        ID: 'VERBALI',
+        PERMESSI: permessi === null ? '' : JSON.stringify(permessi),
+        PARAMETRI: JSON.stringify(parametri)
+      },
       {
         ID: 'ALTRO',
         PERMESSI: JSON.stringify({ folder: [{ ruolo: 'COORD', permesso: 'SCRITTURA' }] })
@@ -616,6 +620,27 @@ describe('RIALLINEA_PERMESSI_DA_CONF (file e cartelle secondo CONF_DOC.PERMESSI)
       logger
     });
     expect(h['RIALLINEA_PERMESSI_DA_CONF']!(azione, {})).toBe(0);
+  });
+
+  test('aggiungiMaterieConPermessi: CDC write is granted and survives a realignment with revoca', () => {
+    const drive = new FakeDriveFacade();
+    drive.permissionsPerFile.set('v5A', [
+      { id: 'p1', email: 'cdc1@school.it', role: 'writer', tipo: 'user' },
+      { id: 'p2', email: 'uscito@school.it', role: 'writer', tipo: 'user' }
+    ]);
+    const h = creaHandlersInfra({
+      db: dbConf(null, { aggiungiMaterieConPermessi: true }),
+      drive,
+      roles: rolesByName,
+      cdu,
+      engine,
+      logger
+    });
+    h['RIALLINEA_PERMESSI_DA_CONF']!({ ...azione, revoca: true }, { CLASSI: '5A' });
+    expect(drive.removed).toEqual([{ fileId: 'v5A', permissionId: 'p2' }]);
+    expect(drive.permissions).toEqual([
+      { fileId: 'v5A', email: 'cdc2@school.it', permesso: 'SCRITTURA' }
+    ]);
   });
 
   test('without an expression engine the action is skipped', () => {

@@ -4,13 +4,12 @@ import type { IDriveFacade, PermissionGrant } from '../ports/IDriveFacade';
 import { DRIVE_ROLE_BY_PERMESSO } from '../ports/IDriveFacade';
 import type { IRoleResolver } from '../ports/IRoleResolver';
 import type { IExpressionEngine } from '../ports/IExpressionEngine';
-import { parseRegola, risolviAcl, type PermessiConfig } from './permessiAcl';
+import { haAcl, parseRegola, risolviAcl, risolviAclFile, type PermessiConfig } from './permessiAcl';
 import type { Cdu } from '../context-engine/Cdu';
 import type { StoricoDocumentiService } from '../storico/StoricoDocumentiService';
 import { TABLE, COL_CONF_DOC, COL_LOG_DOCS, COL_LOG_FOLD } from '../../domain/schema';
 import type { BounceFilters, BounceSummary } from '../email/BounceReconciliationService';
 import { ConfigurationError } from '../../domain/errors/DomainError';
-import { hasJsonValue } from './standaloneActions';
 
 /** Drive roles ordered by privilege; owner/organizer are absent on purpose —
  * Drive rejects downgrading them and they keep full access regardless
@@ -301,21 +300,17 @@ function riallineaPermessiDaConf(
   for (const doc of documenti) {
     const idGen = CellValueCoercion.toText(doc[COL_LOG_DOCS.ID_GEN]);
     const conf = confRows.find((row) => CellValueCoercion.toText(row[COL_CONF_DOC.ID]) === idGen);
-    const raw = conf?.[COL_CONF_DOC.PERMESSI];
-    if (conf === undefined || !hasJsonValue(raw)) {
-      logger.warn(
-        `RIALLINEA_PERMESSI_DA_CONF: ${CellValueCoercion.toText(doc['ID'])} — CONF_DOC "${idGen}" assente o senza PERMESSI, saltato`
-      );
-      continue;
-    }
     try {
-      const perms = JSON.parse(String(raw)) as PermessiConfig;
+      if (conf === undefined || !haAcl(conf)) {
+        logger.warn(
+          `RIALLINEA_PERMESSI_DA_CONF: ${CellValueCoercion.toText(doc['ID'])} — CONF_DOC "${idGen}" assente o senza PERMESSI, saltato`
+        );
+        continue;
+      }
+      const perms = CellValueCoercion.parseJson<PermessiConfig>(conf[COL_CONF_DOC.PERMESSI], {});
       const fileId = CellValueCoercion.toText(doc['ID']);
       if (fileId !== '') {
-        accumula(
-          fileId,
-          risolviAcl(perms.file ?? [], cdu, parseRegola(perms.regolaSupplente?.file), roles, engine)
-        );
+        accumula(fileId, risolviAclFile(conf, perms, cdu, roles, engine));
       }
       const folderId = cartellePerPercorso.get(CellValueCoercion.toText(doc[COL_LOG_DOCS.PATH]));
       if (folderId !== undefined) {

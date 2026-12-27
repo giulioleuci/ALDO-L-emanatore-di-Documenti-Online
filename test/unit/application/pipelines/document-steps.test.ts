@@ -1266,6 +1266,32 @@ test('ApplyPermissionsStep resolves roles and applies file + folder ACLs (10 §1
   expect(drive.setPermissionsCallCount).toBe(1);
 });
 
+test('ApplyPermissionsStep: aggiungiMaterieConPermessi shares the file with the CDC, one writer grant each', () => {
+  const db = new FakeDatabase(fixtureTables());
+  const roles = composeRisolutoreRuoli(db);
+  const risolvi = jest.spyOn(roles, 'risolvi');
+  const grantsWith = (permessi: string | null) => {
+    const ctx = baseCtx(db);
+    ctx.set('config', {
+      ...fixtureTables().CONF_DOC[0]!,
+      PERMESSI: permessi,
+      PARAMETRI: JSON.stringify({ aggiungiMaterieConPermessi: true })
+    });
+    ctx.set('newFileId', 'file_1');
+    const drive = new FakeDriveFacade();
+    new ApplyPermissionsStep(logger, drive, roles, engine).execute(ctx);
+    return drive.permissions;
+  };
+  const cdc = { fileId: 'file_1', email: 'bianchi@school.it', permesso: 'SCRITTURA' };
+
+  expect(grantsWith(null)).toEqual([cdc]);
+  expect(risolvi).toHaveBeenCalledWith('CDC', expect.anything(), {
+    regolaSupplente: GestioneSupplenti.ENTRAMBI
+  });
+  // An explicit read entry for the same teacher must not compete with the write grant.
+  expect(grantsWith('{"file":[{"ruolo":"CDC","permesso":"LETTURA"}]}')).toEqual([cdc]);
+});
+
 test('ApplyPermissionsStep skips an ACL entry whose condizione evaluates false', () => {
   const tables = fixtureTables();
   tables.PIANI.push({ STUDENTE: 'a1@school.it', TIPO: 'PFP', PARAMETRI: '{}' });

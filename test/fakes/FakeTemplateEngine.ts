@@ -38,11 +38,12 @@ export class FakeTemplateEngine implements ITemplateEngine {
     sheetId: string,
     context: Record<string, unknown>,
     sheetName?: string
-  ): SheetColumnLayout[] {
+  ): SheetGroupLayout[] {
     this.renderedSheets.push({ sheetId, context, sheetName });
     const focus = context['focus'] as
       { classe?: { sheet?: { materieColonne?: unknown } } } | undefined;
-    return this.resolveDynamicColumns(focus?.classe?.sheet?.materieColonne);
+    const columns = this.resolveDynamicColumns(focus?.classe?.sheet?.materieColonne);
+    return [{ sheetName: sheetName ?? 'Sheet1', headerRow: 1, startColumn: 1, columns }];
   }
 
   contextFor(fileId: string): Record<string, unknown> | null {

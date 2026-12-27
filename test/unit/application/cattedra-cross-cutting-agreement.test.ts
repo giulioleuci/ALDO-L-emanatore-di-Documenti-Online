@@ -433,7 +433,10 @@ describe('complete effective-assignment acceptance matrix', () => {
       }
     ).classe.sheet.materieColonne;
     const columns = groups.gruppi.flatMap((group) => group.colonne);
-    expect(sheets.protectCalls).toHaveLength(columns.length);
+    const subjectCalls = sheets.protectCalls.filter((call) =>
+      call.description?.startsWith('Colonna materia')
+    );
+    expect(subjectCalls).toHaveLength(columns.length);
     const coordinators = classi
       .getCoordinatori(classe)
       .flatMap((docente) => (docente.id === null ? [] : [docente.id]));
@@ -462,7 +465,7 @@ describe('complete effective-assignment acceptance matrix', () => {
           )
         ].filter((email, position, all) => all.indexOf(email) === position)
       );
-      expect(sorted(sheets.protectCalls[index]?.editors?.users ?? [])).toEqual(expectedEditors);
+      expect(sorted(subjectCalls[index]?.editors?.users ?? [])).toEqual(expectedEditors);
     }
     expect(
       sorted(

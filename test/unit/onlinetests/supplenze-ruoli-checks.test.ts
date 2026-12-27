@@ -159,7 +159,7 @@ function visibilitySeedTables(): Record<string, Row[]> {
         ARTICOLAZIONE: JSON.stringify({ parent: null, partner: null, partners: null }),
         RUOLI: '',
         ATTIVA: true,
-        COORD: '',
+        COORD: e2eDocenteEmail(1),
         IRC: '',
         ALT: '',
         SEZ: 'A',
@@ -178,14 +178,14 @@ function visibilitySeedTables(): Record<string, Row[]> {
     ],
     DOCENTI: [
       ...(base.DOCENTI ?? []),
-      {
-        EMAIL: e2eDocenteEmail(19),
-        COGNOME: 'DOCENTE19',
+      ...[1, 19].map((n) => ({
+        EMAIL: e2eDocenteEmail(n),
+        COGNOME: `DOCENTE${n}`,
         NOME: 'E2E',
         GENERE: 'M',
         DIPART: 'SCIENTIFICO_DIP',
         ITP: false
-      }
+      }))
     ],
     MATERIE: [
       ...(base.MATERIE ?? []),
@@ -213,7 +213,7 @@ function buildVisibilitySnapshotContainer(): ServiceContainer {
   });
 }
 
-test('protectedRangeEditors survives the synthetic-principal skip in protectColumns', () => {
+test('protectedRangeEditors survives the synthetic-principal skip in protectSheets', () => {
   const container = buildVisibilitySnapshotContainer();
 
   const result = visibilitySnapshot(container, VISIBILITY_NOW, GestioneSupplenti.SOLO_TITOLARI);

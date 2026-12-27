@@ -714,6 +714,8 @@ export interface FoglioClasseVM {
       numero: number;
     }>;
   };
+  /** `CONF_DOC.PARAMETRI.colonneScelte`: named subject lists, in the configured order. */
+  colonneScelte: Record<string, ColonnaMateriaVM[]>;
 }
 
 export interface ClasseParentVM extends ClasseRiferimentoVM {

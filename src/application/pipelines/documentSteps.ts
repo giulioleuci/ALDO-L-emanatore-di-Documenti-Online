@@ -1,5 +1,4 @@
 import type { IRoleResolver } from '../ports/IRoleResolver';
-import type { Cdu } from '../context-engine/Cdu';
 import type { IDriveFacade, PermissionGrant } from '../ports/IDriveFacade';
 import type { ITemplateEngine } from '../ports/ITemplateEngine';
 import type { IExpressionEngine } from '../ports/IExpressionEngine';
@@ -10,7 +9,6 @@ import { TABLE, COL_CONF_DOC, COL_LOG_DOCS } from '../../domain/schema';
 import {
   StatoDocumento,
   DuplicazioneDocumento,
-  GestioneSupplenti,
   FormatoOutput,
   GeneratoreAxis,
   type TipoPiano
@@ -18,7 +16,14 @@ import {
 import { ConfigurationError, PipelineError } from '../../domain/errors/DomainError';
 import { hasJsonValue, type PostProcessDb } from './standaloneActions';
 import type { Azione } from './standaloneActions';
-import { parseRegola, risolviAcl, type AclEntry, type PermessiConfig } from './permessiAcl';
+import {
+  haAcl,
+  parseRegola,
+  risolviAcl,
+  risolviAclFile,
+  type AclRisolta,
+  type PermessiConfig
+} from './permessiAcl';
 import { AlberoCartelle } from '../services/AlberoCartelle';
 import { resolveLogRegistration } from './logRegistration';
 import { cdu, cduRecord, cfg, gate } from './ctx';
@@ -376,12 +381,11 @@ export class ApplyPermissionsStep extends Step {
     private readonly engine: IExpressionEngine
   ) {
     super('ApplyPermissions', logger, {
-      shouldExecuteCondition: (ctx) =>
-        generateGate(ctx) && hasJsonValue(cfg(ctx)[COL_CONF_DOC.PERMESSI])
+      shouldExecuteCondition: (ctx) => generateGate(ctx) && haAcl(cfg(ctx))
     });
   }
   protected _executeLogic(ctx: PipelineContext): void {
-    const perms = JSON.parse(String(cfg(ctx)[COL_CONF_DOC.PERMESSI])) as PermessiConfig;
+    const perms = CellValueCoercion.parseJson<PermessiConfig>(cfg(ctx)[COL_CONF_DOC.PERMESSI], {});
     const cduObj = cdu(ctx);
     const grants: PermissionGrant[] = [];
     // Supplenza routing is applied separately for file and folder (14 §1.2).
@@ -389,10 +393,8 @@ export class ApplyPermissionsStep extends Step {
     if (fileId !== null) {
       this.applica(
         ctx,
-        perms.file ?? [],
+        risolviAclFile(cfg(ctx), perms, cduObj, this.roles, this.engine),
         fileId,
-        cduObj,
-        parseRegola(perms.regolaSupplente?.file),
         grants
       );
     }
@@ -400,10 +402,14 @@ export class ApplyPermissionsStep extends Step {
     if (folderId !== null) {
       this.applica(
         ctx,
-        perms.folder ?? [],
+        risolviAcl(
+          perms.folder ?? [],
+          cduObj,
+          parseRegola(perms.regolaSupplente?.folder),
+          this.roles,
+          this.engine
+        ),
         folderId,
-        cduObj,
-        parseRegola(perms.regolaSupplente?.folder),
         grants
       );
     }
@@ -414,13 +420,11 @@ export class ApplyPermissionsStep extends Step {
 
   private applica(
     ctx: PipelineContext,
-    acl: AclEntry[],
+    acl: AclRisolta[],
     targetId: string,
-    cduObj: Cdu,
-    regola: GestioneSupplenti,
     grants: PermissionGrant[]
   ): void {
-    for (const { email, permesso } of risolviAcl(acl, cduObj, regola, this.roles, this.engine)) {
+    for (const { email, permesso } of acl) {
       grants.push({ targetId, email, permesso });
       const key = permesso === 'SCRITTURA' ? 'permissionEditors' : 'permissionViewers';
       const collected = ctx.get<string[]>(key) ?? [];

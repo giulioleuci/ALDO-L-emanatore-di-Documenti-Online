@@ -1,6 +1,7 @@
 import {
   SheetMaterieGeneratorStrategy,
   columnIndexToLetters,
+  sourceColumnOf,
   toPrintableGroups,
   type MateriaColumn,
   type MaterieGroups
@@ -46,8 +47,10 @@ export function protectionGestioneSupplenti(config: ConfigurazioneDocumento): Ge
  * column, `scope=column` semantics — matching `dynamic_columns`' own default
  * ACL scope, since the resolved layout carries no header-row information to
  * exclude); the class coordinator is added to every column's editor list for
- * full access. Group-label pseudo-columns (`isLabel: true`, articulated
- * classes) carry no ACL — they are structural headers, not subject columns.
+ * full access. Everything else (group labels, other columns, tabs without
+ * subject columns) is writable by the coordinator only. A failed protection
+ * fails the document, because ApplyPermissionsStep then shares the file with
+ * the whole CDC (`risolviAclFile`).
  *
  * The MAT_NON_STANDARD REL/ALT display group is injected at the start of the
  * first dynamic group and also exposed at the canonical
@@ -56,7 +59,6 @@ export function protectionGestioneSupplenti(config: ConfigurazioneDocumento): Ge
  */
 export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGeneratorStrategy {
   private readonly logger = new LoggerService();
-  private readonly projector = new CollectionProjector({ logger: this.logger });
 
   constructor(
     sheets: SpreadsheetService,
@@ -68,15 +70,8 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
   }
 
   override render(fileId: string, cdu: Cdu, config: ConfigurazioneDocumento): void {
-    const { sheetName, layout, groups } = this.renderColumns(fileId, cdu, config);
-    this.protectColumns(
-      fileId,
-      cdu,
-      sheetName,
-      layout,
-      groups,
-      protectionGestioneSupplenti(config)
-    );
+    const layouts = this.renderColumns(fileId, cdu, config);
+    this.protectSheets(fileId, cdu, layouts, protectionGestioneSupplenti(config));
   }
 
   protected override buildGroups(classe: ClasseFocusVM, escludiSostegno: boolean): MaterieGroups {
@@ -85,7 +80,8 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
       const groups = super.buildGroups(classe, escludiSostegno);
       classe.sheet = {
         materieConPermessi: { elenco: [], hasElenco: false, numero: 0 },
-        materieColonne: toPrintableGroups(groups)
+        materieColonne: toPrintableGroups(groups),
+        colonneScelte: {}
       };
       return groups;
     }
@@ -124,80 +120,85 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
         hasElenco: printable.length > 0,
         numero: printable.length
       },
-      materieColonne: toPrintableGroups(finalGroups)
+      materieColonne: toPrintableGroups(finalGroups),
+      colonneScelte: {}
     };
     return finalGroups;
   }
 
   /**
-   * Maps each rendered column back to its subject via `column.item.sigla`
-   * (ref REPORT_GLF.md B5) — `dynamic_columns` now carries the raw
-   * `MateriaColumn` source item on every non-label column, replacing the
-   * previous parallel `siglaOrder` array this class had to reconstruct by
-   * hand from the same group-building logic `renderColumns` used.
-   *
-   * Pure resolution, no Sheets call and no synthetic-principal filtering: one
-   * request per data column, in layout order, so a caller that needs to verify
-   * effective-assignment resolution (e.g. an online-test consumer check) can
-   * compare against it 1:1 without the doomed-call skip in `protectColumns`
-   * collapsing the index alignment.
+   * One request per subject column of every tab, plus coordinator-only requests
+   * for everything else. Pure resolution, no Sheets call and no
+   * synthetic-principal filtering, so an online check can assert
+   * effective-assignment resolution on its own.
    */
   resolveColumnRequests(
     cdu: Cdu,
-    sheetName: string,
-    layout: SheetColumnLayout[],
-    gestioneSupplenti: GestioneSupplenti,
-    groups?: MaterieGroups
+    sheets: SpreadsheetSheetInfo[],
+    layouts: SheetGroupLayout[],
+    gestioneSupplenti: GestioneSupplenti
   ): SpreadsheetProtectRequest[] {
     const coordinatori = this.roles.risolvi('COORDINATORI', cdu).map((e) => e.value);
-    const sourceItems =
-      groups === undefined
-        ? (
-            cdu.focus.classe?.sheet?.materieColonne.gruppi.flatMap((group) => group.colonne) ?? []
-          ).map((item) => ({
-            sigla: item.sigla,
-            header: item.header,
-            isSpecial: item.isSpeciale,
-            roles: item.ruoli
-          }))
-        : [...groups.group1, ...groups.group2, ...groups.group3];
-    let sourceIndex = 0;
-    const subjectRequests = layout
-      .map((column) => {
-        if (column.isLabel) return null;
-        const item = sourceItems[sourceIndex++] ?? null;
-        if (item === null) return null;
-        const sigla = item.sigla;
-        const docenti = item.isSpecial
-          ? this.roles
-              .risolvi('DOCENTI_IRC_ALT', cdu, {
-                regolaSupplente: gestioneSupplenti
-              })
-              .map((email) => email.value)
-          : this.resolveDocentiMateria(cdu, item, gestioneSupplenti);
-        const col = columnIndexToLetters(column.column - 1);
-        const editors = this.projector.project(
-          [...docenti, ...coordinatori].map((value) => ({ value })),
-          [{ type: 'distinctBy', keys: ['value'] }]
-        ).value as Array<{ value: string }>;
-        return {
-          range: `${sheetName}!${col}:${col}`,
-          description: `Colonna materia ${sigla} (10 §9)`,
-          editors: { users: editors.map((editor) => editor.value) }
-        };
-      })
-      .filter((r): r is NonNullable<typeof r> => r !== null);
-    return [...this.coordinatorOnlyRequests(sheetName, layout, coordinatori), ...subjectRequests];
+    if (coordinatori.length === 0) {
+      throw new ConfigurationError(
+        `SHEET_CON_MATERIE_E_PERMESSI: nessun coordinatore per ${cdu.focus.classe?.nome ?? '?'}, foglio non proteggibile`
+      );
+    }
+    // The same subject recurs on every tab: resolve (and warn) once.
+    const docentiPerMateria = new Map<MateriaColumn, string[]>();
+    const docentiDi = (item: MateriaColumn): string[] => {
+      let docenti = docentiPerMateria.get(item);
+      if (docenti === undefined) {
+        docenti = this.resolveDocenti(cdu, item, gestioneSupplenti);
+        docentiPerMateria.set(item, docenti);
+        if (docenti.length === 0) {
+          this.logger.warn(
+            `SHEET_CON_MATERIE_E_PERMESSI: nessun docente per ${item.sigla}, colonna riservata al coordinatore`
+          );
+        }
+      }
+      return docenti;
+    };
+    return sheets.flatMap(({ name, gridProperties }) => {
+      const subjects = layouts
+        .filter((layout) => layout.sheetName === name)
+        .flatMap((layout) => layout.columns)
+        .flatMap(({ column, item }) => {
+          const source = sourceColumnOf(item);
+          return source === undefined ? [] : [{ column, item: source }];
+        });
+      if (subjects.length === 0) {
+        return [
+          {
+            range: name,
+            description: 'Foglio senza materie (solo coordinatore)',
+            editors: { users: coordinatori }
+          }
+        ];
+      }
+      const subjectCols = new Set(subjects.map((s) => s.column));
+      const last = Math.max(gridProperties.columnCount ?? 0, ...subjectCols);
+      return [
+        ...this.coordinatorOnlyRequests(name, subjectCols, last, coordinatori),
+        ...subjects.map(({ column, item }) => {
+          const col = columnIndexToLetters(column - 1);
+          return {
+            range: `${name}!${col}:${col}`,
+            description: `Colonna materia ${item.sigla} (10 §9)`,
+            editors: { users: [...new Set([...docentiDi(item), ...coordinatori])] }
+          };
+        })
+      ];
+    });
   }
 
-  /** Every column left of or between the subject columns (fixed columns, group labels) is coordinator-only. */
+  /** Every column up to the sheet's last one that holds no subject is coordinator-only. */
   private coordinatorOnlyRequests(
     sheetName: string,
-    layout: SheetColumnLayout[],
+    subjectCols: Set<number>,
+    last: number,
     coordinatori: string[]
   ): SpreadsheetProtectRequest[] {
-    const subjectCols = new Set(layout.filter((c) => !c.isLabel).map((c) => c.column));
-    const last = Math.max(0, ...layout.map((c) => c.column));
     const runs: Array<[number, number]> = [];
     for (let col = 1; col <= last; col++) {
       if (subjectCols.has(col)) continue;
@@ -212,44 +213,37 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
     }));
   }
 
-  private protectColumns(
+  private protectSheets(
     fileId: string,
     cdu: Cdu,
-    sheetName: string,
-    layout: SheetColumnLayout[],
-    groups: MaterieGroups,
+    layouts: SheetGroupLayout[],
     gestioneSupplenti: GestioneSupplenti
   ): void {
-    const hasDataColumn = layout.some((c) => !c.isLabel);
-    if (!hasDataColumn) return;
-    const allRequests = this.resolveColumnRequests(
-      cdu,
-      sheetName,
-      layout,
-      gestioneSupplenti,
-      groups
-    );
-    // Sheets rejects every @onlinetest.aldo.local principal with "Utente non valido",
-    // and GasResilienceLib retries three times with backoff before giving up: 58 doomed
-    // calls and ~90 s per suite in the 2026-08-21 run. Skip them, log once, keep every
-    // real principal strict.
-    const requests = allRequests.filter((request) => {
-      const users = request.editors?.users ?? [];
-      if (users.length > 0 && users.every(isSyntheticPrincipal)) {
-        this.logger.warn(
-          `SHEET_CON_MATERIE_E_PERMESSI: protezione ${request.range} saltata — solo principal sintetici (${SYNTHETIC_DOMAIN})`
-        );
-        return false;
-      }
-      return true;
-    });
-    if (requests.length === 0) return;
-    const result = this.sheets.protectRanges(fileId, requests, { onError: 'continue' });
-    for (const failure of result.failures ?? []) {
+    // Read after rendering (columns may have been added); an editor can unhide hidden tabs.
+    const sheets = this.sheets.getSheetInfo(fileId, { includeHidden: true });
+    const requests = this.resolveColumnRequests(cdu, sheets, layouts, gestioneSupplenti);
+    // Sheets rejects every @onlinetest.aldo.local principal with "Utente non valido" after
+    // three retries: skip the doomed call when the fixture has no real editor at all.
+    if (requests.every((r) => (r.editors?.users ?? []).every(isSyntheticPrincipal))) {
       this.logger.warn(
-        `SHEET_CON_MATERIE_E_PERMESSI: protezione ${failure.request.range} non applicata — ${failure.message}`
+        `SHEET_CON_MATERIE_E_PERMESSI: protezioni saltate — solo principal sintetici (${SYNTHETIC_DOMAIN})`
       );
+      return;
     }
+    // Strict batch: the file is shared with the whole CDC next, so a rejected range must fail the document.
+    this.sheets.protectRanges(fileId, requests);
+  }
+
+  private resolveDocenti(
+    cdu: Cdu,
+    item: MateriaColumn,
+    gestioneSupplenti: GestioneSupplenti
+  ): string[] {
+    return item.isSpecial
+      ? this.roles
+          .risolvi('DOCENTI_IRC_ALT', cdu, { regolaSupplente: gestioneSupplenti })
+          .map((email) => email.value)
+      : this.resolveDocentiMateria(cdu, item, gestioneSupplenti);
   }
 
   /** DOCENTE_MATERIA resolution needs `meta.materiaCorrente` set per column. */

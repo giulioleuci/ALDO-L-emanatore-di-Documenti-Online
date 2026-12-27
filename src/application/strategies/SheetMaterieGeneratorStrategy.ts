@@ -1,5 +1,5 @@
 import type { GeneratorStrategy } from './GeneratorStrategy';
-import type { Cdu, ClasseFocusVM } from '../context-engine/Cdu';
+import type { Cdu, ClasseFocusVM, ColonnaMateriaVM } from '../context-engine/Cdu';
 import type { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
 import type { ITemplateEngine } from '../ports/ITemplateEngine';
@@ -27,6 +27,7 @@ interface SheetMaterieParams {
   sheetName?: string | undefined;
   /** `PARAMETRI.escludiSostegno`: default `true` (absent or anything but `false`). */
   escludiSostegno: boolean;
+  colonneScelte: Record<string, string[]>;
 }
 
 /** One resolved subject column: `sigla` identifies the DB row, `header` is the
@@ -58,11 +59,29 @@ export interface MaterieGroups {
   group3Label?: string;
 }
 
+const sourceColumns = new WeakMap<object, MateriaColumn>();
+
+/** The column a rendered `SheetColumnLayout.item` was printed from; undefined when it is not a subject. */
+export function sourceColumnOf(item: unknown): MateriaColumn | undefined {
+  return typeof item === 'object' && item !== null ? sourceColumns.get(item) : undefined;
+}
+
 /**
- * Printable copy for `classe.sheet.materieColonne` (02 §4.1): drops the ACL-only
+ * Printable copy for `classe.sheet` (02 §4.1): drops the ACL-only
  * `classeId`/`specificita`/`kind` fields of `MateriaColumn` — a narrower TS type
  * alone would not strip them at runtime/`JSON.stringify`.
  */
+function toPrintableColumn(column: MateriaColumn): ColonnaMateriaVM {
+  const printable = {
+    sigla: column.sigla,
+    header: column.header,
+    isSpeciale: column.isSpecial === true,
+    ruoli: column.roles ?? []
+  };
+  sourceColumns.set(printable, column);
+  return printable;
+}
+
 export function toPrintableGroups(groups: MaterieGroups) {
   const rows = [
     { label: '', colonne: groups.group1 },
@@ -73,12 +92,7 @@ export function toPrintableGroups(groups: MaterieGroups) {
     gruppi: rows.map(({ label, colonne }, index) => ({
       indice: index + 1,
       label,
-      colonne: colonne.map(({ sigla, header, isSpecial, roles }) => ({
-        sigla,
-        header,
-        isSpeciale: isSpecial === true,
-        ruoli: roles ?? []
-      })),
+      colonne: colonne.map(toPrintableColumn),
       hasColonne: colonne.length > 0,
       numero: colonne.length
     }))
@@ -97,11 +111,31 @@ export function parseMateriaColumnId(id: string, classeId?: string): MateriaColu
   };
 }
 
+function readColonneScelte(
+  config: ConfigurazioneDocumento,
+  raw: unknown
+): Record<string, string[]> {
+  if (raw === undefined || raw === null) return {};
+  const valid =
+    typeof raw === 'object' &&
+    !Array.isArray(raw) &&
+    Object.values(raw).every(
+      (ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string')
+    );
+  if (!valid) {
+    throw new ConfigurationError(
+      `CONF_DOC ${config.id ?? '?'}: PARAMETRI.colonneScelte deve associare a ogni nome una lista di MATERIE.ID`
+    );
+  }
+  return raw as Record<string, string[]>;
+}
+
 function readParams(config: ConfigurazioneDocumento): SheetMaterieParams {
   const p = config.getParametri();
   return {
     sheetName: typeof p['sheetName'] === 'string' ? p['sheetName'] : undefined,
-    escludiSostegno: p['escludiSostegno'] !== false
+    escludiSostegno: p['escludiSostegno'] !== false,
+    colonneScelte: readColonneScelte(config, p['colonneScelte'])
   };
 }
 
@@ -111,9 +145,9 @@ function readParams(config: ConfigurazioneDocumento): SheetMaterieParams {
  * `{{dynamic_columns[...]}}` directive — the Drive template itself, not
  * `CONF_DOC.PARAMETRI`, determines where the columns start (10 §9, revised).
  *
- * `CONF_DOC.PARAMETRI` now carries only `sheetName` (default: process every
- * sheet in the file, letting the placeholder's own sheet determine the
- * target).
+ * `CONF_DOC.PARAMETRI` carries `sheetName` (default: process every sheet in
+ * the file, letting the placeholder's own sheet determine the target) and
+ * `colonneScelte`, named subject lists exposed next to `materieColonne`.
  *
  * Placeholder contract (`materieColonne`, placed on the rendering context by
  * `renderColumns` below): the Drive template author writes one
@@ -156,16 +190,14 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
   /**
    * Resolves the target CDU class, builds the `materieColonne` groups object,
    * and renders the sheet in one `processSheet` call. Each resolved
-   * `SheetColumnLayout` entry carries its own source `MateriaColumn` (`item`,
-   * ref REPORT_GLF.md B5), so the `_E_PERMESSI` subclass reads
-   * `column.item.sigla` directly instead of a parallel positionally-tracked
-   * array.
+   * `SheetColumnLayout` carries its own printed `item` (ref REPORT_GLF.md B5),
+   * which `sourceColumnOf` maps back to its `MateriaColumn`.
    */
   protected renderColumns(
     fileId: string,
     cdu: Cdu,
     config: ConfigurazioneDocumento
-  ): { sheetName: string; layout: SheetColumnLayout[]; groups: MaterieGroups } {
+  ): SheetGroupLayout[] {
     const classe = cdu.focus.classe;
     if (classe === undefined) {
       throw new ConfigurationError(
@@ -173,14 +205,14 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
       );
     }
     const params = readParams(config);
-    const sheetInfo = this.sheets.getSheetInfo(fileId);
-    if (params.sheetName !== undefined && !sheetInfo.some((s) => s.name === params.sheetName)) {
+    if (
+      params.sheetName !== undefined &&
+      !this.sheets.getSheetInfo(fileId).some((s) => s.name === params.sheetName)
+    ) {
       throw new ConfigurationError(
         `CONF_DOC ${config.id ?? '?'}: foglio "${params.sheetName}" non trovato in ${fileId}`
       );
     }
-    const resolvedSheetName = params.sheetName ?? sheetInfo[0]?.name ?? '';
-
     const groups = this.buildGroups(classe, params.escludiSostegno);
     classe.sheet = {
       materieConPermessi: classe.sheet?.materieConPermessi ?? {
@@ -188,14 +220,35 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
         hasElenco: false,
         numero: 0
       },
-      materieColonne: toPrintableGroups(groups)
+      materieColonne: toPrintableGroups(groups),
+      colonneScelte: this.resolveColonneScelte(config, params.colonneScelte)
     };
-    const layout = this.templates.processSheet(
+    return this.templates.processSheet(
       fileId,
       cdu as unknown as Record<string, unknown>,
       params.sheetName
     );
-    return { sheetName: resolvedSheetName, layout, groups };
+  }
+
+  /** Unlike `materieColonne`, a listed subject is always kept: template formulas rely on its position. */
+  private resolveColonneScelte(
+    config: ConfigurazioneDocumento,
+    liste: Record<string, string[]>
+  ): Record<string, ColonnaMateriaVM[]> {
+    return Object.fromEntries(
+      Object.entries(liste).map(([nome, ids]) => [
+        nome,
+        ids.map((id, index) => {
+          const column = parseMateriaColumnId(id);
+          if (ids.indexOf(id) !== index || this.findMateria(column) === null) {
+            throw new ConfigurationError(
+              `CONF_DOC ${config.id ?? '?'}: PARAMETRI.colonneScelte.${nome}: materia "${id}" sconosciuta o duplicata`
+            );
+          }
+          return toPrintableColumn(this.withHeader(column));
+        })
+      ])
+    );
   }
 
   /** Ordered groups for the class's subjects (articulated: shared -> per-partner; non-articulated: one dedup+sorted group). */
@@ -266,24 +319,26 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
     return columns
       .filter((column) => column.sigla !== 'IRC' && column.sigla !== 'ALT')
       .filter((column) => !(escludiSostegno && column.sigla === MATERIA_SOSTEGNO))
-      .map((column) => {
-        const catalogId = this.catalogId(column);
-        const materia =
-          column.specificita === undefined
-            ? this.materie.findByIdCached(MateriaId.of(column.sigla))
-            : (this.materie
-                .findSpecifiche(MateriaId.of(column.sigla))
-                .find((item) => item.id === catalogId) ?? null);
-        const header = materia?.sintesi.trim();
-        const { kind, ...rendered } = column;
-        const result: MateriaColumn = {
-          ...rendered,
-          header: header !== undefined && header !== '' ? header : catalogId
-        };
-        if (kind !== undefined) {
-          Object.defineProperty(result, 'kind', { value: kind, enumerable: false });
-        }
-        return result;
-      });
+      .map((column) => this.withHeader(column));
+  }
+
+  private findMateria(column: MateriaColumnInput) {
+    const id = MateriaId.of(column.sigla);
+    if (column.specificita === undefined) return this.materie.findByIdCached(id);
+    const catalogId = this.catalogId(column);
+    return this.materie.findSpecifiche(id).find((item) => item.id === catalogId) ?? null;
+  }
+
+  private withHeader(column: MateriaColumnInput): MateriaColumn {
+    const header = this.findMateria(column)?.sintesi.trim();
+    const { kind, ...rendered } = column;
+    const result: MateriaColumn = {
+      ...rendered,
+      header: header !== undefined && header !== '' ? header : this.catalogId(column)
+    };
+    if (kind !== undefined) {
+      Object.defineProperty(result, 'kind', { value: kind, enumerable: false });
+    }
+    return result;
   }
 }

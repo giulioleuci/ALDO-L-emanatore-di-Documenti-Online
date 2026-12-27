@@ -32,12 +32,12 @@ export class TemplateEngineFacade implements ITemplateEngine {
     sheetId: string,
     context: Record<string, unknown>,
     sheetName?: string
-  ): SheetColumnLayout[] {
+  ): SheetGroupLayout[] {
     const result = this.service.processSheet(sheetId, context, sheetName ?? undefined);
     if (!result.success)
       throw new Error(
         `TemplateEngineFacade.processSheet(${sheetId}): PlaceholderService.processSheet returned success:false`
       );
-    return result.layouts.flatMap((l) => l.columns);
+    return result.layouts;
   }
 }

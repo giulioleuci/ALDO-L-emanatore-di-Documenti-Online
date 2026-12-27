@@ -155,7 +155,7 @@ export function visibilitySnapshot(
   );
 
   const protectionRequests: SpreadsheetProtectRequest[] = [];
-  const capturedLayout: SheetColumnLayout[] = [];
+  const capturedLayouts: SheetGroupLayout[] = [];
   const sheets = {
     getSheetInfo: (): SpreadsheetSheetInfo[] => [
       {
@@ -183,15 +183,14 @@ export function visibilitySnapshot(
     processSheet: (
       _spreadsheetId: string,
       context: Record<string, unknown>
-    ): SheetColumnLayout[] => {
+    ): SheetGroupLayout[] => {
       const focus = context['focus'] as { classe?: { sheet?: { materieColonne?: unknown } } };
       const groups = focus.classe?.sheet?.materieColonne as {
         gruppi: Array<{ colonne: Array<Record<string, unknown>> }>;
       };
-      const layout = groups.gruppi
+      const columns = groups.gruppi
         .flatMap((group) => group.colonne)
         .map((item, index) => ({
-          sheetName: 'Sheet1',
           column: index + 1,
           header:
             typeof item['header'] === 'string'
@@ -202,8 +201,8 @@ export function visibilitySnapshot(
           isLabel: false,
           item
         }));
-      capturedLayout.push(...layout);
-      return layout;
+      capturedLayouts.push({ sheetName: 'Sheet1', headerRow: 1, startColumn: 1, columns });
+      return capturedLayouts;
     }
   } as unknown as ITemplateEngine;
   const sheetConfig = ConfigurazioneDocumento.fromData({
@@ -222,14 +221,14 @@ export function visibilitySnapshot(
     roles
   );
   strategy.render('visibility-sheet', cdu, sheetConfig);
-  // Pure resolution, independent of the synthetic-principal skip in `protectColumns`
+  // Pure resolution, independent of the synthetic-principal skip in `protectSheets`
   // (2026-08-21 round 1): this check asserts that effective-assignment resolution reaches
   // the column-ACL layer, not that Sheets would accept the call — and every E2E teacher is
   // a synthetic principal, so the real call is always skipped.
   const resolvedRequests = strategy.resolveColumnRequests(
     cdu,
-    'Sheet1',
-    capturedLayout,
+    sheets.getSheetInfo('visibility-sheet'),
+    capturedLayouts,
     protectionGestioneSupplenti(sheetConfig)
   );
   const matProtection = resolvedRequests.find((request) => request.description?.includes(' MAT '));

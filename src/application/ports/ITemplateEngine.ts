@@ -21,8 +21,7 @@ export interface ITemplateEngine {
   /**
    * Batch structural rendering of a Google Sheet (matrix/dynamic-column expansion,
    * placeholders). Throws on render failure. Returns the resolved
-   * `{{dynamic_columns[...]}}` column layouts (flattened across every placeholder
-   * found), so a caller can know which spreadsheet column each templated item
+   * `{{dynamic_columns[...]}}` layouts, one per placeholder with its own sheet name, so a caller can know which spreadsheet column each templated item
    * landed in — e.g. to apply an ACL the directive's own static `acl=` expression
    * can't express (role-resolution/supplenza-chain logic).
    */
@@ -30,5 +29,5 @@ export interface ITemplateEngine {
     sheetId: string,
     context: Record<string, unknown>,
     sheetName?: string
-  ): SheetColumnLayout[];
+  ): SheetGroupLayout[];
 }

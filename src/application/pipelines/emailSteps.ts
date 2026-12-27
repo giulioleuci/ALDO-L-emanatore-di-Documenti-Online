@@ -308,7 +308,9 @@ export class BuildCDUStep extends Step {
       .map((id) => this.classi.findById(ClasseId.of(id)))
       .filter((classe): classe is Classe => classe !== null);
     const contiene = (docenti: Docente[]): boolean => docenti.some((d) => d.id === email);
-    const isCoordinatore = classi.some((classe) => contiene(this.classi.getCoordinatori(classe)));
+    const isCoordinatore = classi.some((classe) =>
+      contiene(this.classi.getCoordinatoriArticolato(classe))
+    );
     const isTutorAsl = classi.some((classe) =>
       contiene(this.classi.getDocentiRuoloArticolato(classe, 'TUTOR_ASL'))
     );

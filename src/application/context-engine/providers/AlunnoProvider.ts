@@ -66,7 +66,8 @@ export class AlunnoProvider implements ContextProvider {
     cdu.focus.alunno = focus;
     const assignments = resolveCouncilForProjection(
       this.teachingAssignments,
-      classe,
+      // The projection keeps only the student's own half (see councilVmStrategy).
+      this.classi.getClasseParent(classe) ?? classe,
       params.now,
       options.gestioneSupplenti
     );

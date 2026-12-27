@@ -2,7 +2,9 @@ import type { ContextProvider } from '../ContextProvider';
 import type { Cdu, ProgettoVM } from '../Cdu';
 import type { IProgettoRepository } from '../../../domain/repositories/IProgettoRepository';
 import type { IDocenteRepository } from '../../../domain/repositories/IDocenteRepository';
+import type { IClasseRepository } from '../../../domain/repositories/IClasseRepository';
 import { getClasseEntity } from '../techEntities';
+import { progettiDellaClasse } from '../studenti';
 import { referenteVm } from '../mappers/personVmMapper';
 import { elencoVm } from '../mappers/elencoVm';
 import { tipoProgettoLabel } from '../mappers/labels';
@@ -10,14 +12,18 @@ import { tipoProgettoLabel } from '../mappers/labels';
 export class ProgettiProvider implements ContextProvider {
   constructor(
     private readonly progetti: IProgettoRepository,
-    private readonly docenti: IDocenteRepository
+    private readonly docenti: IDocenteRepository,
+    private readonly classi: IClasseRepository
   ) {}
 
   provide(cdu: Cdu): void {
     const focus = cdu.focus.classe;
     if (focus === undefined) return;
-    const elenco: ProgettoVM[] = this.progetti
-      .findByClasse(getClasseEntity(cdu))
+    const elenco: ProgettoVM[] = progettiDellaClasse(
+      this.classi,
+      this.progetti,
+      getClasseEntity(cdu)
+    )
       .map((progetto) => ({
         tipo: progetto.tipo,
         tipoLabel: tipoProgettoLabel(progetto.tipo),

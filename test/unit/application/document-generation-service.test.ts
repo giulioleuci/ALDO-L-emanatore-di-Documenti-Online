@@ -281,6 +281,21 @@ describe('DocumentGenerationService — CONF_DOC.PARAMETRI.includiStorico wiring
       isPresente: true
     });
   });
+
+  test.each([true, false])(
+    'PARAMETRI.includiPartnerDettaglio=%s drives focus.classe.partner of an articulated parent',
+    (includiPartnerDettaglio) => {
+      const tables = fixtureTables();
+      tables.CONF_DOC!.find((row) => row.ID === 'CD1')!.PARAMETRI = JSON.stringify({
+        includiPartnerDettaglio
+      });
+      const strategy = new CapturingStrategy();
+      wire(tables, { strategy }).service.generateForClasse(ClasseId.of('1F'), 'CD1');
+      expect(strategy.cdu?.focus.classe?.partner?.elenco.map((p) => p.nome)).toEqual(
+        includiPartnerDettaglio ? ['1F-LSO', '1F-LSS'] : undefined
+      );
+    }
+  );
 });
 
 /** PIANI.GENERATO per TIPO (absent/falsy reads as false). */

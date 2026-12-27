@@ -281,8 +281,9 @@ export class AldoTeachingResolutionConfig {
     }));
   }
 
+  /** A parent resolves on its partners' slots; a partner owns only its own, never the sibling's. */
   private resolutionClasses(classe: Classe): Classe[] {
-    if (!this.classi.isArticolata(classe)) return [classe];
+    if (this.classi.getArticolazione(classe)?.isParent() !== true) return [classe];
     const partners = this.classi.orderedPartners(classe);
     return partners.length >= 2 ? partners : [classe];
   }

@@ -372,6 +372,7 @@ describe('MaterieClasseProvider', () => {
       } as unknown as IDocenteRepository;
       const classiCorrenti: IClasseRepository = {
         getStorico: () => [],
+        getArticolazione: () => null,
         getTeachingSlots: () => [
           {
             column: 'MAT',
@@ -458,6 +459,7 @@ describe('MaterieClasseProvider', () => {
       );
       const classiCorrenti: IClasseRepository = {
         getStorico: () => [],
+        getArticolazione: () => null,
         getTeachingSlots: () => [
           {
             column: 'INTERPRET.CHITARRA',

@@ -167,8 +167,11 @@ export class ClasseRepository extends Repository<Classe> implements IClasseRepos
 
   // --- Coordinators and special roles (ref 06 §3) ---
 
+  /** COORD of the class; a partner without its own is coordinated by the parent's. */
   getCoordinatori(classe: Classe): Docente[] {
-    return this.loadDocenti(this.rowOf(classe)[COL_CLASSI.COORD]);
+    const propri = this.loadDocenti(this.rowOf(classe)[COL_CLASSI.COORD]);
+    const parent = propri.length > 0 ? null : this.getClasseParent(classe);
+    return parent === null ? propri : this.getCoordinatori(parent);
   }
 
   /** Main entry for every role: parses CLASSI.RUOLI JSON, the value as an email CSV. */
@@ -182,13 +185,19 @@ export class ClasseRepository extends Repository<Classe> implements IClasseRepos
 
   /** Merges a RUOLI-based role across an articulated parent's partner classes; plain getDocentiRuolo otherwise. */
   getDocentiRuoloArticolato(classe: Classe, nomeRuolo: string): Docente[] {
-    const config = this.getArticolazione(classe);
-    if (config?.isParent() !== true) return this.getDocentiRuolo(classe, nomeRuolo);
+    return this.unisciGruppo(classe, (membro) => this.getDocentiRuolo(membro, nomeRuolo));
+  }
+
+  /** COORD of the class, merged with its partners' for an articulated parent. */
+  getCoordinatoriArticolato(classe: Classe): Docente[] {
+    return this.unisciGruppo(classe, (membro) => this.getCoordinatori(membro));
+  }
+
+  private unisciGruppo(classe: Classe, leggi: (membro: Classe) => Docente[]): Docente[] {
+    if (this.getArticolazione(classe)?.isParent() !== true) return leggi(classe);
     const byEmail = new Map<string, Docente>();
-    for (const gruppo of [classe, ...this.getClassiPartner(classe)]) {
-      for (const docente of this.getDocentiRuolo(gruppo, nomeRuolo)) {
-        if (docente.id !== null) byEmail.set(docente.id, docente);
-      }
+    for (const docente of [classe, ...this.getClassiPartner(classe)].flatMap(leggi)) {
+      if (docente.id !== null) byEmail.set(docente.id, docente);
     }
     return [...byEmail.values()];
   }

@@ -253,7 +253,8 @@ export class SheetMaterieGeneratorStrategy implements GeneratorStrategy {
 
   /** Ordered groups for the class's subjects (articulated: shared -> per-partner; non-articulated: one dedup+sorted group). */
   protected buildGroups(classe: ClasseFocusVM, escludiSostegno: boolean): MaterieGroups {
-    if (classe.isArticolata && classe.articolazione !== undefined) {
+    // Only the parent has two groups; a partner uses its own (already scoped) council below.
+    if (classe.articolazione !== undefined && classe.articolazione.sottoClassi.length > 0) {
       const a = classe.articolazione;
       const partners = a.sottoClassi.map((partner) => partner.nome);
       const group1 = this.resolveMateriaColumns(

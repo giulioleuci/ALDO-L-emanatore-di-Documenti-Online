@@ -69,10 +69,6 @@ function makeHarness(tables: Record<string, Row[]>) {
   const tutorProvider = new TutorProvider(classi);
   const movimenti = new MovimentoAlunnoRepository(db);
   const movimentiProvider = new MovimentiProvider(movimenti, alunni, classi);
-  // Not reused by PartnerProjectionProvider (fix round 1) -- kept here only to
-  // run the 'consiglio' token on the OUTER cdu, exactly like CLASSE_COMPLETA
-  // does before 'partner', so focus.classe.consiglio.{comune,separatoPrimo,
-  // separatoSecondo} are populated for PartnerProjectionProvider to read.
   const consiglioProvider = new ConsiglioClasseProvider(classi, materie, teachingAssignments);
   // Runs the 'school' token on the OUTER cdu, exactly like CLASSE_COMPLETA does
   // before 'class' (fix round 2) -- without it, cdu.istituto is never populated
@@ -86,7 +82,8 @@ function makeHarness(tables: Record<string, Row[]>) {
     classeProvider,
     studentiProvider,
     tutorProvider,
-    movimentiProvider
+    movimentiProvider,
+    consiglioProvider
   );
   return {
     classeProvider,
@@ -251,14 +248,7 @@ describe('PartnerProjectionProvider', () => {
     expect(partner.secondo.nome).toBe('1F-LSS');
     expect(partner.primo.studenti.elenco.map((a) => a.email)).toEqual(['s1@school.it']);
     expect(partner.secondo.studenti.elenco.map((a) => a.email)).toEqual(['s2@school.it']);
-    // Fix round 1: derived from the outer cdu's focus.classe.consiglio.comune
-    // (rossi, MATE shared by both partners) concatenated with the SEPARATO_PRIMO/
-    // SEPARATO_SECONDO subset of consiglio.separatoPrimo/separatoSecondo (bianchi
-    // on 1F-LSO/FISI, verdi on 1F-LSS/FISI -- same fixture as
-    // consiglio-provider.test.ts's "CDC of an articulated parent" case). NOT
-    // re-resolved per partner classe id (that would yield the same
-    // comune+separato roster both times), so primo and secondo must now be
-    // genuinely different.
+    // rossi (MATE) is shared; bianchi teaches FISI in 1F-LSO only, verdi in 1F-LSS only.
     expect(partner.primo.consiglio.elenco.map((d) => d.email).sort()).toEqual([
       'bianchi@school.it',
       'rossi@school.it'

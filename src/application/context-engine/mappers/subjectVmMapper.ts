@@ -7,7 +7,8 @@ import { PipelineError } from '../../../domain/errors/DomainError';
 export type ProfiloMateriaVM = 'BASE' | 'CON_DOCENTI' | 'CON_CONTINUITA';
 
 export interface MateriaVmContesto {
-  indirizzo?: IndirizzoId;
+  /** Exam flags are true when they hold for any of these (a parent class spans two). */
+  indirizzi?: IndirizzoId[];
   isItp?: boolean;
   principale?: string | null;
   specificita?: string | null;
@@ -30,6 +31,7 @@ export function buildMateriaVm(
       return { sigla, anni: anniOrdinati, anniDescrizione: anniOrdinati.join(', ') };
     });
   const esame = materia.esameConfig;
+  const indirizzi = contesto.indirizzi ?? [];
   const result: MateriaVM = {
     sigla: materia.id ?? '',
     nome: materia.nome,
@@ -43,13 +45,9 @@ export function buildMateriaVm(
       specificita === null ? materia.nome : `${principale ?? materia.nome} (${specificita})`,
     isItp: contesto.isItp ?? false,
     isMateriaPrimaProva:
-      esame !== null &&
-      contesto.indirizzo !== undefined &&
-      esame.isPrimaProvaPerIndirizzo(contesto.indirizzo),
+      esame !== null && indirizzi.some((indirizzo) => esame.isPrimaProvaPerIndirizzo(indirizzo)),
     isMateriaSecondaProva:
-      esame !== null &&
-      contesto.indirizzo !== undefined &&
-      esame.isSecondaProvaPerIndirizzo(contesto.indirizzo),
+      esame !== null && indirizzi.some((indirizzo) => esame.isSecondaProvaPerIndirizzo(indirizzo)),
     evoluzione: {
       siglePrecedenti,
       hasSiglePrecedenti: siglePrecedenti.length > 0

@@ -186,7 +186,7 @@ export class AggregatoreDati {
   getEmailCoordinatori(classeId: string): Email[] {
     const classe = this.classi.findById(ClasseId.of(classeId));
     if (classe === null) return [];
-    return this.classi.getCoordinatori(classe).map((d) => d.email);
+    return this.classi.getCoordinatoriArticolato(classe).map((d) => d.email);
   }
 
   /**

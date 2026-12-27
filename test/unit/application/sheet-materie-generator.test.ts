@@ -270,6 +270,20 @@ describe('SheetMaterieGeneratorStrategy (10 §9)', () => {
     expect(groups[2]!.label).toBe('1F-LSS');
   });
 
+  test('a partner sheet has one group with its own subjects, without the sibling columns', () => {
+    const db = new FakeDatabase(fixtureTables());
+    const templates = new FakeTemplateEngine();
+    new SheetMaterieGeneratorStrategy(
+      new FakeSpreadsheetService(sheetInfo()),
+      new MateriaRepository(db),
+      templates
+    ).render('file_1', buildCdu(db, '1F-LSO'), confDoc('SHEET_CON_MATERIE'));
+
+    const groups = (templates.sheetContextFor('file_1')?.['focus'] as Cdu['focus']).classe?.sheet
+      ?.materieColonne.gruppi!;
+    expect(groups.map((g) => g.colonne.map((c) => c.sigla))).toEqual([['FISI', 'MATE'], [], []]);
+  });
+
   test('articulated class exposes empty dynamic-column arrays when partner groups have no subjects', () => {
     const db = new FakeDatabase(fixtureTables());
     const cdu = buildCdu(db, '1F');

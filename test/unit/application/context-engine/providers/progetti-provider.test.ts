@@ -4,7 +4,13 @@ import { TipoProgetto } from '../../../../../src/domain/value-objects/enums';
 import { COL_PROGETTI } from '../../../../../src/domain/schema';
 import { setClasseEntity } from '../../../../../src/application/context-engine/techEntities';
 import { Classe } from '../../../../../src/domain/entities/Classe';
+import type { IClasseRepository } from '../../../../../src/domain/repositories/IClasseRepository';
 import type { Cdu } from '../../../../../src/application/context-engine/Cdu';
+
+const classi = {
+  getArticolazione: () => null,
+  getClasseParent: () => null
+} as unknown as IClasseRepository;
 
 function emptyCdu(): Cdu {
   const cdu = {
@@ -38,7 +44,7 @@ describe('ProgettiProvider', () => {
         id: 'anna.ferrari@scuola.edu.it'
       })
     };
-    const provider = new ProgettiProvider(progetti, docenti as never);
+    const provider = new ProgettiProvider(progetti, docenti as never, classi);
     const cdu = emptyCdu();
     provider.provide(cdu);
     expect(cdu.focus.classe!.progetti!.hasElenco).toBe(true);
@@ -66,7 +72,7 @@ describe('ProgettiProvider', () => {
     });
     const progetti = { findByClasse: () => [progetto] };
     const docenti = { findById: () => null };
-    const provider = new ProgettiProvider(progetti, docenti as never);
+    const provider = new ProgettiProvider(progetti, docenti as never, classi);
     const cdu = emptyCdu();
     provider.provide(cdu);
     expect(cdu.focus.classe!.progetti!.elenco[0]!.referente).toEqual(

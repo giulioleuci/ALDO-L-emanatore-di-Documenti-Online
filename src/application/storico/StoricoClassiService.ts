@@ -35,6 +35,11 @@ export function buildCattedreTimeline(
   variazioni: VariazioneCattedra[],
   supplenze: Supplenza[]
 ): CattedraStorica[] {
+  const partners =
+    classi.getArticolazione(classe)?.isParent() === true ? classi.getClassiPartner(classe) : [];
+  if (partners.length > 0) {
+    return partners.flatMap((p) => buildCattedreTimeline(p, classi, variazioni, supplenze));
+  }
   return classi.getTeachingSlots(classe).flatMap((slot) => {
     const applica = (evento: VariazioneCattedra | Supplenza): boolean =>
       rowAppliesToTeachingSlot(classi, classe.classeId.value, slot, evento.toData());

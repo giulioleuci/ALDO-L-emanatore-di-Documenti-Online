@@ -1,41 +1,22 @@
 import type { ContextProvider } from '../ContextProvider';
-import type { Cdu, ConsiglioClasseVM, DocenteCdcVM, ProiezioneClasseVM } from '../Cdu';
+import type { Cdu, ProiezioneClasseVM } from '../Cdu';
 import type { BuildParams, RecipeOptions } from '../Recipe';
 import type { ClasseProvider } from './ClasseProvider';
 import type { StudentiProvider } from './StudentiProvider';
 import type { TutorProvider } from './TutorProvider';
 import type { MovimentiProvider } from './MovimentiProvider';
-import { buildConsiglioClasseVm, scopeByArticolazione } from '../TeachingCouncilProjection';
+import type { ConsiglioClasseProvider } from './ConsiglioClasseProvider';
 import { elencoVm } from '../mappers/elencoVm';
 import { emptyTech } from '../techEntities';
 
 /**
  * Builds `focus.classe.partner.{primo,secondo}` (08 §8.16/§8.17) — a full
  * `ProiezioneClasseVM` per articulation partner — by re-running
- * ClasseProvider/StudentiProvider/TutorProvider/MovimentiProvider against a
- * throwaway scratch CDU per partner class for `nome/anno/sezione/indirizzo`,
- * `studenti`, `coordinatori` and `movimenti`. Zero VM-building logic is
- * duplicated for those fields: they come from the exact same providers the
- * main `focus.classe` uses.
- *
- * `consiglio` is deliberately NOT rebuilt by re-running ConsiglioClasseProvider
- * per partner: `ConsiglioClasseProvider.resolveConsiglio`-backed resolution
- * resolves teaching assignments for the whole articulation group regardless
- * of which partner classe id it is queried with, so a naive re-run would
- * duplicate work (still correctly self-scopes via its own `partizioni`, but
- * at the cost of re-resolving the group's assignments twice for no gain).
- * Instead this provider reads the outer cdu's already-computed
- * `focus.classe.consiglio` split (`comune`/`separatoPrimo`/`separatoSecondo`,
- * always run before `partner` — see `Recipe.ts`'s `CLASSE_COMPLETA`) and
- * partitions it by `tipoArticolazione`/`focusClasse.articolazione.sottoClassi`
- * ordering: `sottoClassi[0]` <-> `SEPARATO_PRIMO`, `sottoClassi[1]` <->
- * `SEPARATO_SECONDO` (same convention `TeachingCouncilProjection.ts`'s
- * `tipoArticolazione()` uses, both ultimately ordered by
- * `IClasseRepository.orderedPartners`), then rebuilds the full
- * `ConsiglioClasseVM` per side via the shared `buildConsiglioClasseVm`.
+ * the providers of the main `focus.classe` against a throwaway scratch CDU per
+ * partner class, so no VM-building logic is duplicated.
  *
  * Gated by `isArticolata` AND `includiPartnerDettaglio` — a deliberately
- * opt-in projection since it re-runs four providers per partner (expensive
+ * opt-in projection since it re-runs five providers per partner (expensive
  * for recipes that don't need it).
  */
 export class PartnerProjectionProvider implements ContextProvider {
@@ -43,7 +24,8 @@ export class PartnerProjectionProvider implements ContextProvider {
     private readonly classeProvider: ClasseProvider,
     private readonly studentiProvider: StudentiProvider,
     private readonly tutorProvider: TutorProvider,
-    private readonly movimentiProvider: MovimentiProvider
+    private readonly movimentiProvider: MovimentiProvider,
+    private readonly consiglioProvider: ConsiglioClasseProvider
   ) {}
 
   provide(cdu: Cdu, params: BuildParams, options: RecipeOptions): void {
@@ -52,52 +34,16 @@ export class PartnerProjectionProvider implements ContextProvider {
     if (options.includiPartnerDettaglio !== true) return;
     const sottoClassi = focusClasse.articolazione?.sottoClassi;
     if (sottoClassi === undefined || sottoClassi.length !== 2) return;
-    const consiglio = focusClasse.consiglio;
-    if (consiglio === undefined) return;
-
-    const consiglioPrimo = buildConsiglioClasseVm(
-      [...consiglio.comune, ...consiglio.separatoPrimo],
-      this.titolariScope(consiglio, 'SEPARATO_PRIMO'),
-      this.supplenzeScope(consiglio, [...consiglio.comune, ...consiglio.separatoPrimo])
-    );
-    const consiglioSecondo = buildConsiglioClasseVm(
-      [...consiglio.comune, ...consiglio.separatoSecondo],
-      this.titolariScope(consiglio, 'SEPARATO_SECONDO'),
-      this.supplenzeScope(consiglio, [...consiglio.comune, ...consiglio.separatoSecondo])
-    );
-
-    const primo = this.buildProjection(sottoClassi[0]!.nome, cdu, params, options, consiglioPrimo);
-    const secondo = this.buildProjection(
-      sottoClassi[1]!.nome,
-      cdu,
-      params,
-      options,
-      consiglioSecondo
-    );
+    const primo = this.buildProjection(sottoClassi[0]!.nome, cdu, params, options);
+    const secondo = this.buildProjection(sottoClassi[1]!.nome, cdu, params, options);
     focusClasse.partner = { ...elencoVm([primo, secondo]), primo, secondo };
-  }
-
-  private titolariScope(
-    consiglio: ConsiglioClasseVM,
-    tipo: 'SEPARATO_PRIMO' | 'SEPARATO_SECONDO'
-  ): DocenteCdcVM[] {
-    return scopeByArticolazione(consiglio.titolari, tipo);
-  }
-
-  private supplenzeScope(
-    consiglio: ConsiglioClasseVM,
-    scopedElenco: DocenteCdcVM[]
-  ): ConsiglioClasseVM['supplenze'] {
-    const emails = new Set(scopedElenco.map((docente) => docente.email));
-    return consiglio.supplenze.filter((supplenza) => emails.has(supplenza.titolare.email));
   }
 
   private buildProjection(
     classeId: string,
     outerCdu: Cdu,
     params: BuildParams,
-    options: RecipeOptions,
-    consiglio: ConsiglioClasseVM
+    options: RecipeOptions
   ): ProiezioneClasseVM {
     const scratch: Cdu = {
       meta: outerCdu.meta,
@@ -110,6 +56,7 @@ export class PartnerProjectionProvider implements ContextProvider {
     this.studentiProvider.provide(scratch, scratchParams, options);
     this.tutorProvider.provide(scratch);
     this.movimentiProvider.provide(scratch);
+    this.consiglioProvider.provide(scratch, scratchParams, options);
 
     const classe = scratch.focus.classe!;
     return {
@@ -117,7 +64,7 @@ export class PartnerProjectionProvider implements ContextProvider {
       anno: classe.anno,
       sezione: classe.sezione,
       indirizzo: classe.indirizzo,
-      consiglio,
+      consiglio: classe.consiglio!,
       studenti: classe.studenti!,
       coordinatori: classe.coordinatori!,
       movimenti: classe.movimenti!

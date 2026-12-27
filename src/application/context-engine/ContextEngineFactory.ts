@@ -84,17 +84,8 @@ export class ContextEngineFactory {
     supplenze,
     storicoDb
   }: ContextEngineDependencies): ContextBuilder {
-    // Constructed once and reused both under their own recipe tokens and
-    // inside PartnerProjectionProvider ('partner'), which reruns the same
-    // three provider instances against a scratch per-partner CDU (Task 21,
-    // fix round 1) — reusing AS-IS, never re-instantiated, so there is only
-    // one ClasseProvider/StudentiProvider/TutorProvider per composition
-    // root. ConsiglioClasseProvider is NOT reused per partner: it resolves
-    // teaching assignments for the whole articulation group regardless of
-    // which partner classe id it is queried with, so PartnerProjectionProvider
-    // instead derives `consiglioDiClasse` from the outer cdu's already-split
-    // `consiglioDiClasseComune`/`consiglioDiClasseSeparato` (written by the
-    // 'consiglio' token, which always runs before 'partner').
+    // Constructed once and reused both under their own recipe tokens and inside
+    // PartnerProjectionProvider ('partner'), which reruns them on a per-partner scratch CDU.
     const classeProvider = new ClasseProvider(classi, alunni, materie);
     const studentiProvider = new StudentiProvider(classi, alunni, materie, oreAsl, storicoDb);
     const tutorProvider = new TutorProvider(classi);
@@ -120,14 +111,15 @@ export class ContextEngineFactory {
       .registerProvider('docenteClasseFocus', new DocenteClasseFocusProvider())
       .registerProvider('classeMateriaFocus', new ClasseMateriaFocusProvider())
       .registerProvider('esame', new EsameProvider())
-      .registerProvider('progetti', new ProgettiProvider(progetti, docenti))
+      .registerProvider('progetti', new ProgettiProvider(progetti, docenti, classi))
       .registerProvider(
         'partner',
         new PartnerProjectionProvider(
           classeProvider,
           studentiProvider,
           tutorProvider,
-          movimentiProvider
+          movimentiProvider,
+          consiglioProvider
         )
       )
       .registerProvider('carenze', new CarenzeProvider(alunni, materie))

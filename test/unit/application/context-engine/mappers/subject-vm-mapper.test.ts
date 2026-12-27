@@ -15,7 +15,7 @@ const materia = Materia.fromData({
 });
 
 test('BASE emits only canonical base fields', () => {
-  const vm = buildMateriaVm(materia, 'BASE', { indirizzo: IndirizzoId.of('LC'), isItp: false });
+  const vm = buildMateriaVm(materia, 'BASE', { indirizzi: [IndirizzoId.of('LC')], isItp: false });
   expect(vm).toMatchObject({
     sigla: 'ITA',
     nome: 'Lingua italiana',

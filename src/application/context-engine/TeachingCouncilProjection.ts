@@ -20,6 +20,7 @@ import { MateriaId } from '../../domain/value-objects/MateriaId';
 import { IndirizzoId } from '../../domain/value-objects/IndirizzoId';
 import { GestioneSupplenti, ReligioneScelta } from '../../domain/value-objects/enums';
 import { getClasseEntity } from './techEntities';
+import { classiDelFocus } from './studenti';
 import { attachCduMateriaAssignmentIdentity } from './CduInternalMetadata';
 import { buildPersonaVm, descriviPersone, descriviPersoneEsteso } from './mappers/personVmMapper';
 import { buildMateriaVm } from './mappers/subjectVmMapper';
@@ -264,7 +265,7 @@ export function materieDocenteInClasse(
   const materieVm = dedupeSubjectsMainOverItp(
     assignmentsDelDocente
       .map((a) =>
-        materiaVmFromSlot(materie, classe, {
+        materiaVmFromSlot(materie, [classe], {
           materia: a.slot.materia.value,
           kind: a.slot.kind,
           specifica: a.slot.specifica
@@ -277,7 +278,7 @@ export function materieDocenteInClasse(
 
 function materiaVmFromSlot(
   materie: IMateriaRepository,
-  classe: Classe,
+  sorgenti: Classe[],
   slot: { materia: string; kind: string; specifica: string | null }
 ): MateriaVM | null {
   const baseId = MateriaId.of(slot.materia);
@@ -289,19 +290,11 @@ function materiaVmFromSlot(
         null);
   if (materia === null) return null;
   return buildMateriaVm(materia, 'BASE', {
-    indirizzo: IndirizzoId.of(classe.indirizzo),
+    indirizzi: sorgenti.map((classe) => IndirizzoId.of(classe.indirizzo)),
     isItp: slot.kind === 'ITP',
     principale: materia.principale,
     specificita: materia.specificita
   });
-}
-
-function materiaVm(
-  materie: IMateriaRepository,
-  classe: Classe,
-  assignment: FlattenedProjectionAssignment
-): MateriaVM | null {
-  return materiaVmFromSlot(materie, classe, assignment.slot);
 }
 
 /**
@@ -359,7 +352,7 @@ export function buildSupplenzeAggregate(
       }),
       materie: dedupeMaterie(
         slots
-          .map((slot) => materiaVmFromSlot(materie, classe, slot))
+          .map((slot) => materiaVmFromSlot(materie, [classe], slot))
           .filter((vm): vm is MateriaVM => vm !== null)
       )
     }))
@@ -381,27 +374,8 @@ export function buildSupplenzeAggregate(
 }
 
 /**
- * Filters a collection of teachers by articulation type, returning all when
- * no target articulation is specified, or only those with `tipoArticolazione ===
- * 'COMUNE'` or `tipoArticolazione === tipo` when a target is given.
- * Shared by `ConsiglioClasseProvider` and `PartnerProjectionProvider` to
- * scope council membership to articulation-specific or whole-class views.
- */
-export function scopeByArticolazione<
-  T extends { tipoArticolazione: 'COMUNE' | 'SEPARATO_PRIMO' | 'SEPARATO_SECONDO' | null }
->(docenti: T[], tipo: 'SEPARATO_PRIMO' | 'SEPARATO_SECONDO' | null): T[] {
-  if (tipo === null) return docenti;
-  return docenti.filter((d) => d.tipoArticolazione === 'COMUNE' || d.tipoArticolazione === tipo);
-}
-
-/**
  * Derives the full `ConsiglioClasseVM` (partitions + counts + descriptions)
  * from an already-scoped `elenco`/`titolari` pair and their `supplenze`.
- * Shared by `ConsiglioClasseProvider` (whole-class or self-scoped-partner
- * focus) and `PartnerProjectionProvider` (per-partner-side projection built
- * from the outer class's already-split comune/separato arrays) so the
- * comune/separatoPrimo/separatoSecondo partitioning and description
- * formatting is computed in exactly one place.
  */
 export function buildConsiglioClasseVm(
   elenco: DocenteCdcVM[],
@@ -458,7 +432,10 @@ function councilVmStrategy(
     const groups = value as ProjectionGroup[];
     const cdu = (runtime as ProjectionRuntime).data as Parameters<typeof getClasseEntity>[0];
     const classe = getClasseEntity(cdu);
-    const coordinatori = new Set(classi.getCoordinatori(classe).map((docente) => docente.id ?? ''));
+    const gruppo = classiDelFocus(classi, classe);
+    const coordinatori = new Set(
+      classi.getCoordinatoriArticolato(classe).map((docente) => docente.id ?? '')
+    );
     const tutorAsl = new Set(
       classi.getDocentiRuoloArticolato(classe, 'TUTOR_ASL').map((docente) => docente.id ?? '')
     );
@@ -466,8 +443,17 @@ function councilVmStrategy(
       classi.getDocentiRuoloArticolato(classe, 'TUTOR_ORIENT').map((docente) => docente.id ?? '')
     );
 
-    return groups.map((group) => {
-      const assignments = group.assignments;
+    // A partner focus receives the whole group's slots (COMUNE/SEPARATO needs both halves)
+    // and keeps its own only.
+    const righe = groups
+      .map((group) => ({
+        assignmentsGruppo: group.assignments,
+        assignments: group.assignments.filter((assignment) =>
+          gruppo.some((membro) => membro.id === assignment.classeId)
+        )
+      }))
+      .filter(({ assignments }) => assignments.length > 0);
+    return righe.map(({ assignmentsGruppo, assignments }) => {
       const first = assignments[0]!;
       const rowDocente = first;
       const hasDelegation = first.docenteEffettivo.id !== first.titolare.id;
@@ -485,10 +471,18 @@ function councilVmStrategy(
       const isTutorOrientamento = tutorOrient.has(rowDocente.id);
       const materieVm = dedupeMaterie(
         assignments
-          .map((assignment) => materiaVm(materie, classe, assignment))
+          .map(({ slot }) =>
+            materiaVmFromSlot(
+              materie,
+              gruppo.filter((membro) =>
+                assignments.some((a) => a.classeId === membro.id && a.slot.materia === slot.materia)
+              ),
+              slot
+            )
+          )
           .filter((vm): vm is MateriaVM => vm !== null)
       );
-      const tipoArt = tipoArticolazione(classi, classe, assignments);
+      const tipoArt = tipoArticolazione(classi, classe, assignmentsGruppo);
       const persona = personVmOf(rowDocente);
       const materieConDocente = materieVm.map((materia) => ({
         ...materia,

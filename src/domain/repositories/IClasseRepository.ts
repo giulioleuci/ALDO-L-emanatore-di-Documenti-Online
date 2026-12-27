@@ -34,10 +34,13 @@ export interface IClasseRepository {
   /** Classes where the docente holds any teaching slot (MAIN/ITP/SPECIFICA), across all subjects. */
   findByDocenteAssegnato(docenteEmail: string): Classe[];
   getAllDocentiCDC(classe: Classe): Docente[];
+  /** COORD of the class; a partner without its own is coordinated by the parent's. */
   getCoordinatori(classe: Classe): Docente[];
   getDocentiRuolo(classe: Classe, nomeRuolo: string): Docente[];
   /** Merges a RUOLI-based role across an articulated parent's partner classes; plain getDocentiRuolo otherwise. */
   getDocentiRuoloArticolato(classe: Classe, nomeRuolo: string): Docente[];
+  /** COORD of the class, merged with its partners' for an articulated parent. */
+  getCoordinatoriArticolato(classe: Classe): Docente[];
 
   // --- Indirizzo / studenti (ref 06 §3) ---
   getIndirizzo(classe: Classe): Indirizzo;

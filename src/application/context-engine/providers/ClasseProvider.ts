@@ -104,21 +104,16 @@ export class ClasseProvider implements ContextProvider {
   }
 
   private coordinatori(classe: Classe): NonNullable<ClasseFocusVM['coordinatori']> {
-    const sorgenti = this.classi.getArticolazione(classe)?.isParent()
-      ? [classe, ...this.classi.getClassiPartner(classe)]
-      : [classe];
     const elenco = personeDistinte(
-      sorgenti
-        .flatMap((sorgente) => this.classi.getCoordinatori(sorgente))
-        .map((docente) =>
-          buildPersonaVm({
-            nome: docente.nome,
-            cognome: docente.cognome,
-            email: docente.id,
-            genere: docente.genere,
-            isEsterno: false
-          })
-        )
+      this.classi.getCoordinatoriArticolato(classe).map((docente) =>
+        buildPersonaVm({
+          nome: docente.nome,
+          cognome: docente.cognome,
+          email: docente.id,
+          genere: docente.genere,
+          isEsterno: false
+        })
+      )
     );
     const collettivo = buildCollettivoPersone(elenco);
     const personeNelRuolo = utils.uncapitalize(descriviPersone(elenco));
@@ -144,10 +139,11 @@ export class ClasseProvider implements ContextProvider {
 
   private articolazione(classe: Classe, config: ArticolazioneConfig): ArticolazioneClasseVM {
     const materie = this.classi.getMaterieArticolazione(classe);
-    const comuni = this.materieVm(materie?.condivise ?? [], classe);
-    const primo = this.materieVm(materie?.separatePrimoGruppo ?? [], classe);
-    const secondo = this.materieVm(materie?.separateSecondoGruppo ?? [], classe);
-    const partners = config.isParent() ? this.classi.orderedPartners(classe) : [];
+    const gruppo = this.classi.orderedPartners(classe);
+    const comuni = this.materieVm(materie?.condivise ?? [], gruppo);
+    const primo = this.materieVm(materie?.separatePrimoGruppo ?? [], gruppo.slice(0, 1));
+    const secondo = this.materieVm(materie?.separateSecondoGruppo ?? [], gruppo.slice(1));
+    const partners = config.isParent() ? gruppo : [];
     return {
       classeSorella: config.partner === null ? null : { nome: config.partner.value },
       parent: this.parent(config),
@@ -184,13 +180,15 @@ export class ClasseProvider implements ContextProvider {
     };
   }
 
-  private materieVm(sigle: string[], classe: Classe): MateriaVM[] {
+  private materieVm(sigle: string[], classi: Classe[]): MateriaVM[] {
     if (this.materie === undefined) return [];
     return sigle
       .map((sigla) => this.materie!.findByIdCached(MateriaId.of(sigla)))
       .filter((materia): materia is Materia => materia !== null)
       .map((materia) =>
-        buildMateriaVm(materia, 'BASE', { indirizzo: IndirizzoId.of(classe.indirizzo) })
+        buildMateriaVm(materia, 'BASE', {
+          indirizzi: classi.map((classe) => IndirizzoId.of(classe.indirizzo))
+        })
       )
       .sort((a, b) => a.nome.localeCompare(b.nome));
   }

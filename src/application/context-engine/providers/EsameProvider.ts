@@ -1,32 +1,50 @@
 import type { ContextProvider } from '../ContextProvider';
-import type { Cdu, DocenteEsameVM, MateriaEsameVM, MateriaVM, PersonaVM } from '../Cdu';
-import { descriviPersone } from '../mappers/personVmMapper';
+import type {
+  Cdu,
+  DocenteCdcVM,
+  DocenteEsameVM,
+  MateriaEsameVM,
+  MateriaVM,
+  PersonaVM
+} from '../Cdu';
+import { descriviPersone, descriviPersoneEsteso } from '../mappers/personVmMapper';
 
 type Prova = 'PRIMA_PROVA' | 'SECONDA_PROVA';
 
-const prova = (materia: MateriaVM, value: Prova): MateriaEsameVM => ({
-  ...materia,
-  docenti: materia.docenti ?? [],
-  hasDocenti: materia.hasDocenti ?? false,
-  docentiDescrizione: materia.docentiDescrizione ?? '',
-  docentiDescrizioneEstesa: materia.docentiDescrizioneEstesa ?? '',
-  hasCattedraItp: materia.hasCattedraItp ?? false,
-  prova: value,
-  provaLabel: value === 'PRIMA_PROVA' ? 'Prima prova' : 'Seconda prova',
-  isPrimaProva: value === 'PRIMA_PROVA',
-  isSecondaProva: value === 'SECONDA_PROVA'
-});
+const prova = (materia: MateriaVM, value: Prova, consiglio: DocenteCdcVM[]): MateriaEsameVM => {
+  const flag = value === 'PRIMA_PROVA' ? 'isMateriaPrimaProva' : 'isMateriaSecondaProva';
+  // On an articulated parent only one half may sit this exam: keep the teachers of that half.
+  const docenti = (materia.docenti ?? []).filter((docente) =>
+    consiglio.some(
+      ({ email, materie }) =>
+        email === docente.email && materie.some((m) => m.sigla === materia.sigla && m[flag])
+    )
+  );
+  return {
+    ...materia,
+    docenti,
+    hasDocenti: docenti.length > 0,
+    docentiDescrizione: descriviPersone(docenti),
+    docentiDescrizioneEstesa: descriviPersoneEsteso(docenti),
+    hasCattedraItp: materia.hasCattedraItp ?? false,
+    prova: value,
+    provaLabel: value === 'PRIMA_PROVA' ? 'Prima prova' : 'Seconda prova',
+    isPrimaProva: value === 'PRIMA_PROVA',
+    isSecondaProva: value === 'SECONDA_PROVA'
+  };
+};
 
 export class EsameProvider implements ContextProvider {
   provide(cdu: Cdu): void {
     const focus = cdu.focus.classe;
     if (focus?.materie === undefined) return;
+    const consiglio = focus.consiglio?.elenco ?? [];
     const prima = focus.materie.elenco
       .filter((materia) => materia.isMateriaPrimaProva)
-      .map((materia) => prova(materia, 'PRIMA_PROVA'));
+      .map((materia) => prova(materia, 'PRIMA_PROVA', consiglio));
     const seconda = focus.materie.elenco
       .filter((materia) => materia.isMateriaSecondaProva)
-      .map((materia) => prova(materia, 'SECONDA_PROVA'));
+      .map((materia) => prova(materia, 'SECONDA_PROVA', consiglio));
     const docentiPrima = this.docenti(prima, 'PRIMA_PROVA');
     const docentiSeconda = this.docenti(seconda, 'SECONDA_PROVA');
     const materie = [...prima, ...seconda];

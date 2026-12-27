@@ -1,3 +1,4 @@
+import { classiDelFocus } from '../context-engine/studenti';
 import { projectionDeps } from '../context-engine/projectionDeps';
 import type { IDatabase, Row } from '../ports/IDatabase';
 import type { IGmailFacade } from '../ports/IGmailFacade';
@@ -467,12 +468,7 @@ export class EmailNotificationService {
    * skips the entry-point filter entirely.
    */
   private classiCompetenza(classe: Classe): string[] {
-    const config = this.deps.classi.getArticolazione(classe);
-    const gruppo =
-      config?.isParent() === true
-        ? [classe, ...this.deps.classi.getClassiPartner(classe)]
-        : [classe];
-    return gruppo.map((membro) => membro.id ?? '');
+    return classiDelFocus(this.deps.classi, classe).map((membro) => membro.id ?? '');
   }
 
   /**
@@ -510,10 +506,12 @@ export class EmailNotificationService {
       const destinatari =
         diretti.length > 0
           ? diretti.flatMap((docente) =>
-              docente.id === null ? [] : [{ email: docente.id, classi: [classe.id ?? ''] }]
+              docente.id === null
+                ? []
+                : [{ email: docente.id, classi: this.classiCompetenza(classe) }]
             )
-          : this.deps.classi
-              .getClassiPartner(classe)
+          : classiDelFocus(this.deps.classi, classe)
+              .slice(1)
               .flatMap((partner) =>
                 this.deps.classi
                   .getCoordinatori(partner)

@@ -66,6 +66,8 @@ function recipeOptionsFromParametri(config: ConfigurazioneDocumento): Partial<Re
   const overrides: Partial<RecipeOptions> = {};
   if (typeof parametri.includiStorico === 'boolean')
     overrides.includiStorico = parametri.includiStorico;
+  if (typeof parametri.includiPartnerDettaglio === 'boolean')
+    overrides.includiPartnerDettaglio = parametri.includiPartnerDettaglio;
   if (typeof parametri.profonditaAnniStorico === 'number') {
     overrides.profonditaAnniStorico = parametri.profonditaAnniStorico;
   }

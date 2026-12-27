@@ -147,12 +147,15 @@ export class RisolutoreRuoliService {
 
   private buildRegistro(): Map<string, RoleStrategy> {
     return new Map<string, RoleStrategy>([
-      ['COORDINATORI', (c) => this.emailsOf(this.classi.getCoordinatori(c.classe))],
+      ['COORDINATORI', (c) => this.emailsOf(this.classi.getCoordinatoriArticolato(c.classe))],
       ['CDC', (c) => this.cdc(c)],
       ['CDC_FILTER_ALUNNO', (c) => this.cdcFiltrato(c)],
       ['DOCENTI_NO_RELIGIONE', (c) => this.docentiNoReligione(c)],
       ['DOCENTI_IRC_ALT', (c) => this.docentiIrcAlt(c)],
-      ['SEGRETARIO_CDC', (c) => this.emailsOf(this.classi.getDocentiRuolo(c.classe, 'SEGRETARIO'))],
+      [
+        'SEGRETARIO_CDC',
+        (c) => this.emailsOf(this.classi.getDocentiRuoloArticolato(c.classe, 'SEGRETARIO'))
+      ],
       [
         'TUTOR_ASL',
         (c) => this.emailsOf(this.classi.getDocentiRuoloArticolato(c.classe, 'TUTOR_ASL'))
@@ -265,24 +268,32 @@ export class RisolutoreRuoliService {
   }
 
   private docentiProva(ctx: RoleContext, prova: 'prima' | 'seconda'): Email[] {
-    const indirizzo = IndirizzoId.of(ctx.classe.indirizzo);
     const assignments: TeachingAssignment[] = [];
-    for (const materia of this.materie.findAllCached()) {
-      const config = materia.esameConfig;
-      if (config === null) continue;
-      const matches =
-        prova === 'prima'
-          ? config.isPrimaProvaPerIndirizzo(indirizzo)
-          : config.isSecondaProvaPerIndirizzo(indirizzo);
-      if (!matches) continue;
-      assignments.push(
-        ...this.teachingAssignments.resolveMateria(
-          ctx.classe,
-          materia.materiaId,
-          ctx.data,
-          ctx.routingPolicy
-        )
-      );
+    // The two halves of an articulated parent sit different exams: each one is
+    // matched against its own indirizzo.
+    const partners =
+      this.classi.getArticolazione(ctx.classe)?.isParent() === true
+        ? this.classi.getClassiPartner(ctx.classe)
+        : [];
+    for (const classe of partners.length > 0 ? partners : [ctx.classe]) {
+      const indirizzo = IndirizzoId.of(classe.indirizzo);
+      for (const materia of this.materie.findAllCached()) {
+        const config = materia.esameConfig;
+        if (config === null) continue;
+        const matches =
+          prova === 'prima'
+            ? config.isPrimaProvaPerIndirizzo(indirizzo)
+            : config.isSecondaProvaPerIndirizzo(indirizzo);
+        if (!matches) continue;
+        assignments.push(
+          ...this.teachingAssignments.resolveMateria(
+            classe,
+            materia.materiaId,
+            ctx.data,
+            ctx.routingPolicy
+          )
+        );
+      }
     }
     return this.routedEmails(assignments);
   }

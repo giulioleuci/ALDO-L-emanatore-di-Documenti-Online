@@ -68,7 +68,12 @@ export class MaterieClasseProvider implements ContextProvider {
           hasDocenti: docenti.length > 0,
           docentiDescrizione: descriviPersone(docenti),
           docentiDescrizioneEstesa: descriviPersoneEsteso(docenti),
-          hasCattedraItp: (existing?.hasCattedraItp ?? false) || materia.isItp
+          hasCattedraItp: (existing?.hasCattedraItp ?? false) || materia.isItp,
+          // On a parent the same subject can be an exam subject for one half only.
+          isMateriaPrimaProva:
+            (existing?.isMateriaPrimaProva ?? false) || materia.isMateriaPrimaProva,
+          isMateriaSecondaProva:
+            (existing?.isMateriaSecondaProva ?? false) || materia.isMateriaSecondaProva
         });
         const corrente = ruoli.get(key) ?? { titolare: null, itp: null };
         if (materia.isItp) corrente.itp ??= docente.email;

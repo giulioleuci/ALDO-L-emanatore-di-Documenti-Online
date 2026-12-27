@@ -123,22 +123,29 @@ const EXPECTED_STUDENT_COUNCILS = [
  * and the generator emits a single ungrouped column for it — unlike ITA/ING/STO, which
  * have disjoint holders per partner and therefore get one column each per classe.
  */
-const EXPECTED_ARTICULATED_COLUMNS = [
-  { header: 'REL/ALT', classeId: null, subjects: ['IRC', 'ALT'] },
-  { header: 'Matematica', classeId: null, subjects: ['MAT'] },
-  { header: 'Fisica', classeId: null, subjects: ['FISICA'] },
-  { header: 'Informatica', classeId: null, subjects: ['INF'] },
-  { header: 'Inglese', classeId: null, subjects: ['ING'] },
-  { header: 'Italiano', classeId: null, subjects: ['ITA'] },
-  { header: 'Scienze', classeId: null, subjects: ['SCIENZE'] },
-  { header: 'Storia', classeId: null, subjects: ['STO'] },
-  { header: 'Filosofia', classeId: null, subjects: ['FILOSOFIA'] },
-  { header: 'Greco', classeId: null, subjects: ['GRECO'] },
-  { header: 'Inglese', classeId: null, subjects: ['ING'] },
-  { header: 'Italiano', classeId: null, subjects: ['ITA'] },
-  { header: 'Latino', classeId: null, subjects: ['LATINO'] },
-  { header: 'Storia', classeId: null, subjects: ['STO'] }
-] as const;
+/** A partner's sheet carries its own subjects only, never the sibling's. */
+const EXPECTED_PARTNER_COLUMNS = {
+  [CLASSE_C]: [
+    { header: 'REL/ALT', subjects: ['IRC', 'ALT'] },
+    { header: 'Fisica', subjects: ['FISICA'] },
+    { header: 'Informatica', subjects: ['INF'] },
+    { header: 'Inglese', subjects: ['ING'] },
+    { header: 'Italiano', subjects: ['ITA'] },
+    { header: 'Matematica', subjects: ['MAT'] },
+    { header: 'Scienze', subjects: ['SCIENZE'] },
+    { header: 'Storia', subjects: ['STO'] }
+  ],
+  [CLASSE_C_PARTNER]: [
+    { header: 'REL/ALT', subjects: ['IRC', 'ALT'] },
+    { header: 'Filosofia', subjects: ['FILOSOFIA'] },
+    { header: 'Greco', subjects: ['GRECO'] },
+    { header: 'Inglese', subjects: ['ING'] },
+    { header: 'Italiano', subjects: ['ITA'] },
+    { header: 'Latino', subjects: ['LATINO'] },
+    { header: 'Matematica', subjects: ['MAT'] },
+    { header: 'Storia', subjects: ['STO'] }
+  ]
+};
 
 function emails(values: Iterable<string>): string[] {
   return [...values].sort();
@@ -723,7 +730,8 @@ export function registerEffectiveAssignmentConsumerChecks(
     }
   );
 
-  for (const classeId of [CLASSE_C, CLASSE_C_PARTNER]) {
+  for (const classeId of [CLASSE_C, CLASSE_C_PARTNER] as const) {
+    const expectedColumns = EXPECTED_PARTNER_COLUMNS[classeId];
     runner.add(
       `Effective assignment consumers: full CDU council ${classeId}`,
       sample.sampleSpreadsheetUrl,
@@ -738,12 +746,12 @@ export function registerEffectiveAssignmentConsumerChecks(
           includeReligioneAlt: true,
           routingPolicy: RoutingPolicy.BOTH_EQUAL
         });
-        const ownAssignments = partnerAssignments.filter(
-          (assignment) => assignment.classeId.value === classeId
-        );
-        if (ownAssignments.length === 0) {
+        if (
+          partnerAssignments.length === 0 ||
+          partnerAssignments.some((assignment) => assignment.classeId.value !== classeId)
+        ) {
           throw new ValidationError(
-            `consumer=partner ownership, class=${classeId}, expectedActor=partner-assignment, actualActor=missing`
+            `consumer=partner ownership, class=${classeId}, expectedActor=own-assignments-only, actualActor=${partnerAssignments.map((assignment) => assignment.classeId.value).join('|')}`
           );
         }
         const partnerCdu = buildCdu(
@@ -751,19 +759,7 @@ export function registerEffectiveAssignmentConsumerChecks(
           { target: classeId, tipoTarget: 'classe', now: ASSIGNMENT_MATRIX_DATE_E2E },
           recipe('CLASSE_COMPLETA', { gestioneSupplenti: GestioneSupplenti.ENTRAMBI })
         );
-        const materieComuni = new Set(
-          (partnerCdu.focus.classe?.articolazione?.materieComuni ?? []).map(
-            (materia) => materia.sigla
-          )
-        );
-        const cduScopedAssignments = partnerAssignments.filter((assignment) => {
-          const catalogId =
-            assignment.slot.specifica === null
-              ? assignment.slot.materia.value
-              : `${assignment.slot.materia.value}.${assignment.slot.specifica}`;
-          return assignment.classeId.value === classeId || materieComuni.has(catalogId);
-        });
-        assertCouncilTuples(`full CDU council ${classeId}`, cduScopedAssignments, partnerCdu);
+        assertCouncilTuples(`full CDU council ${classeId}`, partnerAssignments, partnerCdu);
         assertSameRecipients(
           `role recipients ${classeId}`,
           assignmentRecipients(partnerAssignments),
@@ -830,13 +826,13 @@ export function registerEffectiveAssignmentConsumerChecks(
             `consumer=spreadsheet column ACL ${classeId}, expectedColumns=${columnItems.length}, actualColumns=${requests.length}`
           );
         }
-        if (columnItems.length !== EXPECTED_ARTICULATED_COLUMNS.length) {
+        if (columnItems.length !== expectedColumns.length) {
           throw new ValidationError(
-            `consumer=spreadsheet column ACL ${classeId}, expectedFixtureColumns=${JSON.stringify(EXPECTED_ARTICULATED_COLUMNS)}, actualColumns=${JSON.stringify(columnItems)}`
+            `consumer=spreadsheet column ACL ${classeId}, expectedFixtureColumns=${JSON.stringify(expectedColumns)}, actualColumns=${JSON.stringify(columnItems)}`
           );
         }
         for (const [index, item] of columnItems.entries()) {
-          const expectedColumn = EXPECTED_ARTICULATED_COLUMNS[index]!;
+          const expectedColumn = expectedColumns[index]!;
           const actualHeader =
             typeof item['header'] === 'string'
               ? item['header']
@@ -860,7 +856,7 @@ export function registerEffectiveAssignmentConsumerChecks(
           const actualEditors = emails(requests[index]?.editors?.users ?? []);
           if (JSON.stringify(expectedEditors) !== JSON.stringify(actualEditors)) {
             throw new ValidationError(
-              `consumer=spreadsheet column ACL ${classeId}, column=${index + 1}, owner=${expectedColumn.classeId ?? 'shared'}, subjects=${expectedColumn.subjects.join('|')}, expected=${expectedEditors.join('|')}, actual=${actualEditors.join('|')}`
+              `consumer=spreadsheet column ACL ${classeId}, column=${index + 1}, subjects=${expectedColumn.subjects.join('|')}, expected=${expectedEditors.join('|')}, actual=${actualEditors.join('|')}`
             );
           }
         }

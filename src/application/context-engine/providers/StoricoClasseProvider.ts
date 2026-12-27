@@ -7,6 +7,7 @@ import { computeStatisticheAlunni } from '../mappers/statisticheAlunniMapper';
 import { referenteVm } from '../mappers/personVmMapper';
 import { tipoProgettoLabel } from '../mappers/labels';
 import { getClasseEntity } from '../techEntities';
+import { progettiDellaClasse, studentiDellaClasse } from '../studenti';
 import { TipoProgetto } from '../../../domain/value-objects/enums';
 
 /**
@@ -41,9 +42,13 @@ export class StoricoClasseProvider implements ContextProvider {
         const classeStorica = classiStoriche.findById(nomeStorico);
         if (classeStorica === null) continue;
         const alunniStorici = repos.alunni;
-        const attivi = classiStoriche.getStudenti(classeStorica, true);
+        const attivi = studentiDellaClasse(classiStoriche, classeStorica, true);
 
-        const progetti: ProgettoVM[] = repos.progetti.findByClasse(classeStorica).map((p) => ({
+        const progetti: ProgettoVM[] = progettiDellaClasse(
+          classiStoriche,
+          repos.progetti,
+          classeStorica
+        ).map((p) => ({
           tipo: p.tipo,
           tipoLabel: tipoProgettoLabel(p.tipo),
           nome: p.nome,

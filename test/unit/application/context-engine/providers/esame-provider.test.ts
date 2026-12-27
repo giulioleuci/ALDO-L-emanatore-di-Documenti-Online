@@ -31,6 +31,7 @@ describe('EsameProvider', () => {
     const cdu = {
       focus: {
         classe: {
+          consiglio: { elenco: [{ ...mario, materie: [subject('ITA', true, false, [])] }] },
           materie: {
             elenco: [subject('ITA', true, false, [mario]), subject('STO', false, false, [])]
           }

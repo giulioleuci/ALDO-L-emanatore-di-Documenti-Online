@@ -3,7 +3,10 @@ import type { Cdu, ConsiglioClasseVM, DocenteCdcVM } from '../Cdu';
 import type { BuildParams, RecipeOptions } from '../Recipe';
 import type { IClasseRepository } from '../../../domain/repositories/IClasseRepository';
 import type { IMateriaRepository } from '../../../domain/repositories/IMateriaRepository';
-import type { ITeachingAssignmentResolver } from '../../ports/ITeachingAssignmentResolver';
+import type {
+  ITeachingAssignmentResolver,
+  TeachingAssignment
+} from '../../ports/ITeachingAssignmentResolver';
 import {
   attachCouncilProjectionMetadata,
   buildConsiglioClasseVm,
@@ -11,10 +14,10 @@ import {
   createTeachingCouncilProjection,
   prepareCouncilAssignments,
   resolveEffectiveCouncil,
-  resolveTitolareCouncil,
-  scopeByArticolazione
+  resolveTitolareCouncil
 } from '../TeachingCouncilProjection';
 import { getClasseEntity } from '../techEntities';
+import { classiDelFocus } from '../studenti';
 
 export class ConsiglioClasseProvider implements ContextProvider {
   private readonly projection: CollectionProjectionInterceptor;
@@ -32,17 +35,29 @@ export class ConsiglioClasseProvider implements ContextProvider {
     if (focus === undefined) return;
     const classe = getClasseEntity(cdu);
     const data = new Date(cdu.meta.timestamp);
-    const effettivi = resolveEffectiveCouncil(this.teachingAssignments, classe, data);
-    const titolari = resolveTitolareCouncil(this.teachingAssignments, classe, data);
+    // A partner is projected from the whole group: COMUNE/SEPARATO depends on the sibling's slots.
+    const gruppo = this.classi.getClasseParent(classe) ?? classe;
+    const effettivi = resolveEffectiveCouncil(this.teachingAssignments, gruppo, data);
+    const titolari = resolveTitolareCouncil(this.teachingAssignments, gruppo, data);
+    const classiProprie = classiDelFocus(this.classi, classe).map(({ id }) => id);
+    const proprie = (assignments: TeachingAssignment[]) =>
+      assignments.filter(({ classeId }) => classiProprie.includes(classeId.value));
     focus.consiglio = this.emptyConsiglio(
       prepareCouncilAssignments(effettivi) as never,
       prepareCouncilAssignments(titolari) as never,
-      buildSupplenzeAggregate(effettivi, this.materie, classe)
+      buildSupplenzeAggregate(proprie(effettivi), this.materie, classe)
     );
     this.projection.intercept('consiglio', cdu, cdu, options);
-    attachCouncilProjectionMetadata(cdu, effettivi, focus.consiglio.elenco);
-    attachCouncilProjectionMetadata(cdu, titolari, focus.consiglio.titolari);
-    this.partizioni(focus.consiglio, classe);
+    attachCouncilProjectionMetadata(cdu, proprie(effettivi), focus.consiglio.elenco);
+    attachCouncilProjectionMetadata(cdu, proprie(titolari), focus.consiglio.titolari);
+    Object.assign(
+      focus.consiglio,
+      buildConsiglioClasseVm(
+        focus.consiglio.elenco,
+        focus.consiglio.titolari,
+        focus.consiglio.supplenze
+      )
+    );
   }
 
   private emptyConsiglio(
@@ -72,32 +87,5 @@ export class ConsiglioClasseProvider implements ContextProvider {
       supplenze,
       hasSupplenze: supplenze.length > 0
     };
-  }
-
-  /**
-   * Scopes `elenco`/`titolari` to this class's own articulation half (when it
-   * is itself a partner, not the parent) and rebuilds the full VM via the
-   * shared `buildConsiglioClasseVm` — same partitioning logic
-   * `PartnerProjectionProvider` reuses for per-partner-side projections.
-   */
-  private partizioni(
-    consiglio: ConsiglioClasseVM,
-    classe: ReturnType<typeof getClasseEntity>
-  ): void {
-    const config = this.classi.getArticolazione(classe);
-    const partners = this.classi.orderedPartners(classe);
-    const own =
-      config !== null && !config.isParent()
-        ? partners[0]?.id === classe.id
-          ? 'SEPARATO_PRIMO'
-          : 'SEPARATO_SECONDO'
-        : null;
-    const scope = (docenti: DocenteCdcVM[]) => scopeByArticolazione(docenti, own);
-    const scopedElenco = scope(consiglio.elenco);
-    const scopedTitolari = scope(consiglio.titolari);
-    Object.assign(
-      consiglio,
-      buildConsiglioClasseVm(scopedElenco, scopedTitolari, consiglio.supplenze)
-    );
   }
 }

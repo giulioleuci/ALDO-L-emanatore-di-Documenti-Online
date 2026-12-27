@@ -164,13 +164,13 @@ function teachingResolverFor(assignments: TeachingAssignment[]): ITeachingAssign
 
 // --- Enumeration per PROCESSO (11 §3/§12) ---
 
-test('PER_COORDINATORE: one target per coordinatore, partner classes excluded, multi-classe grouped', () => {
+test('PER_COORDINATORE: one target per coordinatore, multi-classe grouped, articulated group expanded', () => {
   const { service } = wire();
   const targets = service.enumerateTargets(conf('PER_COORDINATORE'));
-  expect(targets).toHaveLength(1); // rossi coordinates 5A and 1F (partners skipped)
+  expect(targets).toHaveLength(1); // rossi coordinates 5A and 1F; partners are content scope, not targets
   expect(targets[0]!.tipo).toBe('docente');
   expect(targets[0]!.docenteEmail).toBe('rossi@school.it');
-  expect(targets[0]!.classiCompetenza.sort()).toEqual(['1F', '5A']);
+  expect(targets[0]!.classiCompetenza.sort()).toEqual(['1F', '1F-LSO', '1F-LSS', '5A']);
 });
 
 test('PER_COORDINATORE routes a parent without coordinatore to its partners', () => {
@@ -180,7 +180,7 @@ test('PER_COORDINATORE routes a parent without coordinatore to its partners', ()
   const classico = Classe.fromData({ ID: '3C-C', ANNO: 3, INDIRIZZO: 'CLASSICO' });
   const classiStub = {
     findAttive: () => [parent],
-    getArticolazione: () => ({ parent: null }),
+    getArticolazione: () => ({ isParent: () => true }),
     getGruppoArticolazione: () => [parent, scientifico, classico],
     getClassiPartner: () => [scientifico, classico],
     filterPerGestioneArticolazione: (classi: Classe[]) => classi,
@@ -442,7 +442,7 @@ test('targetsPerCoordinatore honors CONF_MAIL.GESTIONE_ARTICOLAZIONE=ARTICOLATA:
       }
       return [];
     },
-    getClassiPartner: () => []
+    getArticolazione: () => null
   } as unknown as ClasseRepository;
   const service = new EmailNotificationService(fullDeps(db, gmail, { classi: classiStub }));
 

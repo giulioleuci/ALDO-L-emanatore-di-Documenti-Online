@@ -12,6 +12,7 @@ import { AlunnoRepository } from '../../../src/infrastructure/repositories/Alunn
 import { DipartimentoRepository } from '../../../src/infrastructure/repositories/DipartimentoRepository';
 import { composeContextBuilder } from '../../../src/config/ApplicationComposition';
 import { StatoJob } from '../../../src/domain/value-objects/enums';
+import { Email } from '../../../src/domain/value-objects/Email';
 import { ConfigurationError } from '../../../src/domain/errors/DomainError';
 import type {
   ILogJobRepository,
@@ -53,9 +54,15 @@ const noopTeachingAssignments = {
 
 function wire(
   azioni: Array<Record<string, unknown>>,
-  options: { condizione?: boolean; logger?: LoggerService } = {}
+  options: {
+    condizione?: boolean;
+    logger?: LoggerService;
+    tables?: Partial<ReturnType<typeof fixtureTables>>;
+  } = {}
 ) {
-  const tables = fixtureTables();
+  const tables = { ...fixtureTables(), ...options.tables } as ReturnType<typeof fixtureTables>;
+  const drive = new FakeDriveFacade();
+  const protezioni = { riallineaProtezioni: jest.fn() };
   tables['CONF_AZIONI'] = azioni;
   // Deviation from the brief: patch the fixture's own rossi@school.it row in
   // place instead of replacing the whole DOCENTI table — CLASSE_COMPLETA's
@@ -86,8 +93,9 @@ function wire(
     contextBuilder,
     expressionEngine: { evaluateBoolean: () => options.condizione ?? true },
     templates: new FakeTemplateEngine(),
-    drive: new FakeDriveFacade(),
-    roles: { risolvi: () => [] },
+    drive,
+    protezioni,
+    roles: { risolvi: () => [Email.of('docente@school.it')] },
     classi,
     alunni: new AlunnoRepository(db),
     dipartimenti: new DipartimentoRepository(db),
@@ -97,7 +105,7 @@ function wire(
     logJob,
     activeUser: { getEmail: () => 'admin@school.it' }
   });
-  return { service, db, entries };
+  return { service, db, entries, drive, protezioni };
 }
 
 function drain(generator: Generator<AzioniCheckpoint, unknown, void>): AzioniCheckpoint[] {
@@ -205,6 +213,77 @@ test('ASSE=CLASSE yields one checkpoint per active class', () => {
   );
   expect(checkpoints.length).toBeGreaterThan(1);
   expect(checkpoints[checkpoints.length - 1]!.percentage).toBe(100);
+});
+
+describe('RIALLINEA_PERMESSI_DA_CONF on an articulated class', () => {
+  const documento = (ID: string, ID_GEN: string, CLASSI: string) => ({ ID, ID_GEN, CLASSI });
+  const conf = (ID: string, GESTIONE_ARTICOLAZIONE: string) => ({
+    ...fixtureTables()['CONF_DOC']![0]!,
+    ID,
+    GESTIONE_ARTICOLAZIONE,
+    FORMATO: 'GSHEET',
+    PARAMETRI: '{"aggiungiMaterieConPermessi":true}',
+    PERMESSI: '{"file":[{"ruolo":"COORDINATORI","permesso":"SCRITTURA"}]}'
+  });
+
+  test('realigns each file with the class it was generated for, partners only when ARTICOLATA', () => {
+    const { service, db, drive, protezioni } = wire(
+      [
+        {
+          ...SANIFICA,
+          ASSE: 'CLASSE',
+          AZIONI: JSON.stringify([
+            {
+              tipo: 'RIALLINEA_PERMESSI_DA_CONF',
+              criteri: { CLASSI: '{{focus.classe.nome}}' }
+            },
+            {
+              tipo: 'AGGIORNA_STATO_DOC',
+              stato: 'TOCCATO',
+              criteri: { CLASSI: '{{focus.classe.nome}}' }
+            }
+          ])
+        }
+      ],
+      {
+        tables: {
+          CONF_DOC: [conf('PER_PARTNER', 'ARTICOLATA'), conf('PER_CLASSE', 'COMPLETA')],
+          LOG_DOCS: [
+            documento('standard', 'PER_PARTNER', '5A'),
+            documento('lso', 'PER_PARTNER', '1F-LSO'),
+            documento('lss', 'PER_PARTNER', '1F-LSS'),
+            documento('genitore', 'PER_CLASSE', '1F'),
+            documento('non_articolato', 'PER_CLASSE', '1F-LSO')
+          ]
+        }
+      }
+    );
+
+    drain(service.batchAzioniHandler({ azioneIds: ['SANIFICA_TRIM'], jobId: 'job' }));
+
+    expect(
+      protezioni.riallineaProtezioni.mock.calls.map(
+        ([fileId, cdu]: [string, { focus: { classe: { nome: string } } }]) => [
+          fileId,
+          cdu.focus.classe.nome
+        ]
+      )
+    ).toEqual([
+      ['standard', '5A'],
+      ['genitore', '1F'],
+      ['lso', '1F-LSO'],
+      ['lss', '1F-LSS']
+    ]);
+    expect([...new Set(drive.permissions.map((p) => p.fileId))]).toEqual([
+      'standard',
+      'genitore',
+      'lso',
+      'lss'
+    ]);
+    // Every other action of the row still skips the partner classes.
+    const toccati = db.tables['LOG_DOCS']!.getAllRows().filter((r) => r['STATO'] === 'TOCCATO');
+    expect(toccati.map((r) => r['ID'])).toEqual(['standard', 'genitore']);
+  });
 });
 
 test('a false CONDIZIONE skips the action and writes no LOG_JOB row', () => {

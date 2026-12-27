@@ -919,7 +919,7 @@ describe('riallineaProtezioni', () => {
     };
   }
 
-  test.each(['5A', '1F'])(
+  test.each(['5A', '1F', '1F-LSO', '1F-LSS'])(
     'without changes resolves the same editors as the generation (%s)',
     (classeId) => {
       const { sheets, generate, riallinea } = genera(classeId);

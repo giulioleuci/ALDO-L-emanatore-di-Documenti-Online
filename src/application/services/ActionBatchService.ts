@@ -53,7 +53,12 @@ interface AzioneTarget {
   id: string;
   params: Omit<BuildParams, 'now' | 'configurazioneId' | 'esecuzioneId' | 'tipoOperazione'>;
   recipe: string;
+  /** Partner-class target: runs only RIALLINEA_PERMESSI_DA_CONF, only on documents generated per partner class. */
+  soloArticolate?: true;
 }
+
+const isRiallineo = (azione: { tipo?: unknown }): boolean =>
+  azione.tipo === 'RIALLINEA_PERMESSI_DA_CONF';
 
 /** Checkpoint state persisted by JobRunnerLib to ScriptProperties at suspension. */
 export interface AzioniResumeState {
@@ -203,7 +208,7 @@ export class ActionBatchService {
       if (prepared === null) return true;
       const { azioniRaw, actions } = prepared;
 
-      const targets = resume === null ? this.targetsPerAsse(config) : resume.targets;
+      const targets = resume === null ? this.targetsAzione(config, actions) : resume.targets;
       const processed = resume === null ? [] : resume.processed.slice();
       const errori = resume === null ? [] : resume.errori.slice();
       if (resume !== null && this.run.runCount >= 2) {
@@ -347,7 +352,10 @@ export class ActionBatchService {
       recipe(target.recipe)
     );
     const updated = eseguiAzioni({
-      azioni: azioniRaw,
+      azioni:
+        target.soloArticolate === true
+          ? JSON.stringify((JSON.parse(azioniRaw) as Array<{ tipo?: unknown }>).filter(isRiallineo))
+          : azioniRaw,
       cdu: cdu as unknown as Record<string, unknown>,
       db: this.deps.db,
       templates: this.deps.templates,
@@ -365,7 +373,8 @@ export class ActionBatchService {
         ...(this.deps.storico !== undefined ? { storico: this.deps.storico } : {}),
         ...(this.deps.validator !== undefined ? { validator: this.deps.validator } : {}),
         ...(this.deps.protezioni !== undefined ? { protezioni: this.deps.protezioni } : {}),
-        ...(this.deps.bounces !== undefined ? { bounces: this.deps.bounces } : {})
+        ...(this.deps.bounces !== undefined ? { bounces: this.deps.bounces } : {}),
+        ...(target.soloArticolate === true ? { soloArticolate: true } : {})
       })
     });
     // Actions write through the same IDatabase seam the pipelines use;
@@ -417,13 +426,32 @@ export class ActionBatchService {
   }
 
   /**
-   * Targets of the action's ASSE. CONF_AZIONI carries no GESTIONE_ARTICOLAZIONE
-   * column, so class enumeration always uses COMPLETA (every active class, the
-   * parent of an articulated pair included).
+   * CONF_AZIONI carries no GESTIONE_ARTICOLAZIONE column, so classes are
+   * enumerated as COMPLETA (the parent of an articulated pair, not its partners).
+   * A permission realignment must also reach the documents whose own CONF_DOC is
+   * ARTICOLATA, so it adds the partner classes as `soloArticolate` targets.
    */
-  private targetsPerAsse(config: ConfigurazioneAzione): AzioneTarget[] {
+  private targetsAzione(
+    config: ConfigurazioneAzione,
+    actions: Array<{ tipo?: unknown }>
+  ): AzioneTarget[] {
+    const targets = this.targetsPerAsse(config, GestioneArticolazione.COMPLETA);
+    if (!actions.some(isRiallineo)) return targets;
+    const ids = new Set(targets.map((target) => target.id));
+    return [
+      ...targets,
+      ...this.targetsPerAsse(config, GestioneArticolazione.ARTICOLATA)
+        .filter((target) => !ids.has(target.id))
+        .map((target) => ({ ...target, soloArticolate: true as const }))
+    ];
+  }
+
+  /** Targets of the action's ASSE. */
+  private targetsPerAsse(
+    config: ConfigurazioneAzione,
+    gestione: GestioneArticolazione
+  ): AzioneTarget[] {
     const { classi, alunni, dipartimenti, teachingAssignments, now } = this.deps;
-    const gestione = GestioneArticolazione.COMPLETA;
     // ConfigurazioneAzione.asse is `string` (ASSI_AZIONE = GeneratoreAxis values
     // + ASSE_SINGOLA, validated by the entity's own constructor, see Task 3) —
     // narrow the switch discriminant so each `case` compares against its own

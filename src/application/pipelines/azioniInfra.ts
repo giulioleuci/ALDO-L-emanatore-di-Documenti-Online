@@ -17,6 +17,7 @@ import type { StoricoDocumentiService } from '../storico/StoricoDocumentiService
 import { TABLE, COL_CONF_DOC, COL_LOG_DOCS, COL_LOG_FOLD } from '../../domain/schema';
 import type { BounceFilters, BounceSummary } from '../email/BounceReconciliationService';
 import { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
+import { GestioneArticolazione } from '../../domain/value-objects/enums';
 import { ConfigurationError } from '../../domain/errors/DomainError';
 
 /** Drive roles ordered by privilege; owner/organizer are absent on purpose —
@@ -51,6 +52,8 @@ export interface AzioniInfraDeps {
   bounces?: { riconcilia(f: BounceFilters): BounceSummary };
   /** Needed only by RIALLINEA_PERMESSI_DA_CONF on sheets with protected subject columns; absent off-GAS. */
   protezioni?: ProtezioniFoglio;
+  /** Partner-class iteration: RIALLINEA_PERMESSI_DA_CONF skips documents whose CONF_DOC is not ARTICOLATA. */
+  soloArticolate?: boolean;
   /** Needed only by RIALLINEA_PERMESSI_DA_CONF (evaluates CONF_DOC.PERMESSI `condizione`). */
   engine?: IExpressionEngine;
   logger: LoggerService;
@@ -326,6 +329,9 @@ function riallineaPermessiDaConf(
     target === '' ? criteri : { ...criteri, ID_GEN: target }
   );
   const confRows = db.tables[TABLE.CONF_DOC]?.getAllRows() ?? [];
+  const ammesso = (conf: Record<string, unknown> | undefined): boolean =>
+    deps.soloArticolate !== true ||
+    conf?.[COL_CONF_DOC.GESTIONE_ARTICOLAZIONE] === GestioneArticolazione.ARTICOLATA;
   const cartellePerPercorso = indicizzaCartelle(db);
   const rango = (permesso: string): number =>
     RANK[DRIVE_ROLE_BY_PERMESSO[permesso] ?? 'reader'] ?? 1;
@@ -341,6 +347,7 @@ function riallineaPermessiDaConf(
   for (const doc of documenti) {
     const idGen = CellValueCoercion.toText(doc[COL_LOG_DOCS.ID_GEN]);
     const conf = confRows.find((row) => CellValueCoercion.toText(row[COL_CONF_DOC.ID]) === idGen);
+    if (!ammesso(conf)) continue;
     try {
       if (conf === undefined || !haAcl(conf)) {
         logger.warn(

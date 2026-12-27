@@ -4,260 +4,289 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>ALDO: documenti ed email della scuola</title>
-<meta name="description" content="ALDO prepara verbali, piani personalizzati, comunicazioni alle famiglie e altri documenti della scuola, dentro Google Workspace.">
-<meta property="og:title" content="ALDO: documenti ed email della scuola">
-<meta property="og:description" content="Come ALDO aiuta presidi, vicepresidi e delegati a gestire documenti, email e permessi.">
+<title>ALDO: la burocrazia fa i compiti da sola</title>
+<meta name="description" content="Verbali, tabelle di condotta, comunicazioni di carenza alle famiglie: ALDO li prepara partendo dai fogli Google della scuola.">
+<meta property="og:title" content="ALDO: la burocrazia fa i compiti da sola">
+<meta property="og:description" content="Documenti, email e permessi della scuola, dentro Google Workspace.">
 <meta property="og:type" content="website">
 <link rel="icon" href="logo.png">
-<link rel="preload" href="atkinson.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="display.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:Atkinson;src:url(atkinson.woff2) format("woff2");font-weight:200 800;font-display:swap}
-:root{--bg:#fbfcfd;--alt:#eef2f7;--text:#17202b;--soft:#4a5766;--line:#d5dde7;--accent:#0a4a87;--on-accent:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0f141b;--alt:#171e28;--text:#e7ecf3;--soft:#aab6c5;--line:#2b3644;--accent:#8dbdf0;--on-accent:#0b1622}}
+@font-face{font-family:Display;src:url(display.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Text;src:url(text.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--blue:#0b4a8f;--deep:#083667;--orange:#ff9a52;--on-orange:#1d1206;--bg:#fff;--mist:#edf3fb;--card:#fff;--text:#0e1b2e;--soft:#495a73;--line:#d3deee;--link:#0b4a8f;--r:20px}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1320;--mist:#111d30;--card:#16243a;--text:#e9f0fa;--soft:#a9b9d1;--line:#263753;--link:#9cc7ff}}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{background:var(--bg);color:var(--text);font:1.125rem/1.65 Atkinson,system-ui,sans-serif}
-a{color:var(--accent);text-underline-offset:.2em}
-:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.wrap{width:min(68rem,100% - 2.5rem);margin-inline:auto}
+body{background:var(--bg);color:var(--text);font:1.125rem/1.6 Text,system-ui,sans-serif}
+a{color:var(--link);text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.wrap{width:min(74rem,100% - 2.5rem);margin-inline:auto}
 .skip{position:absolute;left:-999px}
-.skip:focus{left:1rem;top:1rem;background:var(--bg);padding:.5rem 1rem;z-index:2}
-header{border-bottom:1px solid var(--line)}
-header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 2rem;min-height:4.25rem;padding-block:.5rem}
-header strong{font-size:1.35rem;letter-spacing:.02em}
-nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:1rem}
-nav a{text-decoration:none;color:var(--text)}
+.skip:focus{left:1rem;top:1rem;background:var(--card);padding:.5rem 1rem;z-index:2}
+h1,h2,h3{font-family:Display,system-ui,sans-serif;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(2.8rem,6.4vw,5.2rem);font-weight:800;letter-spacing:-.03em}
+h2{font-size:clamp(2.1rem,4.4vw,3.4rem);font-weight:750;letter-spacing:-.025em;max-width:18ch}
+h3{font-size:1.4rem;font-weight:700;margin-bottom:.5rem}
+p{max-width:62ch;text-wrap:pretty}
+section{padding-block:6rem}
+.lead{color:var(--soft);font-size:1.25rem;margin-block:1.25rem 3rem}
+.mist{background:var(--mist)}
+
+.top{background:var(--blue);color:#fff;overflow:clip}
+.top a{color:#fff}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem 2rem;padding-block:1.25rem}
+.brand{display:flex;align-items:center;gap:.65rem;font:800 1.5rem Display,system-ui,sans-serif}
+.brand img{border-radius:10px}
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1.6rem;font-size:1rem}
+nav a{text-decoration:none}
 nav a:hover{text-decoration:underline}
-h1,h2,h3{line-height:1.18;text-wrap:balance}
-h1{font-size:clamp(2.1rem,4.6vw,3.3rem);letter-spacing:-.015em}
-h2{font-size:clamp(1.7rem,3vw,2.3rem);margin-bottom:1rem}
-h3{font-size:1.25rem;margin-bottom:.4rem}
-p{max-width:65ch;text-wrap:pretty}
-section{padding-block:4.5rem}
-.alt{background:var(--alt)}
-.lead{color:var(--soft);margin-bottom:2rem}
-.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:3rem;align-items:center;padding-block:4rem}
-.hero p{font-size:1.3rem;color:var(--soft);margin-block:1.25rem 2rem;max-width:34ch}
-.hero img{width:100%;max-width:24rem;height:auto;justify-self:center;border-radius:10px}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:3.5rem;align-items:center;padding-block:3rem 6rem}
+.hero .sub{font-size:1.35rem;margin-block:1.5rem 2rem;max-width:30ch;color:#d9e8ff}
 .btns{display:flex;flex-wrap:wrap;gap:.75rem}
-.btn{display:inline-block;padding:.8rem 1.4rem;border-radius:10px;border:2px solid var(--accent);text-decoration:none;font-weight:700;white-space:nowrap}
-.btn.primary{background:var(--accent);color:var(--on-accent)}
-.btn:active{transform:translateY(1px)}
-.flow{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:2rem}
-.flow li{border-top:4px solid var(--accent);padding-top:1rem}
-.docs{display:grid;grid-template-columns:repeat(6,1fr);gap:1rem}
-.docs article{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:1.5rem;grid-column:span 2}
-.docs article.wide{grid-column:span 3}
-.docs article.tint{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
-.example{margin-top:2.5rem;border-left:4px solid var(--accent);padding-left:1.25rem}
-.example code{font:inherit;font-weight:700;overflow-wrap:anywhere}
-dl.rows{display:grid;grid-template-columns:15rem 1fr;gap:1.4rem 2rem}
-dl.rows dt{font-weight:700}
-dl.rows dd{max-width:60ch}
-.story{max-width:44rem;counter-reset:s;list-style:none}
-.story li{counter-increment:s;position:relative;padding:0 0 1.75rem 3.5rem}
-.story li::before{content:counter(s);position:absolute;left:0;top:0;width:2.25rem;height:2.25rem;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:700}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:1rem}
-.two>div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:1.75rem}
-.two ul{padding-left:1.2rem}
-.two li{margin-top:.7rem}
-.menu{list-style:none;columns:2;column-gap:3rem}
-.menu li{break-inside:avoid;padding-bottom:1.4rem}
-.menu b{display:block}
-details{border-bottom:1px solid var(--line);max-width:48rem}
-summary{cursor:pointer;font-weight:700;padding:1rem 0}
-details p{padding-bottom:1.25rem;color:var(--soft)}
-footer{border-top:1px solid var(--line);padding-block:2.5rem;font-size:1rem;color:var(--soft)}
-footer p+p{margin-top:.5rem}
-@media (max-width:48rem){
-  .hero,.flow,.two{grid-template-columns:1fr}
-  .hero{padding-block:2.5rem;gap:2rem}
-  .hero img{max-width:14rem;order:-1}
-  .docs article,.docs article.wide{grid-column:1/-1}
-  dl.rows{grid-template-columns:1fr;gap:.25rem}
-  dl.rows dd{margin-bottom:1.25rem}
-  .menu{columns:1}
-  section{padding-block:3rem}
+.btn{display:inline-block;padding:.9rem 1.6rem;border-radius:99px;font-weight:700;text-decoration:none;border:2px solid currentColor;white-space:nowrap;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.top .btn.go,.btn.go{background:var(--orange);border-color:var(--orange);color:var(--on-orange)}
+
+.mail{background:var(--card);color:var(--text);border-radius:var(--r);padding:1.75rem;box-shadow:0 30px 70px -20px #021a3799;font-size:1rem}
+.mail .from{color:var(--soft);font-size:.9rem}
+.mail h2{font-size:1.35rem;letter-spacing:-.01em;line-height:1.2;margin-block:.35rem 1rem;max-width:none}
+.mail table{width:100%;border-collapse:collapse;margin-block:1rem}
+.mail th,.mail td{text-align:left;padding:.55rem .75rem;border-bottom:1px solid var(--line)}
+.mail th:last-child,.mail td:last-child{text-align:right;font-weight:800}
+.box{background:var(--mist);border-radius:12px;padding:.8rem 1rem;margin-top:.6rem}
+.fine{font-size:.9rem;margin-top:.9rem;color:#cfe0fa}
+@media (prefers-reduced-motion:no-preference){
+  .mail .in{animation:in .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d)}
+  @keyframes in{from{opacity:0;transform:translateY(14px)}}
 }
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+
+.path{list-style:none;counter-reset:p;display:grid;grid-template-columns:repeat(5,1fr);gap:1.25rem}
+.path li{counter-increment:p;position:relative;font-size:1rem;color:var(--soft)}
+.path li::before{content:counter(p);display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;background:var(--blue);color:#fff;font:800 1.25rem Display,sans-serif;margin-bottom:1rem;position:relative;z-index:1}
+.path li:not(:last-child)::after{content:"";position:absolute;top:calc(1.5rem - 2px);left:3rem;right:-1.25rem;height:4px;background:var(--line)}
+.path li:nth-child(4)::before{background:var(--orange);color:var(--on-orange)}
+.path h3{color:var(--text);font-size:1.2rem}
+
+.sheet{background:var(--card);border-radius:var(--r);border:1px solid var(--line);padding:1.5rem}
+.who{border:0;display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.25rem}
+.who legend{font-weight:700;margin-bottom:.6rem;float:left;width:100%}
+.who label{border:2px solid var(--line);border-radius:99px;padding:.45rem 1rem;cursor:pointer;font-size:1rem}
+.who input{position:absolute;opacity:0}
+.who label:has(:checked){background:var(--blue);border-color:var(--blue);color:#fff}
+.who label:has(:focus-visible){outline:3px solid var(--orange);outline-offset:2px}
+.scroll{overflow-x:auto}
+.sheet table{width:100%;min-width:34rem;border-collapse:collapse;font-size:1rem}
+.sheet caption{text-align:left;color:var(--soft);font-size:.9rem;padding-bottom:.75rem}
+.sheet th,.sheet td{border:1px solid var(--line);padding:.7rem;text-align:center}
+.sheet th:first-child{text-align:left}
+.sheet td{transition:background .2s}
+.sheet td input{width:1.3rem;height:1.3rem;accent-color:var(--blue)}
+.sheet td:has(input:not(:disabled)){background:color-mix(in srgb,var(--orange) 24%,transparent)}
+.points{display:grid;grid-template-columns:repeat(3,1fr);gap:2rem;margin-top:2.5rem}
+.points p{color:var(--soft)}
+
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:1rem}
+.bento article{border-radius:var(--r);padding:2rem;background:var(--mist);grid-column:span 2}
+.bento .w3{grid-column:span 3}
+.bento .w4{grid-column:span 4}
+.bento .blue{background:var(--blue);color:#fff}
+.bento .orange{background:var(--orange);color:var(--on-orange)}
+.bento h3{font-size:1.7rem}
+
+.guard{display:grid;grid-template-columns:repeat(2,1fr);gap:2.5rem 4rem}
+.guard p{color:var(--soft)}
+
+.privacy{background:var(--deep);color:#fff}
+.privacy a{color:#fff}
+.privacy .lead,.privacy .guard p{color:#c9dcf7}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:3.5rem}
+.two>div{border-radius:var(--r);padding:2rem;background:#ffffff14}
+.two>div+div{background:var(--orange);color:var(--on-orange)}
+.two ul{padding-left:1.2rem}
+.two li{margin-top:.6rem}
+.note{margin-top:1.5rem;color:#c9dcf7}
+
+details{border-bottom:2px solid var(--line);max-width:52rem}
+summary{cursor:pointer;font:700 1.3rem Display,system-ui,sans-serif;padding:1.25rem 0}
+details p{padding-bottom:1.5rem;color:var(--soft)}
+footer{background:var(--mist);padding-block:5rem 3rem}
+footer .btns{margin-block:2rem 3rem;color:var(--link)}
+footer small{display:block;color:var(--soft);font-size:1rem}
+
+@media (max-width:62rem){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .path{grid-template-columns:1fr;gap:0}
+  .path li{padding:0 0 2rem 4.25rem;min-height:5rem}
+  .path li::before{position:absolute;left:0;top:0;margin:0}
+  .path li:not(:last-child)::after{top:3rem;bottom:0;left:calc(1.5rem - 2px);right:auto;width:4px;height:auto}
+  .bento article:nth-child(n){grid-column:1/-1}
+  .points,.guard,.two{grid-template-columns:minmax(0,1fr)}
+  section{padding-block:4rem}
+}
+@media (max-width:30rem){.mail,.sheet{padding:1.1rem}.two>div,.bento article{padding:1.5rem}.sheet table{min-width:0;font-size:.74rem}.sheet th,.sheet td{padding:.45rem .15rem}}
 </style>
 </head>
 <body>
 <a class="skip" href="#contenuto">Vai al contenuto</a>
-<header>
-  <div class="wrap">
-    <strong>ALDO</strong>
-    <nav aria-label="Sezioni della pagina">
-      <a href="#documenti">Documenti</a>
-      <a href="#email">Email</a>
-      <a href="#privacy">Privacy</a>
-      <a href="#domande">Domande</a>
-    </nav>
-  </div>
-</header>
 
-<main id="contenuto">
-<div class="wrap hero">
-  <div>
-    <h1>Documenti ed email della scuola, da un solo elenco</h1>
-    <p>ALDO li prepara a partire da un foglio Google che la scuola compila e controlla.</p>
-    <div class="btns">
-      <a class="btn primary" href="#come">Come funziona</a>
-      <a class="btn" href="#privacy">Privacy e permessi</a>
+<div class="top">
+  <header class="wrap">
+    <span class="brand"><img src="logo.png" width="44" height="43" alt=""> ALDO</span>
+    <nav aria-label="Sezioni della pagina">
+      <a href="#carenze">Carenze</a>
+      <a href="#condotta">Condotta</a>
+      <a href="#documenti">Documenti</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+  </header>
+  <div class="wrap hero">
+    <div>
+      <h1>La burocrazia fa i compiti da sola</h1>
+      <p class="sub">Verbali, condotta, carenze alle famiglie: ALDO li prepara dai fogli Google della scuola.</p>
+      <div class="btns">
+        <a class="btn go" href="#carenze">Guarda come funziona</a>
+        <a class="btn" href="#privacy">Privacy e permessi</a>
+      </div>
+    </div>
+    <div>
+      <div class="mail">
+        <p class="from">Ai genitori di Sofia Ferrari, in copia il coordinatore</p>
+        <h2>Comunicazione insufficienze, Consiglio di Classe del 12 novembre</h2>
+        <p>Di seguito le materie con insufficienze, le eventuali assenze rilevanti e le annotazioni del Consiglio.</p>
+        <table>
+          <tr><th scope="col">Materia</th><th scope="col">Voto</th></tr>
+          <tr class="in" style="--d:.3s"><td>Matematica</td><td>5</td></tr>
+          <tr class="in" style="--d:.55s"><td>Inglese</td><td>4</td></tr>
+        </table>
+        <div class="box in" style="--d:.8s"><b>Assenze:</b> numero elevato di assenze.</div>
+        <div class="box in" style="--d:1.05s"><b>Note del Consiglio:</b> si consiglia lo sportello di recupero.</div>
+      </div>
+      <p class="fine">Esempio semplificato, con nomi e voti inventati.</p>
     </div>
   </div>
-  <img src="logo.png" width="640" height="622" alt="Logo di ALDO: una lettera A circondata da fogli di carta">
 </div>
 
-<section id="come" class="alt">
+<main id="contenuto">
+<section id="carenze">
   <div class="wrap">
-    <h2>Come funziona</h2>
-    <p class="lead">Docenti, classi, alunni, supplenze: sono righe di un Google Sheets. Quando cambia qualcosa, si corregge lì.</p>
-    <ol class="flow">
-      <li><h3>Compilate il foglio</h3><p>Una linguetta per ogni elenco. Esiste una guida scritta per chi non ha mai programmato.</p></li>
-      <li><h3>Scegliete cosa produrre</h3><p>Dal menu del foglio si indica quale documento o quale comunicazione avviare.</p></li>
-      <li><h3>ALDO esegue</h3><p>Crea i file da modelli scritti da voi, li mette nelle cartelle giuste, assegna i permessi e registra ciò che ha fatto.</p></li>
+    <h2>Dal consiglio di classe alla casella delle famiglie</h2>
+    <p class="lead">Le insufficienze si raccolgono durante i consigli di classe. ALDO le trasforma in una email personale per ogni studente, senza ricopiare nulla.</p>
+    <ol class="path">
+      <li><h3>Il foglio è pronto</h3><p>Per ogni classe, un foglio Google con studenti e materie, condiviso con il consiglio.</p></li>
+      <li><h3>Si compila in consiglio</h3><p>Insufficienze, assenze rilevanti e annotazioni, studente per studente.</p></li>
+      <li><h3>ALDO raccoglie</h3><p>Con "Importazioni" i fogli di tutte le classi finiscono in un unico elenco.</p></li>
+      <li><h3>Partono le email</h3><p>Ai genitori di chi ha segnalazioni, con il coordinatore in copia.</p></li>
+      <li><h3>Resta la traccia</h3><p>ALDO annota la data di invio e non spedisce due volte la stessa comunicazione.</p></li>
     </ol>
+    <p class="lead" style="margin-bottom:0">Prima dell'invio vero potete attivare la modalità prova: tutte le email arrivano solo al proprietario del foglio principale, così controllate testi e nomi.</p>
+  </div>
+</section>
+
+<section id="condotta" class="mist">
+  <div class="wrap">
+    <h2>Fogli Google con le tabelle per la valutazione della condotta</h2>
+    <p class="lead">Un foglio per classe, con gli studenti già inseriti e le colonne delle discipline. Ognuno compila la sua parte. Provate a cambiare ruolo.</p>
+    <div class="sheet">
+      <fieldset class="who">
+        <legend>Chi sta compilando?</legend>
+        <label><input type="radio" name="who" value="0" checked>Docente di Italiano</label>
+        <label><input type="radio" name="who" value="1">Docente di Matematica</label>
+        <label><input type="radio" name="who" value="all">Coordinatore</label>
+      </fieldset>
+      <div class="scroll" tabindex="0" role="region" aria-label="Tabella di esempio">
+        <table>
+          <caption>Puntualità negli impegni, classe 3B (dati inventati). Le celle colorate sono quelle modificabili.</caption>
+          <tr><th scope="col">Alunno</th><th scope="col">Italiano</th><th scope="col">Matematica</th><th scope="col">Inglese</th><th scope="col">Scienze</th></tr>
+          <tr><th scope="row">Ferrari Sofia</th><td><input type="checkbox" checked aria-label="Sofia, Italiano"></td><td><input type="checkbox" aria-label="Sofia, Matematica" disabled></td><td><input type="checkbox" aria-label="Sofia, Inglese" disabled></td><td><input type="checkbox" checked aria-label="Sofia, Scienze" disabled></td></tr>
+          <tr><th scope="row">Greco Matteo</th><td><input type="checkbox" checked aria-label="Matteo, Italiano"></td><td><input type="checkbox" checked aria-label="Matteo, Matematica" disabled></td><td><input type="checkbox" checked aria-label="Matteo, Inglese" disabled></td><td><input type="checkbox" aria-label="Matteo, Scienze" disabled></td></tr>
+          <tr><th scope="row">Villa Anna</th><td><input type="checkbox" aria-label="Anna, Italiano"></td><td><input type="checkbox" checked aria-label="Anna, Matematica" disabled></td><td><input type="checkbox" checked aria-label="Anna, Inglese" disabled></td><td><input type="checkbox" checked aria-label="Anna, Scienze" disabled></td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="points">
+      <div><h3>Colonne riservate</h3><p>Ogni colonna di materia è riservata ai suoi docenti, anche supplenti. Il coordinatore interviene su tutte.</p></div>
+      <div><h3>Voto di comportamento</h3><p>Il foglio del voto riunisce i criteri, come rispetto, puntualità e collaborazione, e calcola la media secondo il vostro modello.</p></div>
+      <div><h3>Anche le competenze</h3><p>Con lo stesso metodo si preparano i fogli per la certificazione delle competenze.</p></div>
+    </div>
   </div>
 </section>
 
 <section id="documenti">
   <div class="wrap">
-    <h2>I documenti</h2>
-    <p class="lead">Ogni tipo di documento parte da un modello Google Documenti o Fogli. Per aggiungerne uno si scrive una riga di configurazione.</p>
-    <div class="docs">
-      <article class="wide"><h3>Verbali dei consigli di classe</h3><p>Uno per classe, già compilati con consiglio, coordinatore e alunni.</p></article>
-      <article class="wide tint"><h3>PDP, PEI e PFP</h3><p>Un fascicolo per ogni alunno che ne ha bisogno, accessibile ai ruoli che indicate voi.</p></article>
-      <article><h3>Piani di lavoro</h3><p>Per docente, classe, materia o dipartimento.</p></article>
-      <article><h3>Documento del 15 maggio</h3><p>Con le tabelle raccolte dai piani di lavoro della classe.</p></article>
-      <article><h3>Carenze</h3><p>Fogli di segnalazione e comunicazioni alle famiglie.</p></article>
+    <h2>Un modello vostro, un documento per ciascuno</h2>
+    <p class="lead">Scrivete il modello in Google Documenti o Fogli, con i segnaposto al posto di nomi e classi. ALDO lo compila, lo mette nella cartella giusta e lo condivide.</p>
+    <div class="bento">
+      <article class="w4 blue"><h3>Verbali dei consigli di classe</h3><p>Già intestati, con consiglio, coordinatore e alunni. Il coordinatore riceve per email i collegamenti ai materiali prima della riunione.</p></article>
+      <article class="orange"><h3>PDP, PEI, PFP</h3><p>Un fascicolo per ogni alunno che ne ha bisogno.</p></article>
+      <article class="w3"><h3>Documento del 15 maggio</h3><p>Con le tabelle raccolte dai piani di lavoro della classe.</p></article>
+      <article class="w3"><h3>Piani, programmi, relazioni</h3><p>Cartelle e file pronti per docenti, classi e dipartimenti, con i link spediti a chi deve compilarli.</p></article>
     </div>
-    <p class="example">Nel modello scrivete un segnaposto, per esempio <code>{{focus.classe.anagrafica.nome}}</code>. Nel documento finito al suo posto c'è il nome della classe.</p>
   </div>
 </section>
 
-<section class="alt">
+<section class="mist">
   <div class="wrap">
-    <h2>Quello che di solito sfugge</h2>
-    <dl class="rows">
-      <dt>Supplenze e cambi di cattedra</dt>
-      <dd>ALDO guarda chi insegna davvero a quella data: prima le supplenze, poi le variazioni di cattedra, infine l'assegnazione di inizio anno.</dd>
-      <dt>Doppioni</dt>
-      <dd>Se un documento esiste già, non lo ricrea, a meno che la sua configurazione non lo permetta.</dd>
-      <dt>Grandi quantità</dt>
-      <dd>Google interrompe le operazioni lunghe dopo alcuni minuti. Nella generazione di documenti e nell'invio di email ALDO salva il punto a cui è arrivato e riprende da solo; il blocco dei documenti va invece rilanciato, e salta quelli già fatti. Mentre lavora non va avviata un'altra operazione.</dd>
-      <dt>Dati incoerenti</dt>
-      <dd>La voce di menu "Validazione database" controlla il foglio dell'anno e segnala gli errori.</dd>
-      <dt>Anni passati</dt>
-      <dd>Ogni anno scolastico ha il proprio foglio, e lo storico resta consultabile.</dd>
-    </dl>
+    <h2>Email che non scappano di mano</h2>
+    <p class="lead">A coordinatori, docenti, consigli di classe, alunni o famiglie, con testi decisi da voi.</p>
+    <div class="guard">
+      <div><h3>Niente reinvii per errore</h3><p>Se un invio è già riuscito, il destinatario viene saltato, salvo che abbiate permesso il reinvio.</p></div>
+      <div><h3>Registro completo</h3><p>Destinatari, data, esito, allegati e testo. La verifica segnala gli indirizzi che hanno respinto il messaggio (non per gli invii "no-reply").</p></div>
+      <div><h3>Titolari e supplenti</h3><p>ALDO guarda chi insegna a quella data e scrive al titolare, al supplente o a entrambi, come avete stabilito.</p></div>
+      <div><h3>Invii numerosi</h3><p>Lavora a blocchi e riprende da solo. Se raggiunge il limite giornaliero di Gmail si ferma, e rilanciandolo riparte da dove era.</p></div>
+    </div>
   </div>
 </section>
 
-<section id="email">
+<section id="privacy" class="privacy">
   <div class="wrap">
-    <h2>Le email</h2>
-    <p class="lead">Ogni tipo di comunicazione si configura una volta: oggetto, testo, riquadri con i dati e destinatari.</p>
-    <dl class="rows">
-      <dt>A chi</dt>
-      <dd>Coordinatori, singoli docenti, consigli di classe, alunni, famiglie. Si può decidere se scrivere ai titolari, ai supplenti o a entrambi.</dd>
-      <dt>Una per famiglia</dt>
-      <dd>Nelle comunicazioni generali ai genitori parte una sola email per famiglia, anche con più figli a scuola.</dd>
-      <dt>Niente reinvii per errore</dt>
-      <dd>Se un invio è già riuscito, rilanciando lo stesso tipo di comunicazione quel destinatario viene saltato, salvo che abbiate permesso il reinvio.</dd>
-      <dt>Copia di controllo</dt>
-      <dd>Se indicate un indirizzo di supervisione, riceve in copia nascosta tutte le email del sistema.</dd>
-      <dt>Modalità prova</dt>
-      <dd>Con la modalità prova attiva, le email arrivano solo al proprietario del foglio principale. Vale per le email: i documenti vengono creati e condivisi davvero.</dd>
-      <dt>Registro degli invii</dt>
-      <dd>Per ogni email restano destinatari, data, esito, allegati e testo. Gli indirizzi che respingono il messaggio si possono riconoscere (non per gli invii "no-reply").</dd>
-      <dt>Limite di Gmail</dt>
-      <dd>Gmail ha un tetto giornaliero. Se ALDO lo raggiunge si ferma, e rilanciandolo il giorno dopo riparte da dove era.</dd>
-    </dl>
-  </div>
-</section>
-
-<section class="alt">
-  <div class="wrap">
-    <h2>Un esempio: le comunicazioni di carenza</h2>
-    <ol class="story">
-      <li>Le insufficienze rilevate vengono inserite nel foglio delle carenze.</li>
-      <li>Attivate la modalità prova e avviate "Comunicazioni email". Arriva tutto a una sola casella: controllate testo e nomi.</li>
-      <li>Correggete ciò che serve, disattivate la prova e avviate l'invio vero.</li>
-      <li>Aprite il registro degli invii per vedere a chi è partita. La verifica degli invii segnala gli indirizzi che l'hanno respinta.</li>
-    </ol>
-  </div>
-</section>
-
-<section id="privacy">
-  <div class="wrap">
-    <h2>Privacy e permessi</h2>
-    <p class="lead">ALDO lavora dentro l'account Google Workspace della scuola. Non ha server propri e non spedisce i dati a servizi esterni.</p>
-    <dl class="rows">
-      <dt>Accesso per ruolo</dt>
-      <dd>Per ogni tipo di documento stabilite quali ruoli possono modificare e quali solo leggere file e cartelle.</dd>
-      <dt>Quando cambiano le cattedre</dt>
-      <dd>Con le azioni dedicate potete riallineare, ridurre o revocare i permessi già assegnati.</dd>
-      <dt>Chiusura dell'anno</dt>
-      <dd>"Blocca documenti" porta da modifica a sola lettura i permessi sui documenti dell'anno. Il sistema non può annullarlo.</dd>
-      <dt>Traccia di ciò che è stato fatto</dt>
-      <dd>Documenti, cartelle ed email sono annotati in registri dentro il foglio della scuola.</dd>
-    </dl>
-    <h3 style="margin-top:3rem">Di chi è il compito</h3>
+    <h2>I dati restano in casa</h2>
+    <p class="lead">ALDO lavora dentro l'account Google Workspace della scuola. Non ha server propri e non spedisce dati a servizi esterni.</p>
+    <div class="guard">
+      <div><h3>Accesso per ruolo</h3><p>Per ogni documento stabilite chi modifica e chi legge soltanto.</p></div>
+      <div><h3>Cattedre che cambiano</h3><p>Potete riallineare, ridurre o revocare i permessi già assegnati.</p></div>
+      <div><h3>Fine anno</h3><p>"Blocca documenti" porta tutti i documenti dell'anno in sola lettura. Il sistema non può annullarlo.</p></div>
+      <div><h3>Copia di supervisione</h3><p>Se indicate un indirizzo, riceve in copia nascosta tutte le email del sistema.</p></div>
+    </div>
     <div class="two">
-      <div>
-        <h3>Di ALDO</h3>
-        <ul>
-          <li>Applicare i permessi che avete configurato.</li>
-          <li>Comporre ogni documento ed email con i dati del foglio.</li>
-          <li>Tenere i registri di documenti, cartelle e invii.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>Della scuola</h3>
-        <ul>
-          <li>Decidere chi può aprire il foglio dei dati: contiene informazioni delicate, anche su piani personalizzati e carenze.</li>
-          <li>Controllare che ruoli, modelli e testi siano corretti.</li>
-          <li>Curare informativa, registro dei trattamenti, autorizzazioni e conservazione, con il proprio DPO.</li>
-        </ul>
-      </div>
+      <div><h3>Di ALDO</h3><ul><li>Applicare i permessi che avete configurato.</li><li>Comporre documenti ed email con i dati dei fogli.</li><li>Tenere i registri di documenti, cartelle e invii.</li></ul></div>
+      <div><h3>Della scuola</h3><ul><li>Decidere chi apre il foglio dei dati, che contiene informazioni delicate.</li><li>Controllare ruoli, modelli e testi.</li><li>Curare informativa, registro dei trattamenti, autorizzazioni e conservazione, con il DPO.</li></ul></div>
     </div>
-    <p class="example">ALDO è uno strumento. Usarlo non rende da solo la scuola conforme al GDPR.</p>
+    <p class="note">ALDO è uno strumento. Usarlo non rende da solo la scuola conforme al GDPR.</p>
   </div>
 </section>
 
-<section class="alt">
-  <div class="wrap">
-    <h2>Il menu "Avvia processi"</h2>
-    <ul class="menu">
-      <li><b>Generazione documenti</b>Crea i file di un tipo scelto.</li>
-      <li><b>Comunicazioni email</b>Invia un tipo di comunicazione.</li>
-      <li><b>Importazioni</b>Porta nel foglio dati presi da file, cartelle o documenti.</li>
-      <li><b>Validazione database</b>Cerca errori nei dati.</li>
-      <li><b>Blocca documenti</b>Passa i documenti dell'anno in sola lettura.</li>
-      <li><b>Esegui azioni</b>Lancia operazioni preparate, come il riallineamento dei permessi.</li>
-    </ul>
-  </div>
-</section>
-
-<section id="domande">
+<section>
   <div class="wrap">
     <h2>Domande frequenti</h2>
-    <details><summary>Serve saper programmare?</summary><p>Per l'uso quotidiano no: si compila un foglio e si usa un menu. Per installarlo serve una persona con dimestichezza tecnica, per esempio l'animatore digitale.</p></details>
-    <details><summary>Sostituisce il registro elettronico?</summary><p>No. ALDO si occupa di documenti, cartelle, comunicazioni e dei dati che servono a produrli.</p></details>
-    <details><summary>Cosa serve per usarlo?</summary><p>Un account Google Workspace della scuola, i vostri modelli di documento e qualcuno che tenga aggiornati gli elenchi.</p></details>
-    <details><summary>Quanto costa il software?</summary><p>È software libero, distribuito con licenza GPL-3.0: non si paga una licenza. Restano il tempo per configurarlo e l'account Google della scuola.</p></details>
-    <details><summary>Posso cambiare testi e modelli da solo?</summary><p>I modelli sono normali documenti Google. Testi e destinatari delle email stanno nelle linguette di configurazione, che conviene affidare a una persona autorizzata.</p></details>
+    <div style="margin-top:2rem">
+      <details><summary>Serve saper programmare?</summary><p>Per l'uso quotidiano no: si compilano fogli e si usa un menu. Per installarlo serve una persona con dimestichezza tecnica, per esempio l'animatore digitale.</p></details>
+      <details><summary>Sostituisce il registro elettronico?</summary><p>No. ALDO si occupa di documenti, cartelle, comunicazioni e dei dati che servono a produrli.</p></details>
+      <details><summary>Quanto costa?</summary><p>È software libero con licenza GPL-3.0, senza costi di licenza. Restano il tempo per configurarlo e l'account Google Workspace della scuola.</p></details>
+      <details><summary>Se le operazioni sono lunghe?</summary><p>Generazione di documenti e invio di email si salvano e riprendono da soli. Il blocco dei documenti va rilanciato e salta quelli già fatti. Mentre ALDO lavora non va avviata un'altra operazione.</p></details>
+    </div>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p>ALDO sta per "Aldo, L'emanatore di Documenti Online".</p>
-    <p><a href="https://github.com/giulioleuci/ALDO-L-emanatore-di-Documenti-Online">Codice e documentazione su GitHub</a>. Costruito sulle librerie <a href="https://giulioleuci.github.io/GasLibraryFactory/">GasLibraryFactory</a> (pagina in inglese).</p>
+    <h2>Meno copia e incolla, più scuola</h2>
+    <div class="btns">
+      <a class="btn go" href="https://github.com/giulioleuci/ALDO-L-emanatore-di-Documenti-Online">Vai al progetto su GitHub</a>
+    </div>
+    <small>ALDO sta per "Aldo, L'emanatore di Documenti Online". Costruito sulle librerie <a href="https://giulioleuci.github.io/GasLibraryFactory/">GasLibraryFactory</a> (pagina in inglese).</small>
   </div>
 </footer>
+
+<script>
+const boxes = document.querySelectorAll('.sheet td input');
+document.querySelector('.who').addEventListener('change', ({ target }) =>
+  boxes.forEach((box) => {
+    box.disabled = target.value !== 'all' && box.closest('td').cellIndex - 1 !== Number(target.value);
+  }));
+</script>
 </body>
 </html>

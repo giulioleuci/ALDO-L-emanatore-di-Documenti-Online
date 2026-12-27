@@ -4,11 +4,19 @@ import type { IDriveFacade, PermissionGrant } from '../ports/IDriveFacade';
 import { DRIVE_ROLE_BY_PERMESSO } from '../ports/IDriveFacade';
 import type { IRoleResolver } from '../ports/IRoleResolver';
 import type { IExpressionEngine } from '../ports/IExpressionEngine';
-import { haAcl, parseRegola, risolviAcl, risolviAclFile, type PermessiConfig } from './permessiAcl';
+import {
+  conMateriePermessi,
+  haAcl,
+  parseRegola,
+  risolviAcl,
+  risolviAclFile,
+  type PermessiConfig
+} from './permessiAcl';
 import type { Cdu } from '../context-engine/Cdu';
 import type { StoricoDocumentiService } from '../storico/StoricoDocumentiService';
 import { TABLE, COL_CONF_DOC, COL_LOG_DOCS, COL_LOG_FOLD } from '../../domain/schema';
 import type { BounceFilters, BounceSummary } from '../email/BounceReconciliationService';
+import { ConfigurazioneDocumento } from '../../domain/entities/ConfigurazioneDocumento';
 import { ConfigurationError } from '../../domain/errors/DomainError';
 
 /** Drive roles ordered by privilege; owner/organizer are absent on purpose —
@@ -24,6 +32,11 @@ export interface ValidatoreDb {
   esegui(tabelle?: string[]): { violazioni: unknown[]; nome: string };
 }
 
+/** Realigns the column protections of a generated sheet; throws when it cannot (the file must then stay unshared). */
+export interface ProtezioniFoglio {
+  riallineaProtezioni(fileId: string, cdu: Cdu, config: ConfigurazioneDocumento): void;
+}
+
 export interface AzioniInfraDeps {
   db: PostProcessDb;
   drive: IDriveFacade;
@@ -36,6 +49,8 @@ export interface AzioniInfraDeps {
   validator?: ValidatoreDb;
   /** Needed only by VERIFICA_EMAIL_INVIATE. */
   bounces?: { riconcilia(f: BounceFilters): BounceSummary };
+  /** Needed only by RIALLINEA_PERMESSI_DA_CONF on sheets with protected subject columns; absent off-GAS. */
+  protezioni?: ProtezioniFoglio;
   /** Needed only by RIALLINEA_PERMESSI_DA_CONF (evaluates CONF_DOC.PERMESSI `condizione`). */
   engine?: IExpressionEngine;
   logger: LoggerService;
@@ -259,6 +274,30 @@ function indicizzaCartelle(db: AzioniInfraDeps['db']): Map<string, string> {
   return perPercorso;
 }
 
+/** No-op without protected subject columns. The iteration CDU decides who edits each column, so the file must belong to that class alone. */
+function riallineaProtezioni(
+  { protezioni, cdu }: AzioniInfraDeps,
+  doc: Record<string, unknown>,
+  conf: Record<string, unknown>
+): void {
+  if (!conMateriePermessi(conf)) return;
+  if (protezioni === undefined) {
+    throw new ConfigurationError('protezioni dei fogli non disponibili in questo ambiente');
+  }
+  const classi = CellValueCoercion.toText(doc[COL_LOG_DOCS.CLASSI]).trim();
+  const classe = cdu.focus.classe?.nome;
+  if (classe === undefined || classi !== classe) {
+    throw new ConfigurationError(
+      `LOG_DOCS.CLASSI "${classi}" diversa dalla classe corrente "${classe ?? ''}"`
+    );
+  }
+  protezioni.riallineaProtezioni(
+    CellValueCoercion.toText(doc['ID']),
+    cdu,
+    ConfigurazioneDocumento.fromData(conf)
+  );
+}
+
 /**
  * Realigns the files selected from LOG_DOCS (`criteri`, optional `target` =
  * CONF_DOC.ID) AND the folders that hold them (LOG_FOLD.PATH = LOG_DOCS.PATH)
@@ -267,6 +306,8 @@ function indicizzaCartelle(db: AzioniInfraDeps['db']): Map<string, string> {
  * iteration CDU. A folder shared by several documents gets the union of their
  * ACLs (highest permesso wins). With `revoca: true` it also removes every
  * non-owner ACL outside the prescribed set (never on an empty set).
+ * Sheets with protected subject columns get their protections realigned first;
+ * when that fails the file ACL is left untouched.
  */
 function riallineaPermessiDaConf(
   deps: AzioniInfraDeps,
@@ -308,10 +349,6 @@ function riallineaPermessiDaConf(
         continue;
       }
       const perms = CellValueCoercion.parseJson<PermessiConfig>(conf[COL_CONF_DOC.PERMESSI], {});
-      const fileId = CellValueCoercion.toText(doc['ID']);
-      if (fileId !== '') {
-        accumula(fileId, risolviAclFile(conf, perms, cdu, roles, engine));
-      }
       const folderId = cartellePerPercorso.get(CellValueCoercion.toText(doc[COL_LOG_DOCS.PATH]));
       if (folderId !== undefined) {
         accumula(
@@ -324,6 +361,12 @@ function riallineaPermessiDaConf(
             engine
           )
         );
+      }
+      const fileId = CellValueCoercion.toText(doc['ID']);
+      if (fileId !== '') {
+        const acl = risolviAclFile(conf, perms, cdu, roles, engine);
+        riallineaProtezioni(deps, doc, conf);
+        accumula(fileId, acl);
       }
     } catch (error) {
       const messaggio = BaseError.messageOf(error);

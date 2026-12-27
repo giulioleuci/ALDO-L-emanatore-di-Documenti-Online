@@ -197,6 +197,16 @@ function registerContextEngine(
   );
   if (deps.spreadsheets !== undefined) {
     c.register('spreadsheets', () => deps.spreadsheets!);
+    c.register(
+      'sheetMaterieConPermessi',
+      (container) =>
+        new SheetMaterieConPermessiGeneratorStrategy(
+          deps.spreadsheets!,
+          container.get<MateriaRepository>('materie'),
+          deps.templates,
+          container.get<RisolutoreRuoliService>('risolutoreRuoli')
+        )
+    );
   }
   c.register('strategyFactory', (container) => {
     // Replaces the old GENERATORE-keyed registry (10 §9): the base engine is
@@ -213,12 +223,8 @@ function registerContextEngine(
     if (deps.spreadsheets !== undefined) {
       const materie = container.get<MateriaRepository>('materie');
       sheetMaterie = new SheetMaterieGeneratorStrategy(deps.spreadsheets, materie, deps.templates);
-      sheetPermessi = new SheetMaterieConPermessiGeneratorStrategy(
-        deps.spreadsheets,
-        materie,
-        deps.templates,
-        container.get<RisolutoreRuoliService>('risolutoreRuoli')
-      );
+      sheetPermessi =
+        container.get<SheetMaterieConPermessiGeneratorStrategy>('sheetMaterieConPermessi');
       if (deps.documents !== undefined) {
         docTabelle = new DocumentoConTabelleImportateGeneratorStrategy(
           deps.templates,
@@ -419,6 +425,12 @@ function registerBatchServices(
         // validation launcher: no SpreadsheetService, no report sheet.
         ...(c.has('databaseValidationService')
           ? { validator: container.get<DatabaseValidationService>('databaseValidationService') }
+          : {}),
+        ...(c.has('sheetMaterieConPermessi')
+          ? {
+              protezioni:
+                container.get<SheetMaterieConPermessiGeneratorStrategy>('sheetMaterieConPermessi')
+            }
           : {}),
         logger,
         logJob: container.get<LogJobRepository>('logJob'),

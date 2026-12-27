@@ -1,6 +1,7 @@
 import {
   SheetMaterieGeneratorStrategy,
   columnIndexToLetters,
+  parseMateriaColumnId,
   sourceColumnOf,
   toPrintableGroups,
   type MateriaColumn,
@@ -13,7 +14,7 @@ import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepos
 import type { ITemplateEngine } from '../ports/ITemplateEngine';
 import type { RisolutoreRuoliService } from '../services/RisolutoreRuoliService';
 import { GestioneSupplenti } from '../../domain/value-objects/enums';
-import { ConfigurationError } from '../../domain/errors/DomainError';
+import { ConfigurationError, PipelineError } from '../../domain/errors/DomainError';
 import { MATERIA_SOSTEGNO } from '../../domain/schema';
 import { SYNTHETIC_DOMAIN, isSyntheticPrincipal } from '../../domain/syntheticPrincipals';
 
@@ -35,6 +36,27 @@ export function protectionGestioneSupplenti(config: ConfigurazioneDocumento): Ge
   throw new ConfigurationError(
     `SHEET_CON_MATERIE_E_PERMESSI: PERMESSI.regolaSupplente.file non valido: ${JSON.stringify(raw)}`
   );
+}
+
+const COLONNE_NON_MATERIA = 'Colonne non materia (solo coordinatore)';
+const FOGLIO_SENZA_MATERIE = 'Foglio senza materie (solo coordinatore)';
+const COLONNA_MATERIA = /^Colonna materia (.+?)(?: \[(.+)\])? \(10 §9\)$/;
+
+/** Carries the full column identity: once the placeholder is rendered, realignment has no other source for it. */
+function descrizioneColonna({ sigla, specificita, classeId }: MateriaColumn): string {
+  const id = specificita === undefined ? sigla : `${sigla}.${specificita}`;
+  return `Colonna materia ${id}${classeId === undefined ? '' : ` [${classeId}]`} (10 §9)`;
+}
+
+/** Inverse of `descrizioneColonna`; undefined for any other description. */
+function materiaDaDescrizione(descrizione: string): MateriaColumn | undefined {
+  const [, id, classeId] = COLONNA_MATERIA.exec(descrizione) ?? [];
+  if (id === undefined) return undefined;
+  return {
+    ...parseMateriaColumnId(id, classeId),
+    header: id,
+    isSpecial: id === 'REL' || id === 'REL/ALT'
+  };
 }
 
 /**
@@ -138,27 +160,8 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
     layouts: SheetGroupLayout[],
     gestioneSupplenti: GestioneSupplenti
   ): SpreadsheetProtectRequest[] {
-    const coordinatori = this.roles.risolvi('COORDINATORI', cdu).map((e) => e.value);
-    if (coordinatori.length === 0) {
-      throw new ConfigurationError(
-        `SHEET_CON_MATERIE_E_PERMESSI: nessun coordinatore per ${cdu.focus.classe?.nome ?? '?'}, foglio non proteggibile`
-      );
-    }
-    // The same subject recurs on every tab: resolve (and warn) once.
-    const docentiPerMateria = new Map<MateriaColumn, string[]>();
-    const docentiDi = (item: MateriaColumn): string[] => {
-      let docenti = docentiPerMateria.get(item);
-      if (docenti === undefined) {
-        docenti = this.resolveDocenti(cdu, item, gestioneSupplenti);
-        docentiPerMateria.set(item, docenti);
-        if (docenti.length === 0) {
-          this.logger.warn(
-            `SHEET_CON_MATERIE_E_PERMESSI: nessun docente per ${item.sigla}, colonna riservata al coordinatore`
-          );
-        }
-      }
-      return docenti;
-    };
+    const coordinatori = this.coordinatori(cdu);
+    const editorsDi = this.editorsPerMateria(cdu, coordinatori, gestioneSupplenti);
     return sheets.flatMap(({ name, gridProperties }) => {
       const subjects = layouts
         .filter((layout) => layout.sheetName === name)
@@ -171,7 +174,7 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
         return [
           {
             range: name,
-            description: 'Foglio senza materie (solo coordinatore)',
+            description: FOGLIO_SENZA_MATERIE,
             editors: { users: coordinatori }
           }
         ];
@@ -184,15 +187,99 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
           const col = columnIndexToLetters(column - 1);
           return {
             range: `${name}!${col}:${col}`,
-            description: `Colonna materia ${item.sigla} (10 §9)`,
-            editors: { users: [...new Set([...docentiDi(item), ...coordinatori])] }
+            description: descrizioneColonna(item),
+            editors: { users: editorsDi(item) }
           };
         })
       ];
     });
   }
 
-  /** Every column up to the sheet's last one that holds no subject is coordinator-only. */
+  /**
+   * Re-resolves today's teachers for a sheet generated earlier and updates its
+   * protections in place. Throws when a tab has none (generated before every tab
+   * was protected): its subject columns are unknown, so it must be regenerated.
+   */
+  riallineaProtezioni(fileId: string, cdu: Cdu, config: ConfigurazioneDocumento): void {
+    const sheets = this.sheets.getSheetInfo(fileId, { includeHidden: true });
+    const protezioni = this.sheets
+      .getProtectedRanges(fileId)
+      .filter(
+        ({ description }) =>
+          description === COLONNE_NON_MATERIA ||
+          description === FOGLIO_SENZA_MATERIE ||
+          COLONNA_MATERIA.test(description)
+      );
+    const scoperti = sheets.filter((s) => !protezioni.some((p) => p.sheetName === s.name));
+    if (scoperti.length > 0) {
+      throw new PipelineError(
+        `fogli senza protezioni ALDO (${scoperti.map((s) => s.name).join(', ')}): rigenerare il documento`
+      );
+    }
+    const coordinatori = this.coordinatori(cdu);
+    const editorsDi = this.editorsPerMateria(
+      cdu,
+      coordinatori,
+      protectionGestioneSupplenti(config)
+    );
+    // Columns added, or whose protection was deleted, since generation.
+    const nuove = sheets.flatMap(({ name, gridProperties }) => {
+      const last = gridProperties.columnCount ?? 0;
+      const protette = new Set<number>();
+      for (const { sheetName, range } of protezioni) {
+        if (sheetName !== name) continue;
+        const { startColumnIndex = 0, endColumnIndex = last } = range as {
+          startColumnIndex?: number;
+          endColumnIndex?: number;
+        };
+        for (let col = startColumnIndex + 1; col <= endColumnIndex; col++) protette.add(col);
+      }
+      return this.coordinatorOnlyRequests(name, protette, last, coordinatori);
+    });
+    if (nuove.length > 0) this.sheets.protectRanges(fileId, nuove);
+    this.sheets.updateProtectedRanges(
+      fileId,
+      protezioni.map(({ id, description }) => {
+        const item = materiaDaDescrizione(description);
+        return { id, editors: { users: item === undefined ? coordinatori : editorsDi(item) } };
+      })
+    );
+  }
+
+  private coordinatori(cdu: Cdu): string[] {
+    const coordinatori = this.roles.risolvi('COORDINATORI', cdu).map((e) => e.value);
+    if (coordinatori.length === 0) {
+      throw new ConfigurationError(
+        `SHEET_CON_MATERIE_E_PERMESSI: nessun coordinatore per ${cdu.focus.classe?.nome ?? '?'}, foglio non proteggibile`
+      );
+    }
+    return coordinatori;
+  }
+
+  /** Teachers plus coordinator of a subject column; the same subject recurs on every tab, so resolve (and warn) once. */
+  private editorsPerMateria(
+    cdu: Cdu,
+    coordinatori: string[],
+    gestioneSupplenti: GestioneSupplenti
+  ): (item: MateriaColumn) => string[] {
+    const cache = new Map<string, string[]>();
+    return (item) => {
+      const key = descrizioneColonna(item);
+      const cached = cache.get(key);
+      if (cached !== undefined) return cached;
+      const docenti = this.resolveDocenti(cdu, item, gestioneSupplenti);
+      if (docenti.length === 0) {
+        this.logger.warn(
+          `SHEET_CON_MATERIE_E_PERMESSI: nessun docente per ${item.sigla}, colonna riservata al coordinatore`
+        );
+      }
+      const editors = [...new Set([...docenti, ...coordinatori])];
+      cache.set(key, editors);
+      return editors;
+    };
+  }
+
+  /** Every column up to the sheet's last one outside `subjectCols` is coordinator-only. */
   private coordinatorOnlyRequests(
     sheetName: string,
     subjectCols: Set<number>,
@@ -208,7 +295,7 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
     }
     return runs.map(([from, to]) => ({
       range: `${sheetName}!${columnIndexToLetters(from - 1)}:${columnIndexToLetters(to - 1)}`,
-      description: 'Colonne non materia (solo coordinatore)',
+      description: COLONNE_NON_MATERIA,
       editors: { users: coordinatori }
     }));
   }

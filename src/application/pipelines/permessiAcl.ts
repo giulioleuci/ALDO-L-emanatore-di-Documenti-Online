@@ -76,7 +76,7 @@ export function haAcl(conf: Record<string, unknown>): boolean {
   return hasJsonValue(conf[COL_CONF_DOC.PERMESSI]) || conMateriePermessi(conf);
 }
 
-function conMateriePermessi(conf: Record<string, unknown>): boolean {
+export function conMateriePermessi(conf: Record<string, unknown>): boolean {
   const parametri = CellValueCoercion.parseJson<Record<string, unknown>>(
     conf[COL_CONF_DOC.PARAMETRI],
     {}

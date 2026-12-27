@@ -46,6 +46,15 @@ class FakeSpreadsheetService {
   getSheetInfo(): SpreadsheetSheetInfo[] {
     return this.sheets;
   }
+  protectedRanges: SpreadsheetProtectedRange[] = [];
+  updates: SpreadsheetProtectionUpdate[] = [];
+  getProtectedRanges(): SpreadsheetProtectedRange[] {
+    return this.protectedRanges;
+  }
+  updateProtectedRanges(_id: string, updates: SpreadsheetProtectionUpdate[]) {
+    this.updates.push(...updates);
+    return { updatedCount: updates.length };
+  }
   getRanges(): unknown[][] {
     throw new Error('not used by these strategies anymore (column placement is template-driven)');
   }
@@ -346,6 +355,12 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
       expect.arrayContaining(['docente-b@school.it'])
     );
     expect(roles.subjectCduVariants.map((v) => v.meta.materiaCorrente)).toEqual(['LAB', 'LAB']);
+    expect(sheets.protectCalls.map((c) => c.description)).toEqual(
+      expect.arrayContaining([
+        'Colonna materia LAB.GRUPPO_A (10 §9)',
+        'Colonna materia LAB.GRUPPO_B (10 §9)'
+      ])
+    );
   });
 
   test('keeps MAIN and ITP teachers on one non-specific subject column', () => {
@@ -858,6 +873,100 @@ describe('PARAMETRI.colonneScelte e protezione di tutti i fogli', () => {
       expect(() => run(ids)).toThrow(ConfigurationError);
     }
   );
+});
+
+describe('riallineaProtezioni', () => {
+  /** Generates the sheet of `classeId`, stores its protections as Sheets would, then lets `cambia` alter assignments. */
+  function genera(classeId: string, cambia: (classe: Record<string, unknown>) => void = () => {}) {
+    const tables = fixtureTables();
+    const sheets = new FakeSpreadsheetService(sheetInfo());
+    const run = () => {
+      const db = new FakeDatabase(tables);
+      return {
+        cdu: buildCdu(db, classeId),
+        strategy: new SheetMaterieConPermessiGeneratorStrategy(
+          sheets,
+          new MateriaRepository(db),
+          new FakeTemplateEngine(),
+          composeRisolutoreRuoli(db)
+        )
+      };
+    };
+    const conf = confDoc('SHEET_CON_MATERIE_E_PERMESSI');
+    const prima = run();
+    prima.strategy.render('f', prima.cdu, conf);
+    const col = (letters: string) => letters.charCodeAt(0) - 65;
+    sheets.protectedRanges = sheets.protectCalls.map((call, id) => {
+      const [from, to] = call.range.split('!')[1]!.split(':');
+      return {
+        id,
+        range: { sheetId: 0, startColumnIndex: col(from!), endColumnIndex: col(to!) + 1 },
+        description: call.description!,
+        editors: call.editors!,
+        sheetId: 0,
+        sheetName: 'Sheet1',
+        warningOnly: false
+      };
+    });
+    const generate = sheets.protectCalls;
+    sheets.protectCalls = [];
+    cambia(tables.CLASSI!.find((row) => row.ID === classeId)!);
+    const dopo = run();
+    return {
+      sheets,
+      generate,
+      riallinea: () => dopo.strategy.riallineaProtezioni('f', dopo.cdu, conf)
+    };
+  }
+
+  test.each(['5A', '1F'])(
+    'without changes resolves the same editors as the generation (%s)',
+    (classeId) => {
+      const { sheets, generate, riallinea } = genera(classeId);
+      riallinea();
+      expect(sheets.updates).toEqual(generate.map(({ editors }, id) => ({ id, editors })));
+      expect(sheets.protectCalls).toEqual([]);
+    }
+  );
+
+  test('a new subject teacher replaces the previous one, on that column only', () => {
+    const { sheets, generate, riallinea } = genera('5A', (classe) => {
+      classe.FISI = 'verdi@school.it';
+    });
+    riallinea();
+    const changed = sheets.updates.filter(
+      ({ id, editors }) => editors.users?.join() !== generate[id]!.editors?.users?.join()
+    );
+    expect(changed.map(({ id, editors }) => [generate[id]!.description, editors.users])).toEqual([
+      ['Colonna materia FISI (10 §9)', ['verdi@school.it', 'rossi@school.it']]
+    ]);
+  });
+
+  test('a column left without protection becomes coordinator-only', () => {
+    const { sheets, riallinea } = genera('5A');
+    sheets.protectedRanges = sheets.protectedRanges.filter((p) => !p.description.includes('FISI'));
+    riallinea();
+    expect(sheets.protectCalls).toMatchObject([
+      { range: 'Sheet1!B:B', editors: { users: ['rossi@school.it'] } }
+    ]);
+  });
+
+  test('a tab without ALDO protections is refused and nothing is written', () => {
+    const { sheets, riallinea } = genera('5A');
+    sheets.protectedRanges = [{ ...sheets.protectedRanges[0]!, description: 'manuale' }];
+    expect(riallinea).toThrow('fogli senza protezioni ALDO (Sheet1)');
+    expect(sheets.updates).toEqual([]);
+    expect(sheets.protectCalls).toEqual([]);
+  });
+
+  test('the protection description carries specificity and partner class', () => {
+    expect(genera('1F').generate.map((c) => c.description)).toEqual(
+      expect.arrayContaining([
+        'Colonna materia FISI [1F-LSO] (10 §9)',
+        'Colonna materia FISI [1F-LSS] (10 §9)'
+      ])
+    );
+  });
 });
 
 describe('PARAMETRI.escludiSostegno', () => {

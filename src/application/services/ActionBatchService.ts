@@ -3,7 +3,11 @@ import { JobRunTracker } from './JobRunTracker';
 import type { PostProcessDb } from '../pipelines/standaloneActions';
 import { eseguiAzioni } from '../pipelines/standaloneActions';
 import type { BounceFilters, BounceSummary } from '../email/BounceReconciliationService';
-import { creaHandlersInfra, type ValidatoreDb } from '../pipelines/azioniInfra';
+import {
+  creaHandlersInfra,
+  type ProtezioniFoglio,
+  type ValidatoreDb
+} from '../pipelines/azioniInfra';
 import type { IDriveFacade } from '../ports/IDriveFacade';
 import type { ITemplateEngine } from '../ports/ITemplateEngine';
 import type { IExpressionEngine } from '../ports/IExpressionEngine';
@@ -89,6 +93,7 @@ export interface ActionBatchDeps {
   now: Date;
   storico?: StoricoDocumentiService;
   validator?: ValidatoreDb;
+  protezioni?: ProtezioniFoglio;
   bounces?: { riconcilia(f: BounceFilters): BounceSummary };
   logger: LoggerService;
   logJob?: ILogJobRepository;
@@ -359,6 +364,7 @@ export class ActionBatchService {
         // optional without `| undefined` — only include the key when set.
         ...(this.deps.storico !== undefined ? { storico: this.deps.storico } : {}),
         ...(this.deps.validator !== undefined ? { validator: this.deps.validator } : {}),
+        ...(this.deps.protezioni !== undefined ? { protezioni: this.deps.protezioni } : {}),
         ...(this.deps.bounces !== undefined ? { bounces: this.deps.bounces } : {})
       })
     });

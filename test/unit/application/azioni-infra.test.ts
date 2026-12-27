@@ -465,6 +465,8 @@ describe('RIALLINEA_PERMESSI_DA_CONF (file e cartelle secondo CONF_DOC.PERMESSI)
     tables['CONF_DOC'] = [
       {
         ID: 'VERBALI',
+        GENERATORE: 'CLASSE',
+        FORMATO: 'GSHEET',
         PERMESSI: permessi === null ? '' : JSON.stringify(permessi),
         PARAMETRI: JSON.stringify(parametri)
       },
@@ -622,25 +624,54 @@ describe('RIALLINEA_PERMESSI_DA_CONF (file e cartelle secondo CONF_DOC.PERMESSI)
     expect(h['RIALLINEA_PERMESSI_DA_CONF']!(azione, {})).toBe(0);
   });
 
-  test('aggiungiMaterieConPermessi: CDC write is granted and survives a realignment with revoca', () => {
-    const drive = new FakeDriveFacade();
-    drive.permissionsPerFile.set('v5A', [
-      { id: 'p1', email: 'cdc1@school.it', role: 'writer', tipo: 'user' },
-      { id: 'p2', email: 'uscito@school.it', role: 'writer', tipo: 'user' }
-    ]);
-    const h = creaHandlersInfra({
-      db: dbConf(null, { aggiungiMaterieConPermessi: true }),
-      drive,
-      roles: rolesByName,
-      cdu,
-      engine,
-      logger
+  describe('aggiungiMaterieConPermessi', () => {
+    function riallinea(protezioni?: { riallineaProtezioni: jest.Mock }, classe = '5A') {
+      const drive = new FakeDriveFacade();
+      drive.permissionsPerFile.set('v5A', [
+        { id: 'p1', email: 'cdc1@school.it', role: 'writer', tipo: 'user' },
+        { id: 'p2', email: 'uscito@school.it', role: 'writer', tipo: 'user' }
+      ]);
+      const h = creaHandlersInfra({
+        db: dbConf(null, { aggiungiMaterieConPermessi: true }),
+        drive,
+        roles: rolesByName,
+        cdu: { focus: { classe: { nome: classe } } } as unknown as Cdu,
+        engine,
+        logger,
+        ...(protezioni === undefined ? {} : { protezioni })
+      });
+      h['RIALLINEA_PERMESSI_DA_CONF']!({ ...azione, revoca: true }, { CLASSI: '5A' });
+      return drive;
+    }
+
+    test('realigns the protections, then grants the CDC and revokes who left', () => {
+      const protezioni = { riallineaProtezioni: jest.fn() };
+      const drive = riallinea(protezioni);
+      expect(protezioni.riallineaProtezioni).toHaveBeenCalledTimes(1);
+      expect(protezioni.riallineaProtezioni).toHaveBeenCalledWith(
+        'v5A',
+        expect.anything(),
+        expect.anything()
+      );
+      expect(drive.removed).toEqual([{ fileId: 'v5A', permissionId: 'p2' }]);
+      expect(drive.permissions).toEqual([
+        { fileId: 'v5A', email: 'cdc2@school.it', permesso: 'SCRITTURA' }
+      ]);
     });
-    h['RIALLINEA_PERMESSI_DA_CONF']!({ ...azione, revoca: true }, { CLASSI: '5A' });
-    expect(drive.removed).toEqual([{ fileId: 'v5A', permissionId: 'p2' }]);
-    expect(drive.permissions).toEqual([
-      { fileId: 'v5A', email: 'cdc2@school.it', permesso: 'SCRITTURA' }
-    ]);
+
+    test.each([
+      ['the protections cannot be realigned', '5A', true],
+      ['the file belongs to another class', '5B', false],
+      ['protections are unavailable', '5A', undefined]
+    ])('leaves the file ACL untouched when %s', (_caso, classe, fallisce) => {
+      const riallineaProtezioni = jest.fn(() => {
+        if (fallisce === true) throw new Error('fogli senza protezioni ALDO');
+      });
+      const drive = riallinea(fallisce === undefined ? undefined : { riallineaProtezioni }, classe);
+      expect(drive.permissions).toEqual([]);
+      expect(drive.removed).toEqual([]);
+      if (classe === '5B') expect(riallineaProtezioni).not.toHaveBeenCalled();
+    });
   });
 
   test('without an expression engine the action is skipped', () => {

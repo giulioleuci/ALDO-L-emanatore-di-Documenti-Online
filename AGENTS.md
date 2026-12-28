@@ -10,7 +10,7 @@ Two top-level directories:
 `src/` (this repo's actual application code), `test/`, and the build tooling below are the implementation of SGSA itself, layered on top of those two reference directories.
 
 ## Rules
-Mandatory: use `ponytail ultra` and `codebase-memory-mpc`.
+Mandatory: use `ponytail ultra` and `codebase-memory-mcp`.
 
 ## GasLibraryFactory-first: the most important constraint
 

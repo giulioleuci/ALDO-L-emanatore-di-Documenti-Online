@@ -5,7 +5,8 @@ import type {
 } from '../../application/ports/IDocumentTableFacade';
 
 const TABELLA_PATTERN = /\{\{TABELLA:([^}]+)\}\}/g;
-const TABELLA_DOC_PATTERN = /\{\{TABELLA_DOC:([^}]+)\}\}/g;
+/** The reference may itself contain `{{...}}` placeholders. */
+const TABELLA_DOC_PATTERN = /\{\{TABELLA_DOC:((?:\{\{[^{}]*\}\}|[^{}])+)\}\}/g;
 
 /**
  * Real DocumentService-backed facade (10 §9, 08 §3.4). Positional insertion

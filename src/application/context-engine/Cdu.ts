@@ -728,7 +728,7 @@ export interface ClasseParentVM extends ClasseRiferimentoVM {
 export interface ArticolazioneClasseVM {
   classeSorella: ClasseRiferimentoVM | null;
   parent: ClasseParentVM | null;
-  sottoClassi: ClasseRiferimentoVM[];
+  sottoClassi: Array<ClasseRiferimentoVM & { indirizzo: IndirizzoVM }>;
   hasSottoClassi: boolean;
   materieComuni: MateriaVM[];
   materieSeparatePrimo: MateriaVM[];

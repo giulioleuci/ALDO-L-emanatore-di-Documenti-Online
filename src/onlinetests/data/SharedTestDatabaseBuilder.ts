@@ -967,7 +967,7 @@ export class SharedTestDatabaseBuilder {
             stato: StatoDocumento.VERBALIZZATO,
             criteri: {
               [COL_LOG_DOCS.TIPO]: 'PIANO_PERS',
-              [COL_LOG_DOCS.CLASSI]: '{{focus.classe.articolazione.sottoClassi | join}}'
+              [COL_LOG_DOCS.CLASSI]: '{{focus.classe.articolazione.sottoClassi | join:"nome"}}'
             }
           }
         ]),
@@ -982,7 +982,7 @@ export class SharedTestDatabaseBuilder {
         // coordinatore di partner separatamente via cartellePerClasse); il join
         // gestisce con grazia il caso "non articolata" (log-registration.test.ts).
         [COL_CONF_DOC.REGISTRA_FOLD]: JSON.stringify({
-          classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join}}',
+          classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join:"nome"}}',
           utenti: '',
           materie: 'MATE'
         })
@@ -1090,7 +1090,7 @@ export class SharedTestDatabaseBuilder {
         // separatamente). I coordinatori (fusi tra le partner da
         // ClasseProvider.buildCoordinatori per il parent) vanno in UTENTI.
         [COL_CONF_DOC.REGISTRA_DOC]: JSON.stringify({
-          classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join}}',
+          classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join:"nome"}}',
           // coordinatori is a { appellativo, articolo, coordina, presiede, elenco: PersonVM[] }
           // container, not a bare array (02 §2.6) — iterate .elenco.
           utenti:

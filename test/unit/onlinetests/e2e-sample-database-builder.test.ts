@@ -322,7 +322,7 @@ test('seeds one PIANI_PERSONALIZZATI CONF_DOC with five conditional models and s
     materie: 'MATE'
   });
   expect(JSON.parse(String(verbale[COL_CONF_DOC.REGISTRA_FOLD]))).toEqual({
-    classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join}}',
+    classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join:"nome"}}',
     utenti: '',
     materie: 'MATE'
   });
@@ -853,7 +853,7 @@ test('CONF_DOC_VERBALE verbalizes the focus class and articulated-partner plans 
     stato: 'VERBALIZZATO',
     criteri: {
       [COL_LOG_DOCS.TIPO]: 'PIANO_PERS',
-      [COL_LOG_DOCS.CLASSI]: '{{focus.classe.articolazione.sottoClassi | join}}'
+      [COL_LOG_DOCS.CLASSI]: '{{focus.classe.articolazione.sottoClassi | join:"nome"}}'
     }
   });
 });
@@ -872,7 +872,7 @@ test('seeds E2E_PIANO_LAVORO CONF_DOC and E2E_MAIL_LAVORO CONF_MAIL (documenti +
   expect(doc).toEqual(expect.objectContaining({ [COL_CONF_DOC.ID]: CONF_DOC_PIANO_LAVORO }));
   expect(doc![COL_CONF_DOC.GENERATORE]).toBe('CLASSE');
   expect(JSON.parse(String(doc![COL_CONF_DOC.REGISTRA_DOC]))).toEqual({
-    classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join}}',
+    classi: '{{focus.classe.nome}},{{focus.classe.articolazione.sottoClassi | join:"nome"}}',
     utenti: '{{#focus.classe.coordinatori.elenco}}{{email}},{{/focus.classe.coordinatori.elenco}}',
     materie: ''
   });

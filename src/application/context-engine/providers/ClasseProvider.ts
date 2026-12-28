@@ -147,7 +147,10 @@ export class ClasseProvider implements ContextProvider {
     return {
       classeSorella: config.partner === null ? null : { nome: config.partner.value },
       parent: this.parent(config),
-      sottoClassi: partners.map((partner) => ({ nome: partner.nome })),
+      sottoClassi: partners.map((partner) => ({
+        nome: partner.nome,
+        indirizzo: indirizzoVm(partner, this.classi)
+      })),
       hasSottoClassi: partners.length > 0,
       materieComuni: comuni,
       materieSeparatePrimo: primo,

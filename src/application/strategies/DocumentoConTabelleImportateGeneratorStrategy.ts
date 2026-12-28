@@ -47,7 +47,9 @@ export class DocumentoConTabelleImportateGeneratorStrategy extends DocumentoGene
     const sourceDocId = this.findSourceDocId(cdu, config);
     for (const { marker, ref } of docPlaceholders) {
       if (sourceDocId === null) continue;
-      this.tables.copyDocTableToMarker(fileId, marker, sourceDocId, ref);
+      // A label may carry placeholders, e.g. the sub-class address in parentheses.
+      const label = this.templates.processString(ref, cdu as unknown as Record<string, unknown>);
+      this.tables.copyDocTableToMarker(fileId, marker, sourceDocId, label);
       inserted.push(marker);
     }
     for (const placeholder of placeholders) {

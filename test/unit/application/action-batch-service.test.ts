@@ -280,9 +280,15 @@ describe('RIALLINEA_PERMESSI_DA_CONF on an articulated class', () => {
       'lso',
       'lss'
     ]);
-    // Every other action of the row still skips the partner classes.
+    // Plain DB actions follow their criteria alone, on parent and partner classes.
     const toccati = db.tables['LOG_DOCS']!.getAllRows().filter((r) => r['STATO'] === 'TOCCATO');
-    expect(toccati.map((r) => r['ID'])).toEqual(['standard', 'genitore']);
+    expect(toccati.map((r) => r['ID'])).toEqual([
+      'standard',
+      'lso',
+      'lss',
+      'genitore',
+      'non_articolato'
+    ]);
   });
 });
 

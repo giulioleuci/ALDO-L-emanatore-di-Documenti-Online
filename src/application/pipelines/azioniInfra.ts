@@ -52,7 +52,7 @@ export interface AzioniInfraDeps {
   bounces?: { riconcilia(f: BounceFilters): BounceSummary };
   /** Needed only by RIALLINEA_PERMESSI_DA_CONF on sheets with protected subject columns; absent off-GAS. */
   protezioni?: ProtezioniFoglio;
-  /** Partner-class iteration: RIALLINEA_PERMESSI_DA_CONF skips documents whose CONF_DOC is not ARTICOLATA. */
+  /** Partner-class iteration: LOG_DOCS selections skip documents whose CONF_DOC is not ARTICOLATA. */
   soloArticolate?: boolean;
   /** Needed only by RIALLINEA_PERMESSI_DA_CONF (evaluates CONF_DOC.PERMESSI `condizione`). */
   engine?: IExpressionEngine;
@@ -71,6 +71,15 @@ function parseTimestampIt(campo: string, raw: string): Date {
   return date;
 }
 
+/** CONF_DOC.ID of every configuration that generates one document per partner class. */
+function confArticolate({ db }: AzioniInfraDeps): Set<string> {
+  return new Set(
+    (db.tables[TABLE.CONF_DOC]?.getAllRows() ?? [])
+      .filter((r) => r[COL_CONF_DOC.GESTIONE_ARTICOLAZIONE] === GestioneArticolazione.ARTICOLATA)
+      .map((r) => CellValueCoercion.toText(r[COL_CONF_DOC.ID]))
+  );
+}
+
 /** Rows of `tab` matching `criteri`: CSV columns by containment, PATH by prefix, everything else by equality. */
 function righeCorrispondenti(
   deps: AzioniInfraDeps,
@@ -81,17 +90,21 @@ function righeCorrispondenti(
   const table = db.tables[tab];
   if (table === undefined) return [];
   const entries = Object.entries(criteri);
-  return table.getAllRows().filter((row) =>
-    entries.every(([col, value]) => {
-      if (col === 'PATH') return CellValueCoercion.toText(row[col]).startsWith(value);
-      if (CSV_COLUMNS.has(col)) {
-        const attesi = csvValues(value);
-        return attesi.length === 0
-          ? CellValueCoercion.toText(row[col]) === value
-          : csvValues(row[col]).some((v) => attesi.includes(v));
-      }
-      return CellValueCoercion.toText(row[col]) === value;
-    })
+  const ammessi =
+    deps.soloArticolate === true && tab === TABLE.LOG_DOCS ? confArticolate(deps) : null;
+  return table.getAllRows().filter(
+    (row) =>
+      (ammessi === null || ammessi.has(CellValueCoercion.toText(row[COL_LOG_DOCS.ID_GEN]))) &&
+      entries.every(([col, value]) => {
+        if (col === 'PATH') return CellValueCoercion.toText(row[col]).startsWith(value);
+        if (CSV_COLUMNS.has(col)) {
+          const attesi = csvValues(value);
+          return attesi.length === 0
+            ? CellValueCoercion.toText(row[col]) === value
+            : csvValues(row[col]).some((v) => attesi.includes(v));
+        }
+        return CellValueCoercion.toText(row[col]) === value;
+      })
   );
 }
 
@@ -329,9 +342,6 @@ function riallineaPermessiDaConf(
     target === '' ? criteri : { ...criteri, ID_GEN: target }
   );
   const confRows = db.tables[TABLE.CONF_DOC]?.getAllRows() ?? [];
-  const ammesso = (conf: Record<string, unknown> | undefined): boolean =>
-    deps.soloArticolate !== true ||
-    conf?.[COL_CONF_DOC.GESTIONE_ARTICOLAZIONE] === GestioneArticolazione.ARTICOLATA;
   const cartellePerPercorso = indicizzaCartelle(db);
   const rango = (permesso: string): number =>
     RANK[DRIVE_ROLE_BY_PERMESSO[permesso] ?? 'reader'] ?? 1;
@@ -347,7 +357,6 @@ function riallineaPermessiDaConf(
   for (const doc of documenti) {
     const idGen = CellValueCoercion.toText(doc[COL_LOG_DOCS.ID_GEN]);
     const conf = confRows.find((row) => CellValueCoercion.toText(row[COL_CONF_DOC.ID]) === idGen);
-    if (!ammesso(conf)) continue;
     try {
       if (conf === undefined || !haAcl(conf)) {
         logger.warn(

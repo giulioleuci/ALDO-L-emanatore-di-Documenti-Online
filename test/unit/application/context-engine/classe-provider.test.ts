@@ -185,7 +185,10 @@ test('ClasseProvider: articulated parent flags + materie split (02 §4.1, 09 §9
   expect(c.isParent).toBe(true);
   expect(c.isClassePrima).toBe(true);
   expect(c.articolazione?.classeSorella).toBeNull();
-  expect(c.articolazione?.sottoClassi).toEqual([{ nome: '1F-LSO' }, { nome: '1F-LSS' }]);
+  expect(c.articolazione?.sottoClassi).toEqual([
+    { nome: '1F-LSO', indirizzo: expect.objectContaining({ sigla: 'SCIENTIFICO' }) },
+    { nome: '1F-LSS', indirizzo: expect.objectContaining({ sigla: 'LSSA' }) }
+  ]);
   expect(c.articolazione?.parent).toBeNull();
   expect(c.articolazione?.materieComuni).toHaveLength(1);
   expect(c.articolazione?.materieComuni[0]).toMatchObject({ sigla: 'MATE', nome: 'Matematica' });

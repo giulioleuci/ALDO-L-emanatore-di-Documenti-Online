@@ -234,7 +234,7 @@ ArticolazioneClasseVM:
   classeSorella: ClasseRiferimentoVM | null # Altra partner; null sulla parent
   parent: ClasseParentVM | null # Parent del gruppo; null se non risolvibile
 
-  sottoClassi: ClasseRiferimentoVM[] # Partner appartenenti alla parent
+  sottoClassi: (ClasseRiferimentoVM & { indirizzo: IndirizzoVM })[] # Partner appartenenti alla parent, con il loro indirizzo
   hasSottoClassi: boolean # true soltanto quando sottoClassi non è vuoto
 
   materieComuni: MateriaVM[] # Materie condivise dall'intero gruppo

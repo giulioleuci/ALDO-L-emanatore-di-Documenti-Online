@@ -53,12 +53,9 @@ interface AzioneTarget {
   id: string;
   params: Omit<BuildParams, 'now' | 'configurazioneId' | 'esecuzioneId' | 'tipoOperazione'>;
   recipe: string;
-  /** Partner-class target: runs only RIALLINEA_PERMESSI_DA_CONF, only on documents generated per partner class. */
+  /** Partner-class target: infra actions only touch documents generated per partner class. */
   soloArticolate?: true;
 }
-
-const isRiallineo = (azione: { tipo?: unknown }): boolean =>
-  azione.tipo === 'RIALLINEA_PERMESSI_DA_CONF';
 
 /** Checkpoint state persisted by JobRunnerLib to ScriptProperties at suspension. */
 export interface AzioniResumeState {
@@ -208,7 +205,7 @@ export class ActionBatchService {
       if (prepared === null) return true;
       const { azioniRaw, actions } = prepared;
 
-      const targets = resume === null ? this.targetsAzione(config, actions) : resume.targets;
+      const targets = resume === null ? this.targetsAzione(config) : resume.targets;
       const processed = resume === null ? [] : resume.processed.slice();
       const errori = resume === null ? [] : resume.errori.slice();
       if (resume !== null && this.run.runCount >= 2) {
@@ -352,10 +349,7 @@ export class ActionBatchService {
       recipe(target.recipe)
     );
     const updated = eseguiAzioni({
-      azioni:
-        target.soloArticolate === true
-          ? JSON.stringify((JSON.parse(azioniRaw) as Array<{ tipo?: unknown }>).filter(isRiallineo))
-          : azioniRaw,
+      azioni: azioniRaw,
       cdu: cdu as unknown as Record<string, unknown>,
       db: this.deps.db,
       templates: this.deps.templates,
@@ -426,17 +420,13 @@ export class ActionBatchService {
   }
 
   /**
-   * CONF_AZIONI carries no GESTIONE_ARTICOLAZIONE column, so classes are
-   * enumerated as COMPLETA (the parent of an articulated pair, not its partners).
-   * A permission realignment must also reach the documents whose own CONF_DOC is
-   * ARTICOLATA, so it adds the partner classes as `soloArticolate` targets.
+   * CONF_AZIONI carries no GESTIONE_ARTICOLAZIONE column: actions follow the
+   * documents, which exist per parent class (COMPLETA) or per partner class
+   * (ARTICOLATA). Both are enumerated; the partner-only targets are flagged
+   * `soloArticolate`.
    */
-  private targetsAzione(
-    config: ConfigurazioneAzione,
-    actions: Array<{ tipo?: unknown }>
-  ): AzioneTarget[] {
+  private targetsAzione(config: ConfigurazioneAzione): AzioneTarget[] {
     const targets = this.targetsPerAsse(config, GestioneArticolazione.COMPLETA);
-    if (!actions.some(isRiallineo)) return targets;
     const ids = new Set(targets.map((target) => target.id));
     return [
       ...targets,

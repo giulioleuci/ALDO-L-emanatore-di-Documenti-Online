@@ -9,7 +9,7 @@ import type { ITemplateEngine } from '../ports/ITemplateEngine';
  * beyond text substitution.
  */
 export class DocumentoGenericoGeneratorStrategy implements GeneratorStrategy {
-  constructor(private readonly templates: ITemplateEngine) {}
+  constructor(protected readonly templates: ITemplateEngine) {}
   render(fileId: string, cdu: Cdu): void {
     this.templates.processDocument(fileId, cdu as unknown as Record<string, unknown>);
   }

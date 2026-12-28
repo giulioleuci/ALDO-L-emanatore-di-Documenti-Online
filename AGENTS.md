@@ -9,6 +9,9 @@ Two top-level directories:
 
 `src/` (this repo's actual application code), `test/`, and the build tooling below are the implementation of SGSA itself, layered on top of those two reference directories.
 
+## Rules
+Mandatory: use `ponytail ultra` and `codebase-memory-mpc`.
+
 ## GasLibraryFactory-first: the most important constraint
 
 Along with GAS-online compatibility, this is the single most important constraint of the entire project: **`GasLibraryFactory` must always be used wherever possible, and application code must never reimplement logic it already provides.** The long-term goal is not just to build SGSA, but to grow `GasLibraryFactory` into a maximally-reusable monorepo that other projects can build on — every case handled in ALDO with custom code instead of a library extension is coverage `GasLibraryFactory` permanently doesn't gain.

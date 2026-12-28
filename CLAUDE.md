@@ -2,6 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Rules
+Mandatory: use `ponytail ultra` and `codebase-memory-mpc`.
+
 ## What this workspace is
 
 This is an **implementation workspace**, not a single codebase. The task is to build **SGSA (Sistema di Gestione Scolastica Automatizzata)** — a modular school-management ERP for Google Workspace, internal codename **ALDO** — by following the specifications in `SPECS_ALDO/` and building on the reusable libraries in `GasLibraryFactory/`.

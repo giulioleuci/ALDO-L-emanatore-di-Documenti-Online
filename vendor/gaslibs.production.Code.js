@@ -15822,7 +15822,8 @@ class DocumentTableManager {
 
 
   _markerChildIndex(body, markerText, documentId) {
-    const rangeElement = body.findText(markerText);
+
+    const rangeElement = body.findText(markerText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     if (!rangeElement) {
       throw new Error(`Marker text "${markerText}" not found in document ${documentId}`);
     }

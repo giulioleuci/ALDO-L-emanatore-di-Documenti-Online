@@ -21,13 +21,14 @@ console.log('Building GasLibraryFactory (testing mode)...');
 execSync('npm run build:types', { cwd: monorepo, stdio: 'inherit' });
 
 // Two bundles: the full one (online tests, Jest) and one without GasOnlineTestFramework (production).
+// The full one is built last: it stays in the monorepo's dist/, which its own offline tests load.
 const built = path.join(monorepo, 'dist', 'Code.js');
 const BUNDLES = [
-  ['gaslibs.Code.js', 'npm run build:testing -- --online-tests=false'],
   [
     'gaslibs.production.Code.js',
     'npm run build:testing -- --online-tests=false --test-framework=false'
-  ]
+  ],
+  ['gaslibs.Code.js', 'npm run build:testing -- --online-tests=false']
 ];
 const checksums = [];
 fs.mkdirSync(vendorDir, { recursive: true });

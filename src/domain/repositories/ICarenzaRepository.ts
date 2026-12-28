@@ -1,3 +1,4 @@
+import type { MateriaSpecificaId } from '../value-objects/MateriaSpecificaId';
 import type { Carenza } from '../entities/Carenza';
 import type { Alunno } from '../entities/Alunno';
 import type { Classe } from '../entities/Classe';
@@ -10,6 +11,6 @@ export interface ICarenzaRepository {
   findByAlunno(alunno: Alunno, options?: { annoScolastico?: AnnoScolastico }): Carenza[];
   findByClasse(classe: Classe, data?: Date): Carenza[];
   findNonNotificate(): Carenza[];
-  getCarenzePerMateria(carenza: Carenza): Map<MateriaId, ValoreCarenza>;
+  getCarenzePerMateria(carenza: Carenza): Map<MateriaId | MateriaSpecificaId, ValoreCarenza>;
   setCarenzaMateria(carenza: Carenza, materia: MateriaId, valore: ValoreCarenza | null): void;
 }

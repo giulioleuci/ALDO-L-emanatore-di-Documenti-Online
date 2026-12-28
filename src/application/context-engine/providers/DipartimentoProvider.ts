@@ -6,7 +6,7 @@ import type { IDocenteRepository } from '../../../domain/repositories/IDocenteRe
 import type { IMateriaRepository } from '../../../domain/repositories/IMateriaRepository';
 import type { ILogDocumentoRepository } from '../../../domain/repositories/ILogDocumentoRepository';
 import type { Materia } from '../../../domain/entities/Materia';
-import { MateriaId } from '../../../domain/value-objects/MateriaId';
+import { materiaCatalogId } from '../../../domain/value-objects/MateriaSpecificaId';
 import { buildPersonaVm, descriviPersone } from '../mappers/personVmMapper';
 import { buildMateriaVm } from '../mappers/subjectVmMapper';
 import { buildDocumentoLogVm } from '../mappers/documentoVmMapper';
@@ -69,7 +69,7 @@ export class DipartimentoProvider implements ContextProvider {
 
     const materieIds = dipartimento.getMaterieIds().map((m) => m.value);
     const materie = materieIds
-      .map((sigla) => this.materie.findByIdCached(MateriaId.of(sigla)))
+      .map((sigla) => this.materie.findByIdCached(materiaCatalogId(sigla)))
       .filter((m): m is Materia => m !== null)
       .map((m) => buildMateriaVm(m, 'BASE', {}))
       .sort((a, b) => a.nome.localeCompare(b.nome));

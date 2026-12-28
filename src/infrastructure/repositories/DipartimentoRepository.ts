@@ -1,3 +1,4 @@
+import type { MateriaSpecificaId } from '../../domain/value-objects/MateriaSpecificaId';
 import { Dipartimento } from '../../domain/entities/Dipartimento';
 import type { IDipartimentoRepository } from '../../domain/repositories/IDipartimentoRepository';
 import type { DipartimentoId } from '../../domain/value-objects/DipartimentoId';
@@ -29,7 +30,7 @@ export class DipartimentoRepository
   }
 
   /** The department whose MATERIE list contains `materiaId`, or null (ref 06 §6, 14 §1 CAPO_DIPARTIMENTO). */
-  findByMateria(materiaId: MateriaId): Dipartimento | null {
+  findByMateria(materiaId: MateriaId | MateriaSpecificaId): Dipartimento | null {
     return (
       this.all().find((d) => d.getMaterieIds().some((m) => m.value === materiaId.value)) ?? null
     );

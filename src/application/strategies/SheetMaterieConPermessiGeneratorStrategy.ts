@@ -373,8 +373,8 @@ export class SheetMaterieConPermessiGeneratorStrategy extends SheetMaterieGenera
       .risolvi('DOCENTE_MATERIA', variant, {
         regolaSupplente: gestioneSupplenti,
         ...(item.classeId === undefined ? {} : { classeId: item.classeId }),
-        ...(item.specificita === undefined ? {} : { specifica: item.specificita }),
-        ...(item.kind === undefined ? {} : { kind: item.kind })
+        // No `kind` filter: the column also belongs to the specifica's ITP (MAT_NON_STANDARD §2C).
+        ...(item.specificita === undefined ? {} : { specifica: item.specificita })
       })
       .map((e) => e.value);
   }

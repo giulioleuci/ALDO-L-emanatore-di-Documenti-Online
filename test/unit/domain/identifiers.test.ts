@@ -15,17 +15,20 @@ test('ClasseId: non-empty string, no pattern (03)', () => {
   expect(() => ClasseId.of('   ')).toThrow(ValidationError);
 });
 
-test('MateriaId: uppercase only, length 2-10 (03)', () => {
+test('MateriaId: uppercase only, at least 2 characters (03)', () => {
   expect(MateriaId.of('MATE').value).toBe('MATE');
   expect(() => MateriaId.of('Mate')).toThrow(ValidationError);
   expect(() => MateriaId.of('X')).toThrow(ValidationError);
-  expect(() => MateriaId.of('ABCDEFGHIJK')).toThrow(ValidationError);
+  expect(MateriaId.of('INTERPRETAZIONE').value).toBe('INTERPRETAZIONE');
+});
+
+test('MateriaSpecificaId: the family sigla has no upper length limit', () => {
+  expect(MateriaSpecificaId.of('INTERPRETAZIONE.CHITARRA').materia().value).toBe('INTERPRETAZIONE');
 });
 
 test('MateriaSpecificaId: rejects missing dot, invalid materia part, invalid specifica part', () => {
   expect(() => MateriaSpecificaId.of('INTERPRET')).toThrow(ValidationError);
   expect(() => MateriaSpecificaId.of('interpret.chitarra')).toThrow(ValidationError);
-  expect(() => MateriaSpecificaId.of('INTERPRETAZIONE.CHITARRA')).toThrow(ValidationError);
   expect(() => MateriaSpecificaId.of('INTERPRET.c')).toThrow(ValidationError);
   expect(() => MateriaSpecificaId.of('INTERPRET.9CHITARRA')).toThrow(ValidationError);
 });

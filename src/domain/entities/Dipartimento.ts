@@ -1,5 +1,6 @@
 import { Email } from '../value-objects/Email';
-import { MateriaId } from '../value-objects/MateriaId';
+import type { MateriaId } from '../value-objects/MateriaId';
+import { materiaCatalogId, type MateriaSpecificaId } from '../value-objects/MateriaSpecificaId';
 import { DipartimentoId } from '../value-objects/DipartimentoId';
 import { COL_DIPART } from '../schema';
 import { AldoEntity } from './AldoEntity';
@@ -38,8 +39,8 @@ export class Dipartimento extends AldoEntity {
     return this.capoRaw.trim().length > 0 ? Email.of(this.capoRaw.trim()) : null;
   }
 
-  getMaterieIds(): MateriaId[] {
-    return splitCsvList(this.materieRaw).map((s) => MateriaId.of(s));
+  getMaterieIds(): Array<MateriaId | MateriaSpecificaId> {
+    return splitCsvList(this.materieRaw).map(materiaCatalogId);
   }
 
   override toData(): EntityData {

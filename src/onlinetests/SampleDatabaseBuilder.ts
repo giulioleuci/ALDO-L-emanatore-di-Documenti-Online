@@ -48,7 +48,7 @@ export const CLASSE_PARTNER = '4A-LC';
 const DOCENTE_1 = 'docente1@onlinetest.aldo.local';
 const DOCENTE_2 = 'docente2@onlinetest.aldo.local';
 const DOCENTE_3 = 'docente3@onlinetest.aldo.local';
-// MateriaId.of only accepts [A-Z]{2,10} (domain/value-objects/MateriaId.ts) — no digits.
+// MateriaId.of only accepts [A-Z]{2,} (domain/value-objects/MateriaId.ts) — no digits.
 export const MATERIA_1 = 'MAT';
 export const INDIRIZZO_1 = 'IND1';
 export const DIPART_1 = 'DIPART1';

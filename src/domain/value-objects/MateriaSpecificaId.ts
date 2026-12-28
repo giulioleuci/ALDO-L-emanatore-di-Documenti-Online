@@ -1,7 +1,7 @@
 import { MateriaId } from './MateriaId';
 import { stringId } from './stringId';
 
-const MATERIA_SPECIFICA_RE = /^([A-Z]{2,10})\.([A-Z][A-Z0-9_]{1,19})$/;
+const MATERIA_SPECIFICA_RE = /^([A-Z]{2,})\.([A-Z][A-Z0-9_]{1,19})$/;
 
 /**
  * `MATERIA.SPECIFICA` composite id (e.g. `INTERPRET.CHITARRA`), distinct from
@@ -15,4 +15,9 @@ export class MateriaSpecificaId extends stringId('MateriaSpecificaId', MATERIA_S
   materia(): MateriaId {
     return MateriaId.of(this.value.split('.')[0]!);
   }
+}
+
+/** A `MATERIE.ID` as found in data: bare sigla or `MATERIA.SPECIFICA`. */
+export function materiaCatalogId(raw: string): MateriaId | MateriaSpecificaId {
+  return raw.includes('.') ? MateriaSpecificaId.of(raw) : MateriaId.of(raw);
 }

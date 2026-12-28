@@ -451,7 +451,7 @@ describe('complete effective-assignment acceptance matrix', () => {
               : column.header === 'LAB.GRUPPO.A'
                 ? 'GRUPPO.A'
                 : undefined;
-      const subjects = column.sigla === 'REL/ALT' ? ['IRC', 'ALT'] : [column.sigla];
+      const subjects = column.sigla === 'REL/ALT' ? ['IRC', 'ALT'] : [column.sigla.split('.')[0]!];
       const expectedEditors = sorted(
         [
           ...coordinators,

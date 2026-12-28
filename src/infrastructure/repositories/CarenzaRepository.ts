@@ -4,7 +4,11 @@ import {
   CarenzePerClasseSpec,
   CarenzeNonNotificateSpec
 } from '../../domain/specifications/CarenzaSpecs';
-import { MateriaId } from '../../domain/value-objects/MateriaId';
+import type { MateriaId } from '../../domain/value-objects/MateriaId';
+import {
+  materiaCatalogId,
+  type MateriaSpecificaId
+} from '../../domain/value-objects/MateriaSpecificaId';
 import { ValoreCarenza } from '../../domain/value-objects/ValoreCarenza';
 import type { Alunno } from '../../domain/entities/Alunno';
 import type { Classe } from '../../domain/entities/Classe';
@@ -73,11 +77,11 @@ export class CarenzaRepository extends Repository<Carenza> implements ICarenzaRe
    * Per-subject values for one row: iterates the dynamic column map and builds a
    * ValoreCarenza (numeric → VOTO, text → NOTA) for each non-empty cell (ref 06 §11).
    */
-  getCarenzePerMateria(carenza: Carenza): Map<MateriaId, ValoreCarenza> {
-    const result = new Map<MateriaId, ValoreCarenza>();
+  getCarenzePerMateria(carenza: Carenza): Map<MateriaId | MateriaSpecificaId, ValoreCarenza> {
+    const result = new Map<MateriaId | MateriaSpecificaId, ValoreCarenza>();
     for (const [id, cols] of this.materieColumns) {
       const valore = ValoreCarenza.fromCella(carenza.getCella(cols.main));
-      if (valore !== null) result.set(MateriaId.of(id), valore);
+      if (valore !== null) result.set(materiaCatalogId(id), valore);
     }
     return result;
   }

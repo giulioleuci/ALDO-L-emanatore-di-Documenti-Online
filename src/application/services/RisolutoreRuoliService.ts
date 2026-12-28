@@ -10,6 +10,10 @@ import type { Classe } from '../../domain/entities/Classe';
 import type { Docente } from '../../domain/entities/Docente';
 import { Email } from '../../domain/value-objects/Email';
 import { MateriaId } from '../../domain/value-objects/MateriaId';
+import {
+  MateriaSpecificaId,
+  materiaCatalogId
+} from '../../domain/value-objects/MateriaSpecificaId';
 import { IndirizzoId } from '../../domain/value-objects/IndirizzoId';
 import { GestioneSupplenti } from '../../domain/value-objects/enums';
 import { getClasseEntity } from '../context-engine/techEntities';
@@ -35,6 +39,8 @@ interface RoleContext {
   classe: Classe;
   data: Date;
   materiaCorrente: MateriaId | null;
+  /** As written in MATERIE: differs from `materiaCorrente` for `MATERIA.SPECIFICA`. */
+  materiaCatalogo: MateriaId | MateriaSpecificaId | null;
   routingPolicy: RoutingPolicyValue;
   classeId: string | null;
   specifica: string | null;
@@ -128,14 +134,16 @@ export class RisolutoreRuoliService {
   private contextFrom(cdu: Cdu, options: RisolviOptions): RoleContext {
     const materiaRaw = cdu.meta.materiaCorrente;
     const gestione = options.regolaSupplente ?? GestioneSupplenti.SOLO_TITOLARI;
+    const materia = materiaRaw?.trim() ? materiaCatalogId(materiaRaw) : null;
+    const dotted = materia instanceof MateriaSpecificaId ? materia : null;
     const ctx = {
       cdu,
       data: new Date(cdu.meta.timestamp),
-      materiaCorrente:
-        materiaRaw !== null && materiaRaw.trim() !== '' ? MateriaId.of(materiaRaw) : null,
+      materiaCorrente: dotted?.materia() ?? materia,
+      materiaCatalogo: materia,
       routingPolicy: routingPolicyByGestioneSupplenti[gestione],
       classeId: options.classeId?.trim() || null,
-      specifica: options.specifica?.trim() || null,
+      specifica: options.specifica?.trim() || dotted?.value.split('.')[1] || null,
       kind: options.kind ?? null
     } as RoleContext;
     // Class-less axes (DOCENTE_AGGREGATO, DIPARTIMENTO_COMPLETO) never set
@@ -235,7 +243,10 @@ export class RisolutoreRuoliService {
 
   private capoDipartimento(ctx: RoleContext): Docente[] {
     if (ctx.materiaCorrente === null) return [];
-    const dipartimento = this.dipartimenti.findByMateria(ctx.materiaCorrente);
+    // A department may list the specifica itself or just its family.
+    const dipartimento =
+      this.dipartimenti.findByMateria(ctx.materiaCatalogo ?? ctx.materiaCorrente) ??
+      this.dipartimenti.findByMateria(ctx.materiaCorrente);
     const capo = dipartimento?.getCapoEmail() ?? null;
     if (capo === null) return [];
     const docente = this.docenti.findById(capo.value);

@@ -256,7 +256,7 @@ navigazione tra classe parent e classi partner è esposta da metodi dedicati su
 ### `MateriaId`
 
 - **Tipo base:** string
-- **Validazione:** solo caratteri maiuscoli, lunghezza 2–10 caratteri
+- **Validazione:** solo caratteri maiuscoli, lunghezza minima 2 caratteri
 
 ---
 

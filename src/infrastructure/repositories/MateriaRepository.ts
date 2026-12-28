@@ -1,3 +1,4 @@
+import type { MateriaSpecificaId } from '../../domain/value-objects/MateriaSpecificaId';
 import { Materia } from '../../domain/entities/Materia';
 import type { IMateriaRepository } from '../../domain/repositories/IMateriaRepository';
 import type { MateriaId } from '../../domain/value-objects/MateriaId';
@@ -33,7 +34,7 @@ export class MateriaRepository extends Repository<Materia> implements IMateriaRe
     return this.sigleCache;
   }
 
-  findByIdCached(id: MateriaId): Materia | null {
+  findByIdCached(id: MateriaId | MateriaSpecificaId): Materia | null {
     return this.all().find((m) => m.id === id.value) ?? null;
   }
 

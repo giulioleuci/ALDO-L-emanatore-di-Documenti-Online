@@ -359,8 +359,8 @@ describe('SheetMaterieConPermessiGeneratorStrategy (10 §9)', () => {
     const groups = (templates.sheetContextFor('file_1')?.['focus'] as Cdu['focus']).classe?.sheet
       ?.materieColonne.gruppi!;
     expect(groups[0]!.colonne.filter((item) => !item.isSpeciale)).toEqual([
-      { sigla: 'LAB', header: 'Lab A', isSpeciale: false, ruoli: [] },
-      { sigla: 'LAB', header: 'Lab B', isSpeciale: false, ruoli: [] }
+      { sigla: 'LAB.GRUPPO_A', header: 'Lab A', isSpeciale: false, ruoli: [] },
+      { sigla: 'LAB.GRUPPO_B', header: 'Lab B', isSpeciale: false, ruoli: [] }
     ]);
     expect(sheets.protectCalls.find((r) => r.range === 'Sheet1!B:B')?.editors?.users).toEqual(
       expect.arrayContaining(['docente-a@school.it'])

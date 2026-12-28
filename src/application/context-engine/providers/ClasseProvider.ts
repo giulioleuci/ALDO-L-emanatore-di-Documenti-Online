@@ -15,7 +15,7 @@ import type { Classe } from '../../../domain/entities/Classe';
 import type { Materia } from '../../../domain/entities/Materia';
 import type { ArticolazioneConfig } from '../../../domain/value-objects/ArticolazioneConfig';
 import { ClasseId } from '../../../domain/value-objects/ClasseId';
-import { MateriaId } from '../../../domain/value-objects/MateriaId';
+import { materiaCatalogId } from '../../../domain/value-objects/MateriaSpecificaId';
 import { IndirizzoId } from '../../../domain/value-objects/IndirizzoId';
 import { setClasseEntity } from '../techEntities';
 import { EntityNotFoundError, ValidationError } from '../../../domain/errors/DomainError';
@@ -186,7 +186,7 @@ export class ClasseProvider implements ContextProvider {
   private materieVm(sigle: string[], classi: Classe[]): MateriaVM[] {
     if (this.materie === undefined) return [];
     return sigle
-      .map((sigla) => this.materie!.findByIdCached(MateriaId.of(sigla)))
+      .map((sigla) => this.materie!.findByIdCached(materiaCatalogId(sigla)))
       .filter((materia): materia is Materia => materia !== null)
       .map((materia) =>
         buildMateriaVm(materia, 'BASE', {

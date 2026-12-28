@@ -73,7 +73,9 @@ export function sourceColumnOf(item: unknown): MateriaColumn | undefined {
  */
 function toPrintableColumn(column: MateriaColumn): ColonnaMateriaVM {
   const printable = {
-    sigla: column.sigla,
+    // MATERIE.ID: templates print it and the CARENZE import maps headers on it.
+    sigla:
+      column.specificita === undefined ? column.sigla : `${column.sigla}.${column.specificita}`,
     header: column.header,
     isSpeciale: column.isSpecial === true,
     ruoli: column.roles ?? []

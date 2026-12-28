@@ -315,11 +315,12 @@ export class ClasseRepository extends Repository<Classe> implements IClasseRepos
     const condivise: string[] = [];
     const separatePrimoGruppo: string[] = [];
     const separateSecondoGruppo: string[] = [];
-    for (const sigla of this.materieColumns.keys()) {
-      const materia = MateriaId.of(sigla);
-      const e1 = this.emailSet(this.getDocentiPerMateria(primo, materia));
-      const e2 = this.emailSet(this.getDocentiPerMateria(secondo, materia));
-      if (e1.size > 0 && e2.size > 0 && this.sameSet(e1, e2)) {
+    const e1ById = this.titolariPerMateria(primo);
+    const e2ById = this.titolariPerMateria(secondo);
+    for (const sigla of new Set([...e1ById.keys(), ...e2ById.keys()])) {
+      const e1 = e1ById.get(sigla) ?? new Set<string>();
+      const e2 = e2ById.get(sigla) ?? new Set<string>();
+      if (this.sameSet(e1, e2)) {
         condivise.push(sigla);
         continue;
       }
@@ -383,8 +384,16 @@ export class ClasseRepository extends Repository<Classe> implements IClasseRepos
     return this.getMaterieDelDocente(classe, docenteEmail)[0]?.sigla ?? null;
   }
 
-  private emailSet(docenti: Docente[]): Set<string> {
-    return new Set(docenti.map((d) => d.id ?? '').filter((e) => e !== ''));
+  /** Teachers (ITP excluded) by MATERIE.ID, dotted subjects included. */
+  private titolariPerMateria(classe: Classe): Map<string, Set<string>> {
+    const out = new Map<string, Set<string>>();
+    for (const { materia, specifica, kind, actorEmails } of this.getTeachingSlots(classe)) {
+      if (kind === 'ITP') continue;
+      const id = specifica === null ? materia.value : `${materia.value}.${specifica}`;
+      const emails = this.loadDocentiFromEmails(new Set(actorEmails)).map((d) => d.id ?? '');
+      if (emails.length > 0) out.set(id, new Set(emails));
+    }
+    return out;
   }
 
   private sameSet(a: Set<string>, b: Set<string>): boolean {

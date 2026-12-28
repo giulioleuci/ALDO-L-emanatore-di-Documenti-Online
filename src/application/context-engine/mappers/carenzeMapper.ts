@@ -1,7 +1,7 @@
 import type { Alunno } from '../../../domain/entities/Alunno';
 import type { Carenza } from '../../../domain/entities/Carenza';
 import type { IMateriaRepository } from '../../../domain/repositories/IMateriaRepository';
-import { MateriaId } from '../../../domain/value-objects/MateriaId';
+import { materiaCatalogId } from '../../../domain/value-objects/MateriaSpecificaId';
 import type { CurriculumVM, ElencoCarenzeVM } from '../Cdu';
 import { elencoVm } from './elencoVm';
 
@@ -21,7 +21,7 @@ export function buildElencoCarenzeVm(
         }
         const voto = String(cella).trim();
         if (voto === '') return [];
-        const materia = materie.findByIdCached(MateriaId.of(sigla));
+        const materia = materie.findByIdCached(materiaCatalogId(sigla));
         const materiaNome = materia?.nome ?? sigla;
         return [
           {
